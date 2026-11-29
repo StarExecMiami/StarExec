@@ -1,5 +1,5 @@
 {
-  "resolved_at_commit": "c18d430a11f9db30875a53e4837f5d317375c99a",
+  "resolved_at_commit": "fcf2a5a34bdb2e55f041947030d4c7826a9cb480",
   "endpoints": {
     "login": {
       "method": "POST",
@@ -523,7 +523,7 @@
       "method": "-",
       "path": "STAREXEC_WALLCLOCK_LIMIT exported to the solver (container-mode runsolver command)",
       "file": "starexec-app/src/main/java/org/starexec/config/sge/jobscript",
-      "line": 596,
+      "line": 600,
       "needle": "STAREXEC_WALLCLOCK_LIMIT=\\\"$CURRENT_STAGE_WALLCLOCK\\\" \\"
     },
     "edit_user_attr": {
@@ -937,14 +937,14 @@
       "method": "-",
       "path": "pre-processor: bench path, seed -> processed benchmark",
       "file": "starexec-app/src/main/java/org/starexec/config/sge/functions.bash",
-      "line": 2246,
+      "line": 2264,
       "needle": "timeout --signal=SIGKILL $((PRE_PROCESSOR_TIME_LIMIT))m \"$PROC_SCRIPT\" \"$LOCAL_BENCH_PATH\" $RAND_SEED > \"$PROCESSED_BENCH_PATH\" || PRE_PROC_STATUS=$?"
     },
     "postprocessor_invocation": {
       "method": "-",
       "path": "post-processor: stdout, bench, output dir -> attributes.txt",
       "file": "starexec-app/src/main/java/org/starexec/config/sge/functions.bash",
-      "line": 1921,
+      "line": 1933,
       "needle": "timeout --signal=SIGKILL $((POST_PROCESSOR_TIME_LIMIT))m \"$PROC_SCRIPT\" \"$STDOUT_FILE\" $LOCAL_BENCH_PATH \"$OUT_DIR/output_files\" > \"$OUT_DIR\"/attributes.txt || POST_PROC_STATUS=$?"
     },
     "fk_bench_type_set_null": {
