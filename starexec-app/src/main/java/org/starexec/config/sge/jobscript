@@ -449,8 +449,10 @@ for (( STAGE_INDEX = 0; STAGE_INDEX < NUM_STAGES; ++STAGE_INDEX )); do
 	verifyWorkspace
 	sandboxWorkspace
 
-	log "listing contents of sandbox..."
-	ls -lR "$WORKING_DIR"
+	if shouldLogDiagnosticListings; then
+		log "listing contents of sandbox..."
+		ls -lR "$WORKING_DIR"
+	fi
 
 	log "doing stage index $STAGE_INDEX"
 	log "stage number : $CURRENT_STAGE_NUMBER"
@@ -493,8 +495,10 @@ for (( STAGE_INDEX = 0; STAGE_INDEX < NUM_STAGES; ++STAGE_INDEX )); do
 
 	pwd
 
-	log "listing contents of the output directory"
-	ls -l "$OUT_DIR"
+	if shouldLogDiagnosticListings; then
+		log "listing contents of the output directory"
+		ls -l "$OUT_DIR"
+	fi
 
 	# The kernel's count of this pair's OOM kills, taken around the solver alone: the pre-processor has
 	# run by now, and the post-processor runs after the second count. runsolver enforces the stage's own
@@ -661,8 +665,10 @@ for (( STAGE_INDEX = 0; STAGE_INDEX < NUM_STAGES; ++STAGE_INDEX )); do
 		log "The deadlock watchdog ended without firing; this stage is judged on its own output."
 	fi
 
-	log "listing contents of the output directory recursively"
-	ls -lhR "$OUT_DIR"
+	if shouldLogDiagnosticListings; then
+		log "listing contents of the output directory recursively"
+		ls -lhR "$OUT_DIR"
+	fi
 
 	log "recording header of job pair output"
 	# suppress set -e: file may be empty or missing if solver produced no output

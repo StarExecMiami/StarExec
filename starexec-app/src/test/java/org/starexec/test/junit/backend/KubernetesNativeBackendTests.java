@@ -3400,6 +3400,9 @@ public class KubernetesNativeBackendTests {
         assertEquals(Boolean.FALSE, ordinary.getSpec().getTemplate().getSpec().getAutomountServiceAccountToken());
         assertFalse(ordinary.getSpec().getTemplate().getSpec().getContainers().get(0).getEnv().stream()
             .anyMatch(value -> org.starexec.backend.BuildExecutionContext.OUTPUT_VARIABLE.equals(value.getName())));
+        assertEquals(1, ordinary.getSpec().getTemplate().getSpec().getContainers().get(0).getEnv().stream()
+            .filter(value -> "STAREXEC_K8S_EPHEMERAL_POD".equals(value.getName())
+                && "1".equals(value.getValue())).count());
     }
 
     private Container buildContainer(String cpu) throws Exception {

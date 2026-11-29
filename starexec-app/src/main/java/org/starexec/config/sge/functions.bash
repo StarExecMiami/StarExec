@@ -1287,9 +1287,21 @@ function copyOutputIncrementally {
 
 # $1 0 if we are done with the job and 1 otherwise. Used to decide whether to clean up scripts and locks
 # $2 The name of the user that executed this job. Used to clear out the /tmp directory. Only used if we are done with the job
+function isEphemeralPod {
+	[ "${STAREXEC_K8S_EPHEMERAL_POD:-0}" = "1" ]
+}
+
+function shouldLogDiagnosticListings {
+	! isEphemeralPod || [ "${STAREXEC_JOBSCRIPT_DEBUG:-0}" = "1" ]
+}
+
 function cleanWorkspace {
 	if [[ ( "${STAREXEC_BUILD_PRIVATE_MOUNTS:-}" == "1" || "${STAREXEC_JOB_PRIVATE_MOUNTS:-}" == "1" ) && "$1" == 0 ]]; then
 		log "private execution cleanup is reserved for trusted stopped-resource settlement"
+		return 0
+	fi
+	if (( $1 == 0 )) && isEphemeralPod; then
+		log "skipping exit workspace cleanup in ephemeral pod"
 		return 0
 	fi
 	log "cleaning execution host workspace..."
@@ -2084,6 +2096,10 @@ function sandboxWorkspace {
 
 #will see if a solver is cached and change the SOLVER_PATH to the cache if so
 function checkCache {
+	# Ephemeral pods get an isolated emptyDir per attempt; no shared solver cache exists.
+	if isEphemeralPod; then
+		return 0
+	fi
 	# Never for a build job. It builds the solver from its source, at the solver's path, which
 	# ends in "_src"; copySolverBack copies the build next to that path. A cached copy is what a
 	# run pair of the same solver copied: the built solver, or the source of a solver whose build
@@ -2183,7 +2199,7 @@ function cleanUpAfterKilledBuildJob {
 function copyDependencies {
 	safeCpAll "copying solver" "$SOLVER_PATH" "$LOCAL_SOLVER_DIR"
 	log "solver copy complete"
-	if ((SOLVER_CACHED == 0)) && [[ $BUILD_JOB != "true" ]]; then
+	if ((SOLVER_CACHED == 0)) && [[ $BUILD_JOB != "true" ]] && ! isEphemeralPod; then
 		mkdir -p "$SOLVER_CACHE_PATH"
 		if mkdir "$SOLVER_CACHE_PATH/lock.lock" ; then
 			if [ ! -d "$SOLVER_CACHE_PATH/finished.lock" ]; then
@@ -2209,7 +2225,9 @@ function copyDependencies {
 	# The container-compiled runsolver at /usr/local/bin/runsolver works correctly
 	log "using system runsolver at /usr/local/bin/runsolver"
 	LOCAL_RUNSOLVER_PATH="/usr/local/bin/runsolver"
-	ls -l "$LOCAL_RUNSOLVER_PATH"
+	if shouldLogDiagnosticListings; then
+		ls -l "$LOCAL_RUNSOLVER_PATH"
+	fi
 
 	log "copying benchmark $BENCH_PATH to $LOCAL_BENCH_PATH on execution host..."
 	cp "$BENCH_PATH" "$LOCAL_BENCH_PATH"
@@ -2529,6 +2547,10 @@ function exitJobscript {
 # and misreporting a pair is a scientific one.
 function removePrivateWorkspace {
 	if [[ "${STAREXEC_BUILD_PRIVATE_MOUNTS:-}" == "1" || "${STAREXEC_JOB_PRIVATE_MOUNTS:-}" == "1" ]]; then return 0; fi
+	if isEphemeralPod; then
+		# Ephemeral Kubernetes pods allocate per-attempt emptyDir mounts discarded on exit.
+		return 0
+	fi
 	if ! isContainerMode || [ "${STAREXEC_FORCE_SANDBOX:-false}" = "true" ]; then
 		# The non-container sandboxes are a fixed pair of directories governed by the lock
 		# protocol and are meant to persist.
