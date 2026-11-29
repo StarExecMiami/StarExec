@@ -122,10 +122,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -805,7 +808,9 @@ public class KubernetesNativeBackend implements Backend {
 
     /** Coalesces asynchronous job-dispatch refills triggered when a concurrency slot frees up */
     private static final long DISPATCH_REFILL_DEBOUNCE_MS = 250L;
+    private static final int COMPLETED_JOB_CLEANUP_QUEUE_CAPACITY = 512;
     private ScheduledExecutorService dispatchRefillExecutor;
+    private ExecutorService completedJobCleanupExecutor;
     private final AtomicBoolean dispatchRefillScheduled = new AtomicBoolean(false);
     private Runnable dispatchRefillAction = org.starexec.jobs.JobManager::checkPendingJobs;
 
@@ -918,6 +923,7 @@ public class KubernetesNativeBackend implements Backend {
 
             startOrphanSweepScheduler();
             startDispatchRefillExecutor();
+            startCompletedJobCleanupExecutor();
 
             initialized = true;
             log.info("KubernetesNativeBackend initialized successfully");
@@ -965,7 +971,7 @@ public class KubernetesNativeBackend implements Backend {
         queueLabelKey = getEnv("STAREXEC_K8S_QUEUE_LABEL", DEFAULT_QUEUE_LABEL);
         memoryLimit = getEnv("STAREXEC_K8S_MEMORY_LIMIT", "2Gi");
         cpuLimit = getEnv("STAREXEC_K8S_CPU_LIMIT", "1");
-        ttlSecondsAfterFinished = getEnvInt("STAREXEC_K8S_JOB_TTL_SECONDS", 3600);
+        ttlSecondsAfterFinished = getEnvInt("STAREXEC_K8S_JOB_TTL_SECONDS", 180);
         statusVisibilityGraceMillis =
             1000L * Math.max(0, getEnvInt("STAREXEC_K8S_STATUS_GRACE_SECONDS", 120));
         killConfirmWaitMillis =
@@ -1404,6 +1410,10 @@ public class KubernetesNativeBackend implements Backend {
         if (dispatchRefillExecutor != null) {
             dispatchRefillExecutor.shutdownNow();
             dispatchRefillExecutor = null;
+        }
+        if (completedJobCleanupExecutor != null) {
+            completedJobCleanupExecutor.shutdownNow();
+            completedJobCleanupExecutor = null;
         }
         dispatchRefillScheduled.set(false);
 
@@ -3371,6 +3381,76 @@ public class KubernetesNativeBackend implements Backend {
             t.setDaemon(true);
             return t;
         });
+    }
+
+    private void startCompletedJobCleanupExecutor() {
+        completedJobCleanupExecutor = new ThreadPoolExecutor(
+            1,
+            2,
+            30L,
+            TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(COMPLETED_JOB_CLEANUP_QUEUE_CAPACITY),
+            r -> {
+                Thread t = new Thread(r, "k8s-job-cleanup");
+                t.setDaemon(true);
+                return t;
+            },
+            (r, ex) -> log.debug(
+                "Completed K8s Job cleanup queue saturated; relying on ttlSecondsAfterFinished"
+            )
+        );
+    }
+
+    private void scheduleCompletedJobCleanup(ExecutionRef execution) {
+        ExecutorService executor = completedJobCleanupExecutor;
+        if (shuttingDown || kubernetesClient == null || execution == null
+                || execution.jobName() == null || executor == null || executor.isShutdown()) {
+            return;
+        }
+        try {
+            executor.submit(() -> deleteCompletedOrdinaryJob(execution));
+        } catch (RejectedExecutionException ignored) {
+            // Shutdown in progress or queue saturated; ttlSecondsAfterFinished remains fallback.
+        }
+    }
+
+    private void deleteCompletedOrdinaryJob(ExecutionRef execution) {
+        if (shuttingDown || kubernetesClient == null) {
+            return;
+        }
+        try {
+            Job observed = kubernetesClient
+                .batch()
+                .v1()
+                .jobs()
+                .inNamespace(namespace)
+                .withName(execution.jobName())
+                .get();
+            if (observed == null) {
+                return;
+            }
+            if (!execution.equals(ExecutionRef.fromJob(execution.execId(), observed))) {
+                return;
+            }
+            if (KubernetesBuildStopObserver.identify(namespace, observed) != null) {
+                return;
+            }
+            kubernetesClient
+                .batch()
+                .v1()
+                .jobs()
+                .inNamespace(namespace)
+                .withName(execution.jobName())
+                .withPropagationPolicy(DeletionPropagation.BACKGROUND)
+                .delete();
+        } catch (Exception e) {
+            log.debug(
+                "Best-effort cleanup failed for completed Kubernetes Job " +
+                execution.jobName() +
+                " (ttlSecondsAfterFinished will reap it): " +
+                e.getMessage()
+            );
+        }
     }
 
     private void scheduleDispatchRefill() {
@@ -5655,7 +5735,10 @@ public class KubernetesNativeBackend implements Backend {
         public boolean onJobComplete(ExecutionRef execution) {
             if (!ingestCompletion(execution, true)) return false;
             BuildTracking build = buildJobs.get(execution.jobName());
-            if (build == null || !build.identity().execution().equals(execution)) return true;
+            if (build == null || !build.identity().execution().equals(execution)) {
+                scheduleCompletedJobCleanup(execution);
+                return true;
+            }
             if (!ensureKubernetesJobGone(execution)) return false;
             retireBuildTracking(build);
             return true;

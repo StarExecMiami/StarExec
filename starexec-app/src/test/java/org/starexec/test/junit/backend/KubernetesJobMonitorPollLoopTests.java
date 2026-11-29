@@ -1,5 +1,6 @@
 package org.starexec.test.junit.backend;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,8 +42,8 @@ public class KubernetesJobMonitorPollLoopTests {
 
     private static final String NAMESPACE = "starexec";
     private static final String MANAGED_LABEL = "starexec.org/managed";
-    /** How long a test watches the loop: far shorter than its 5 s interval, far longer than one poll. */
-    private static final long WATCH_MS = 1_000;
+    /** How long a test watches the loop: shorter than its 1 s default interval, far longer than one poll. */
+    private static final long WATCH_MS = 400;
     /**
      * How long the first poll may take to happen: the loop polls as soon as the monitor starts. The wait
      * for it counts at least one call, not exactly one: with the defect, the count is already in the
@@ -137,17 +138,36 @@ public class KubernetesJobMonitorPollLoopTests {
 
     @Test
     public void retryPendingUsesShortInitialIntervalThenBacksOffToDefault() {
-        org.junit.jupiter.api.Assertions.assertEquals(1_000L, monitor.nextPollIntervalMs(true));
-        org.junit.jupiter.api.Assertions.assertEquals(1_000L, monitor.nextPollIntervalMs(true));
-        org.junit.jupiter.api.Assertions.assertEquals(1_000L, monitor.nextPollIntervalMs(true));
-        org.junit.jupiter.api.Assertions.assertEquals(1_000L, monitor.nextPollIntervalMs(true));
-        org.junit.jupiter.api.Assertions.assertEquals(1_000L, monitor.nextPollIntervalMs(true));
-        org.junit.jupiter.api.Assertions.assertEquals(5_000L, monitor.nextPollIntervalMs(true));
-        org.junit.jupiter.api.Assertions.assertEquals(5_000L, monitor.nextPollIntervalMs(true));
+        KubernetesJobMonitor backoffMonitor = new KubernetesJobMonitor(
+            mock(KubernetesClient.class),
+            NAMESPACE,
+            mock(KubernetesJobMonitor.JobCompletionCallback.class),
+            KubernetesJobMonitor.DEFAULT_PENDING_WARN_MINUTES,
+            KubernetesJobMonitor.DEFAULT_PENDING_TIMEOUT_MINUTES,
+            5_000L
+        );
+        assertEquals(1_000L, backoffMonitor.nextPollIntervalMs(true));
+        assertEquals(1_000L, backoffMonitor.nextPollIntervalMs(true));
+        assertEquals(1_000L, backoffMonitor.nextPollIntervalMs(true));
+        assertEquals(1_000L, backoffMonitor.nextPollIntervalMs(true));
+        assertEquals(1_000L, backoffMonitor.nextPollIntervalMs(true));
+        assertEquals(5_000L, backoffMonitor.nextPollIntervalMs(true));
+        assertEquals(5_000L, backoffMonitor.nextPollIntervalMs(true));
 
         // Returning to normal polling resets the fast-retry counter.
-        org.junit.jupiter.api.Assertions.assertEquals(5_000L, monitor.nextPollIntervalMs(false));
-        org.junit.jupiter.api.Assertions.assertEquals(1_000L, monitor.nextPollIntervalMs(true));
+        assertEquals(5_000L, backoffMonitor.nextPollIntervalMs(false));
+        assertEquals(1_000L, backoffMonitor.nextPollIntervalMs(true));
+    }
+
+    @Test
+    public void defaultPollIntervalIsOneSecondAndMinimumClampsTo250Ms() {
+        assertEquals(1_000L, monitor.getPollIntervalMs());
+        assertEquals(1_000L, monitor.nextPollIntervalMs(false));
+        assertEquals(1_000L, KubernetesJobMonitor.resolvePollIntervalMs(null));
+        assertEquals(1_000L, KubernetesJobMonitor.resolvePollIntervalMs(" "));
+        assertEquals(1_000L, KubernetesJobMonitor.resolvePollIntervalMs("not-a-number"));
+        assertEquals(250L, KubernetesJobMonitor.resolvePollIntervalMs("50"));
+        assertEquals(2_500L, KubernetesJobMonitor.resolvePollIntervalMs("2500"));
     }
 
     private Thread monitorThread() throws Exception {

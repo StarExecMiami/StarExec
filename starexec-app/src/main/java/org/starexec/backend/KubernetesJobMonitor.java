@@ -111,14 +111,22 @@ public class KubernetesJobMonitor {
     /** Label key that stores StarExec execution ID */
     private static final String EXEC_ID_LABEL_KEY = "starexec.org/exec-id";
 
-    /** Poll interval while informer integration is pending */
-    private static final long POLL_INTERVAL_MS = 5_000;
+    /** Environment variable overriding the steady-state poll interval (milliseconds). */
+    public static final String POLL_INTERVAL_ENV = "STAREXEC_K8S_MONITOR_POLL_MS";
+
+    /** Default poll interval while informer integration is pending (1 s). */
+    public static final long DEFAULT_POLL_INTERVAL_MS = 1_000L;
+
+    /** Minimum clamped poll interval to protect the Kubernetes API server. */
+    public static final long MIN_POLL_INTERVAL_MS = 250L;
 
     /** Shorter initial interval when finished jobs are awaiting output visibility */
     private static final long FAST_RETRY_INTERVAL_MS = 1_000;
 
-    /** Number of consecutive fast retry polls before backing off to POLL_INTERVAL_MS */
+    /** Number of consecutive fast retry polls before backing off to configured pollIntervalMs */
     private static final int MAX_FAST_RETRY_POLLS = 5;
+
+    private final long pollIntervalMs;
 
     /**
      * How long a pod may stay Pending before it is worth an operator's attention.
@@ -249,20 +257,72 @@ public class KubernetesJobMonitor {
         int pendingWarnMinutes,
         int pendingTimeoutMinutes
     ) {
+        this(
+            kubernetesClient,
+            namespace,
+            callback,
+            pendingWarnMinutes,
+            pendingTimeoutMinutes,
+            resolvePollIntervalMs(System.getenv(POLL_INTERVAL_ENV))
+        );
+    }
+
+    /**
+     * Create a new Kubernetes job monitor with explicit stale-pending thresholds and poll interval.
+     */
+    public KubernetesJobMonitor(
+        KubernetesClient kubernetesClient,
+        String namespace,
+        JobCompletionCallback callback,
+        int pendingWarnMinutes,
+        int pendingTimeoutMinutes,
+        long pollIntervalMs
+    ) {
         this.kubernetesClient = kubernetesClient;
         this.namespace = namespace;
         this.callback = callback;
         this.pendingWarnMillis = toMillis(pendingWarnMinutes);
         this.pendingTimeoutMillis = toMillis(pendingTimeoutMinutes);
+        this.pollIntervalMs = Math.max(MIN_POLL_INTERVAL_MS, pollIntervalMs);
         log.info(
             "KubernetesJobMonitor created for namespace: " +
             namespace +
-            " (pending warn=" +
+            " (pollInterval=" +
+            this.pollIntervalMs +
+            " ms, pending warn=" +
             describeMinutes(pendingWarnMinutes) +
             ", pending timeout=" +
             describeMinutes(pendingTimeoutMinutes) +
             ")"
         );
+    }
+
+    /** Parses and clamps the configured monitor poll interval in milliseconds. */
+    public static long resolvePollIntervalMs(String rawValue) {
+        if (rawValue == null || rawValue.trim().isEmpty()) {
+            return DEFAULT_POLL_INTERVAL_MS;
+        }
+        try {
+            long parsed = Long.parseLong(rawValue.trim());
+            if (parsed < MIN_POLL_INTERVAL_MS) {
+                log.warn(
+                    "Configured " + POLL_INTERVAL_ENV + "=" + parsed +
+                    " ms is below minimum; clamping to " + MIN_POLL_INTERVAL_MS + " ms"
+                );
+                return MIN_POLL_INTERVAL_MS;
+            }
+            return parsed;
+        } catch (NumberFormatException e) {
+            log.warn(
+                "Invalid " + POLL_INTERVAL_ENV + " value '" + rawValue +
+                "'; falling back to " + DEFAULT_POLL_INTERVAL_MS + " ms"
+            );
+            return DEFAULT_POLL_INTERVAL_MS;
+        }
+    }
+
+    public long getPollIntervalMs() {
+        return pollIntervalMs;
     }
 
     private static long toMillis(int minutes) {
@@ -348,7 +408,7 @@ public class KubernetesJobMonitor {
         log.info("Starting Kubernetes job monitor polling loop");
 
         while (running.get()) {
-            long sleepMs = POLL_INTERVAL_MS;
+            long sleepMs = pollIntervalMs;
             try {
                 boolean retryPending = pollJobsOnce();
                 sleepMs = nextPollIntervalMs(retryPending);
@@ -372,18 +432,18 @@ public class KubernetesJobMonitor {
      * Computes the next polling sleep interval in milliseconds.
      *
      * <p>When a finished Job is waiting for shared-storage visibility, starts with a short
-     * 1s retry interval for the first few attempts before backing off to 5s.
+     * 1s retry interval for the first few attempts before backing off to {@code pollIntervalMs}.
      */
     public long nextPollIntervalMs(boolean retryPending) {
         if (!retryPending) {
             consecutiveRetryPolls = 0;
-            return POLL_INTERVAL_MS;
+            return pollIntervalMs;
         }
         if (consecutiveRetryPolls < MAX_FAST_RETRY_POLLS) {
             consecutiveRetryPolls++;
             return FAST_RETRY_INTERVAL_MS;
         }
-        return POLL_INTERVAL_MS;
+        return pollIntervalMs;
     }
 
     private boolean pollJobsOnce() {

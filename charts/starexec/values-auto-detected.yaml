@@ -38,7 +38,7 @@ kubernetes:
       memory: "2Gi"
       cpu: "1"
   strictOnePairPerCpu: true
-  ttlSecondsAfterFinished: 3600
+  ttlSecondsAfterFinished: 180
   backoffLimit: 0
   maxConcurrentJobs: 50
   orphanSweepIntervalMs: 300000

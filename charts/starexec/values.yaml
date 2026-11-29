@@ -237,7 +237,8 @@ kubernetes:
   strictCpuNodeLabel: ""
 
   # Job lifecycle management
-  ttlSecondsAfterFinished: 3600 # 1 hour
+  ttlSecondsAfterFinished: 180 # 3 minutes
+  monitorPollMs: 1000
   backoffLimit: 0 # No retries - StarExec handles retry logic
   # Dynamic concurrency based on Ready, uncordoned worker nodes:
   # effective cap = activeWorkerNodes * slotsPerNode + queueBuffer.

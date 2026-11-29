@@ -82,7 +82,7 @@ kubernetes:
   strictOnePairPerCpu: true
   
   # Job cleanup (TTL after completion)
-  ttlSecondsAfterFinished: 3600  # 1 hour
+  ttlSecondsAfterFinished: 180  # 3 minutes
   
   # Backoff limit (retries on failure)
   backoffLimit: 0  # No retries - StarExec handles retry logic

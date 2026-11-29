@@ -5784,4 +5784,81 @@ public class KubernetesNativeBackendTests {
 
         assertEquals(12, effectiveMaxConcurrentJobs(unprimed));
     }
+
+    @Test
+    public void loadConfigurationUses180SecondDefaultJobTtl() throws Exception {
+        KubernetesNativeBackend backend = new KubernetesNativeBackend();
+        Method loadConfig = KubernetesNativeBackend.class.getDeclaredMethod("loadConfiguration");
+        loadConfig.setAccessible(true);
+        loadConfig.invoke(backend);
+        assertEquals(180, getField(backend, "ttlSecondsAfterFinished"));
+    }
+
+    @Test
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public void completedOrdinaryJobSchedulesBackgroundDeletionOnlyAfterIngestion() throws Exception {
+        KubernetesNativeBackend backend = new KubernetesNativeBackend();
+        setField(backend, "namespace", "starexec");
+
+        // Missing status.json within grace window causes ingestCompletion -> false: must NOT delete Job.
+        Path missingOut = java.nio.file.Files.createTempDirectory("k8s-cleanup-test");
+        KubernetesJobMonitor.JobCompletionCallback callback = armFenced(backend, 901, 9011, missingOut, 1);
+
+        KubernetesClient client = Mockito.mock(KubernetesClient.class);
+        BatchAPIGroupDSL batch = Mockito.mock(BatchAPIGroupDSL.class);
+        V1BatchAPIGroupDSL v1 = Mockito.mock(V1BatchAPIGroupDSL.class);
+        MixedOperation<Job, JobList, ScalableResource<Job>> jobs = Mockito.mock(MixedOperation.class);
+        NonNamespaceOperation<Job, JobList, ScalableResource<Job>> namespaced =
+            Mockito.mock(NonNamespaceOperation.class);
+        ScalableResource<Job> resource = Mockito.mock(ScalableResource.class);
+        io.fabric8.kubernetes.client.GracePeriodConfigurable bgPolicy =
+            Mockito.mock(io.fabric8.kubernetes.client.GracePeriodConfigurable.class);
+
+        Job observedJob = new JobBuilder()
+            .withNewMetadata()
+                .withName("job-901")
+                .withUid("uid-job-901")
+            .endMetadata()
+            .build();
+        Mockito.when(client.batch()).thenReturn(batch);
+        Mockito.when(batch.v1()).thenReturn(v1);
+        Mockito.when(v1.jobs()).thenReturn(jobs);
+        Mockito.when(jobs.inNamespace(Mockito.any())).thenReturn(namespaced);
+        Mockito.when(namespaced.withName("job-901")).thenReturn(resource);
+        Mockito.when(resource.get()).thenReturn(observedJob);
+        Mockito.doReturn(bgPolicy)
+            .when(resource)
+            .withPropagationPolicy(io.fabric8.kubernetes.api.model.DeletionPropagation.BACKGROUND);
+        givenJobsFor(client);
+        givenPodsFor(client);
+        setField(backend, "kubernetesClient", client);
+
+        Method startCleanup = KubernetesNativeBackend.class.getDeclaredMethod("startCompletedJobCleanupExecutor");
+        startCleanup.setAccessible(true);
+        startCleanup.invoke(backend);
+
+        try (MockedStatic<JobPairs> jp = Mockito.mockStatic(JobPairs.class)) {
+            stubOpenPair(jp, 9011);
+            assertFalse(callback.onJobComplete(execution(901, "job-901")));
+            Mockito.verify(bgPolicy, Mockito.never()).delete();
+
+            // Once status.json is visible and ingestion succeeds, async Background deletion runs.
+            java.nio.file.Files.writeString(
+                missingOut.resolve("status.json"),
+                "{\"pairId\":9011,\"status\":" + COMPLETE + ",\"stageNumber\":1}"
+            );
+            jp.when(() -> JobPairs.setPairStatusPreciseResult(9011, 1, COMPLETE, NOT_REACHED, false, 1))
+                .thenReturn(PairStatusResult.APPLIED);
+
+            assertTrue(callback.onJobComplete(execution(901, "job-901")));
+            Mockito.verify(resource, Mockito.timeout(2_000).times(1))
+                .withPropagationPolicy(io.fabric8.kubernetes.api.model.DeletionPropagation.BACKGROUND);
+            Mockito.verify(bgPolicy, Mockito.timeout(2_000).times(1)).delete();
+        } finally {
+            var exec = (java.util.concurrent.ExecutorService) getField(backend, "completedJobCleanupExecutor");
+            if (exec != null) {
+                exec.shutdownNow();
+            }
+        }
+    }
 }
