@@ -15,6 +15,7 @@ import org.starexec.logger.StarLogger;
 import org.starexec.util.DataTablesQuery;
 import org.starexec.util.NamedParameterStatement;
 import org.starexec.util.PaginationQueryBuilder;
+import org.starexec.util.UploadArtifactFileSystem;
 import org.starexec.util.dataStructures.TreeNode;
 
 import java.io.BufferedReader;
@@ -24,6 +25,7 @@ import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.FileVisitResult;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -3354,11 +3356,23 @@ public class Spaces {
 			Boolean usesDeps, Integer depRootSpaceId, Boolean linked, TraversalProgressListener progressListener,
 			String resumeAfterPath)
 			throws IOException, StarExecException {
+		traverseAndAddBenchmarks(
+			directory, spaceId, userId, typeId, downloadable, perm, statusId,
+			usesDeps, depRootSpaceId, linked, progressListener, resumeAfterPath, null);
+	}
+
+	public static void traverseAndAddBenchmarks(
+			File directory, int spaceId, int userId, int typeId, boolean downloadable, Permission perm, Integer statusId,
+			Boolean usesDeps, Integer depRootSpaceId, Boolean linked, TraversalProgressListener progressListener,
+			String resumeAfterPath, File persistentBenchmarkDir)
+			throws IOException, StarExecException {
 		validateBenchmarkDescriptionFiles(directory.toPath());
 
 		final int batchSize = 50;
 		final Timer uploadTimer = new Timer();
 		final String normalizedResumeAfterPath = resumeAfterPath == null ? null : new File(resumeAfterPath).getAbsolutePath();
+		final Path extractRootPath = directory.toPath();
+		final Path persistentRootPath = persistentBenchmarkDir == null ? null : persistentBenchmarkDir.toPath();
 		
 		// Track overall progress
 		final AtomicInteger directoriesVisited = new AtomicInteger(0);
@@ -3391,7 +3405,36 @@ public class Spaces {
 				if (batch != null && !batch.isEmpty()) {
 					String lastProcessedPath = batch.get(batch.size() - 1).getPath();
 					int processed = batch.size();
-					Benchmarks.processAndAdd(batch, spaceToFlush, depRootSpaceId, linked, statusId, usesDeps, con);
+					if (persistentRootPath != null) {
+						String unresolved = Benchmarks.validateForUpload(batch, depRootSpaceId, linked, usesDeps, statusId);
+						if (unresolved != null) {
+							Uploads.setBenchmarkErrorMessage(statusId, "Benchmark dependencies failed to validate: " + unresolved);
+							return;
+						}
+						List<Path> promotedTargets = new ArrayList<>(batch.size());
+						try {
+							for (Benchmark b : batch) {
+								if (Benchmarks.isBenchValid(b.getAttributes())) {
+									Path target = UploadArtifactFileSystem.copyRegularFileToRoot(
+										Paths.get(b.getPath()), extractRootPath, persistentRootPath);
+									b.setPath(target.toAbsolutePath().toString());
+									promotedTargets.add(target);
+								}
+							}
+							Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, con);
+						} catch (SQLException | IOException | StarExecException | RuntimeException e) {
+							for (Path target : promotedTargets) {
+								try {
+									UploadArtifactFileSystem.deleteFileWithoutFollowingLinks(target);
+								} catch (IOException cleanupEx) {
+									log.warn("Failed to remove rolled-back benchmark copy " + target, cleanupEx);
+								}
+							}
+							throw e;
+						}
+					} else {
+						Benchmarks.processAndAdd(batch, spaceToFlush, depRootSpaceId, linked, statusId, usesDeps, con);
+					}
 					filesProcessed.addAndGet(processed);
 					batch.clear();
 					

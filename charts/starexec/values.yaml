@@ -48,6 +48,7 @@ uploads:
   # Size bounds for node-local emptyDir mounts so large uploads cannot exhaust root disk.
   tmpSizeLimit: "10Gi"
   stagingSizeLimit: "20Gi"
+  scratchSizeLimit: "25Gi"
 
 # Startup probe parameters for the StarExec app container.
 # Suspends livenessProbe and readinessProbe until Tomcat responds so

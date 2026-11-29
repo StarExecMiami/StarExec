@@ -96,7 +96,7 @@ spec:
             - -c
             - |
               echo "Ensuring directories exist and permissions are correct..."
-              mkdir -p /app/data /app/sandbox /app/backend /app/work /var/lib/starexec/uploads-private
+              mkdir -p /app/data /app/sandbox /app/backend /app/work /var/lib/starexec/uploads-private /tmp/starexec-upload-scratch
 {{- if $embeddedPostgres }}
               mkdir -p /var/lib/postgresql/data
 {{- end }}
@@ -119,12 +119,12 @@ spec:
                   fi
                 done
               }
-              fix_owner {{ .Values.security.app.runAsUser }}:{{ .Values.security.app.runAsGroup }} /app/data /app/sandbox /app/backend /app/work /var/lib/starexec/uploads-private
+              fix_owner {{ .Values.security.app.runAsUser }}:{{ .Values.security.app.runAsGroup }} /app/data /app/sandbox /app/backend /app/work /var/lib/starexec/uploads-private /tmp/starexec-upload-scratch
 {{- if $embeddedPostgres }}
               fix_owner 999:999 /var/lib/postgresql/data
 {{- end }}
               chmod 0770 /app/data /app/sandbox /app/backend /app/work
-              chmod 0700 /var/lib/starexec/uploads-private
+              chmod 0700 /var/lib/starexec/uploads-private /tmp/starexec-upload-scratch
 {{- if $embeddedPostgres }}
               chmod 0700 /var/lib/postgresql/data
 {{- end }}
@@ -147,6 +147,8 @@ spec:
               mountPath: /app/work
             - name: upload-staging
               mountPath: /var/lib/starexec/uploads-private
+            - name: upload-scratch
+              mountPath: /tmp/starexec-upload-scratch
 {{- if $embeddedPostgres }}
             - name: postgres-data
               mountPath: /var/lib/postgresql/data
@@ -183,6 +185,9 @@ spec:
         - name: upload-staging
           emptyDir:
             sizeLimit: {{ if and .Values.uploads (hasKey .Values.uploads "stagingSizeLimit") }}{{ .Values.uploads.stagingSizeLimit | quote }}{{ else }}"20Gi"{{ end }}
+        - name: upload-scratch
+          emptyDir:
+            sizeLimit: {{ if and .Values.uploads (hasKey .Values.uploads "scratchSizeLimit") }}{{ .Values.uploads.scratchSizeLimit | quote }}{{ else }}"25Gi"{{ end }}
 {{- if and (eq .Values.backend.type "podman") .Values.podman.containerSocket.enabled }}
         - name: podman-socket
           hostPath:
@@ -318,6 +323,8 @@ spec:
               value: "/app/data"
             - name: STAREXEC_UPLOAD_STAGING_DIR
               value: "/var/lib/starexec/uploads-private"
+            - name: STAREXEC_UPLOAD_SCRATCH_DIR
+              value: "/tmp/starexec-upload-scratch"
             - name: STAREXEC_UPLOAD_HISTORY_RETENTION_DAYS
               value: {{ if and .Values.uploads (hasKey .Values.uploads "historyRetentionDays") }}{{ .Values.uploads.historyRetentionDays | quote }}{{ else }}"30"{{ end }}
             - name: STAREXEC_UPLOAD_EXTRACTION_TIMEOUT_SECONDS
@@ -380,6 +387,8 @@ spec:
               mountPath: /tmp
             - name: upload-staging
               mountPath: /var/lib/starexec/uploads-private
+            - name: upload-scratch
+              mountPath: /tmp/starexec-upload-scratch
 {{- if and (eq .Values.backend.type "podman") .Values.podman.containerSocket.enabled }}
             - name: podman-socket
               mountPath: /run/podman/podman.sock

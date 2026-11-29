@@ -8,6 +8,7 @@ import org.starexec.data.to.Processor;
 import org.starexec.data.to.UploadJob;
 import org.starexec.exceptions.StarExecException;
 import org.starexec.logger.StarLogger;
+import org.starexec.util.UploadArtifactFileSystem;
 import org.starexec.util.Validator;
 
 import java.io.File;
@@ -15,6 +16,7 @@ import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.sql.Connection;
@@ -90,13 +92,19 @@ public class BoundedUploadProcessor {
     // Job context
     private final UploadJob job;
     private final File directory;
+    private final File persistentBenchmarkDir;
     // Carries only the id; Benchmarks.validateForUpload resolves the real processor from
     // it, and raises the standard "Benchmark processor not found" if it is gone.
     private final Processor benchmarkType;
 
     public BoundedUploadProcessor(UploadJob job, File directory) {
+        this(job, directory, null);
+    }
+
+    public BoundedUploadProcessor(UploadJob job, File directory, File persistentBenchmarkDir) {
         this.job = job;
         this.directory = directory;
+        this.persistentBenchmarkDir = persistentBenchmarkDir;
         this.benchmarkType = new Processor();
         this.benchmarkType.setId(job.getBenchmarkTypeId());
         this.totalFilesProcessed = new AtomicInteger(job.getTotalFilesProcessed());
@@ -383,6 +391,7 @@ public class BoundedUploadProcessor {
 
         // Checkpoints advance over the whole batch even when some files were rejected,
         // so a retry resumes past them instead of re-validating them forever.
+        // Capture from the extraction tree BEFORE any scratch -> persistent path rewrite.
         final String batchEndPath = batch.get(batch.size() - 1).getPath();
         final int processedAfter = totalFilesProcessed.get() + valid.size();
         final int consumedAfter = totalFilesConsumed.get() + batch.size();
@@ -397,6 +406,11 @@ public class BoundedUploadProcessor {
             return;
         }
 
+        List<Path> promotedTargets = Collections.emptyList();
+        if (persistentBenchmarkDir != null) {
+            promotedTargets = promoteValidatedBenchmarks(valid);
+        }
+
         try {
             Common.runInTransaction((Connection con) -> {
                 insertBenchmarksBatch(valid, con);
@@ -409,6 +423,7 @@ public class BoundedUploadProcessor {
                         batchEndPath, startIndex + consumedAfter - 1);
             });
         } catch (Exception e) {
+            cleanupPromotedFilesQuietly(promotedTargets);
             String errorMsg = "Batch insert failed for " + valid.size() + " files: " + e.getMessage();
             log.error(errorMsg, e);
             UploadJobQueue.appendError(job.getId(), errorMsg);
@@ -497,6 +512,37 @@ public class BoundedUploadProcessor {
             totalFilesRejected.addAndGet(rejected);
         }
         return valid;
+    }
+
+    private List<Path> promoteValidatedBenchmarks(List<Benchmark> valid) throws SQLException {
+        Path extractRoot = directory.toPath();
+        Path destRoot = persistentBenchmarkDir.toPath();
+        List<Path> copied = new ArrayList<>(valid.size());
+        try {
+            for (Benchmark b : valid) {
+                Path target = UploadArtifactFileSystem.copyRegularFileToRoot(
+                        Paths.get(b.getPath()), extractRoot, destRoot);
+                b.setPath(target.toAbsolutePath().toString());
+                copied.add(target);
+            }
+            return copied;
+        } catch (IOException e) {
+            cleanupPromotedFilesQuietly(copied);
+            String errorMsg = "Failed to copy validated benchmark to persistent storage: " + e.getMessage();
+            log.error(errorMsg, e);
+            UploadJobQueue.appendError(job.getId(), errorMsg);
+            throw new SQLException(errorMsg, e);
+        }
+    }
+
+    private void cleanupPromotedFilesQuietly(List<Path> promotedTargets) {
+        for (Path target : promotedTargets) {
+            try {
+                UploadArtifactFileSystem.deleteFileWithoutFollowingLinks(target);
+            } catch (IOException cleanupEx) {
+                log.warn("Failed to remove rolled-back benchmark copy " + target, cleanupEx);
+            }
+        }
     }
 
     private void throwIfCancelled() throws InterruptedException {

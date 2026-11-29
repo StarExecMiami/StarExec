@@ -11,6 +11,7 @@ import org.starexec.data.database.UploadJobQueue;
 import org.starexec.data.database.Users;
 import org.starexec.data.to.UploadJob;
 import org.starexec.data.to.User;
+import org.starexec.util.UploadArtifactFileSystem;
 import org.starexec.util.UploadArtifactPathGuard;
 
 import javax.servlet.ServletContextEvent;
@@ -234,6 +235,121 @@ public class UploadJobWorkerStartupTests {
             Files.deleteIfExists(dateLink);
             FileUtils.deleteQuietly(tempRoot.toFile());
             FileUtils.deleteQuietly(outside.toFile());
+        }
+    }
+
+    @Test
+    public void prepareExtractionUsesScratchDirectoryAndPersistsScratchPath() throws Exception {
+        Path tempRoot = Files.createTempDirectory("upload-job-worker-pvc-");
+        Path scratchRoot = Files.createTempDirectory("upload-job-worker-scratch-");
+        try {
+            Path archive = createTarGzArchive(uploadSessionArchive(tempRoot, "scratch"), "sub/file1.p", "content");
+            UploadJob job = buildUploadJob(archive);
+            User user = buildUserWithQuota();
+            UploadJobWorker worker = new UploadJobWorker(new UploadArtifactPathGuard(tempRoot), scratchRoot);
+            AtomicInteger extractedCount = new AtomicInteger();
+
+            try (MockedStatic<Users> usersMock = Mockito.mockStatic(Users.class);
+                 MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
+                usersMock.when(() -> Users.get(job.getUserId())).thenReturn(user);
+                queueMock.when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
+                    .thenReturn(true);
+
+                File extractDir = worker.prepareExtraction(job, archive.toFile(), extractedCount);
+
+                Path expectedScratch = scratchRoot.resolve("job-" + job.getId()).toAbsolutePath().normalize();
+                assertEquals(expectedScratch.toFile(), extractDir);
+                assertTrue(worker.isScratchExtractionDirectory(extractDir));
+                assertTrue(Files.exists(expectedScratch.resolve("sub/file1.p")));
+                assertEquals(expectedScratch.toString(), job.getExtractPath());
+                assertEquals(0, countDirectories(archive.getParent()));
+                assertTrue(Files.exists(archive));
+            }
+        } finally {
+            FileUtils.deleteQuietly(tempRoot.toFile());
+            FileUtils.deleteQuietly(scratchRoot.toFile());
+        }
+    }
+
+    @Test
+    public void prepareExtractionReExtractsFromArchiveOnRetryWhenScratchIsMissing() throws Exception {
+        Path tempRoot = Files.createTempDirectory("upload-job-worker-retry-pvc-");
+        Path scratchRoot = Files.createTempDirectory("upload-job-worker-retry-scratch-");
+        try {
+            Path archive = createTarGzArchive(uploadSessionArchive(tempRoot, "retry"), "sub/file1.p", "content");
+            UploadJob job = buildUploadJob(archive);
+            job.setExtractPath(scratchRoot.resolve("job-" + job.getId()).toString());
+            User user = buildUserWithQuota();
+            UploadJobWorker worker = new UploadJobWorker(new UploadArtifactPathGuard(tempRoot), scratchRoot);
+            AtomicInteger extractedCount = new AtomicInteger();
+
+            try (MockedStatic<Users> usersMock = Mockito.mockStatic(Users.class);
+                 MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
+                usersMock.when(() -> Users.get(job.getUserId())).thenReturn(user);
+                queueMock.when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
+                    .thenReturn(true);
+
+                File extractDir = worker.prepareExtraction(job, archive.toFile(), extractedCount);
+
+                assertTrue(Files.exists(extractDir.toPath().resolve("sub/file1.p")));
+                assertEquals(1, extractedCount.get());
+            }
+        } finally {
+            FileUtils.deleteQuietly(tempRoot.toFile());
+            FileUtils.deleteQuietly(scratchRoot.toFile());
+        }
+    }
+
+    @Test
+    public void cleanupOrphanedExtractionsCleansScratchJobDirectoriesAndSkipsSymlinks() throws Exception {
+        Path tempRoot = Files.createTempDirectory("upload-job-worker-orphans-pvc-");
+        Path scratchRoot = Files.createTempDirectory("upload-job-worker-orphans-scratch-");
+        Path outside = Files.createTempDirectory("upload-job-worker-orphans-outside-");
+        Path symlinkJob = scratchRoot.resolve("job-999");
+        try {
+            Path jobDir = scratchRoot.resolve("job-42");
+            Path jobTempDir = scratchRoot.resolve("job-43.extracting");
+            Path unrelated = scratchRoot.resolve("other-dir");
+            Files.createDirectories(jobDir);
+            Files.createDirectories(jobTempDir);
+            Files.createDirectories(unrelated);
+            Files.writeString(jobDir.resolve("a.p"), "a");
+            Files.writeString(jobTempDir.resolve("b.p"), "b");
+            Files.writeString(unrelated.resolve("c.p"), "c");
+            Files.writeString(outside.resolve("keep.p"), "keep");
+            Files.createSymbolicLink(symlinkJob, outside);
+
+            UploadJobWorker worker = new UploadJobWorker(new UploadArtifactPathGuard(tempRoot), scratchRoot);
+            worker.cleanupOrphanedExtractions();
+
+            assertFalse(Files.exists(jobDir));
+            assertFalse(Files.exists(jobTempDir));
+            assertTrue(Files.exists(unrelated));
+            assertTrue(Files.exists(outside.resolve("keep.p")));
+        } finally {
+            Files.deleteIfExists(symlinkJob);
+            FileUtils.deleteQuietly(tempRoot.toFile());
+            FileUtils.deleteQuietly(scratchRoot.toFile());
+            FileUtils.deleteQuietly(outside.toFile());
+        }
+    }
+
+    @Test
+    public void copyRegularFileToRootPreservesRelativeTreeWithoutSymlinks() throws Exception {
+        Path extractRoot = Files.createTempDirectory("extract-root-");
+        Path destRoot = Files.createTempDirectory("dest-root-");
+        try {
+            Path nested = extractRoot.resolve("a/b/problem.p");
+            Files.createDirectories(nested.getParent());
+            Files.writeString(nested, "fof(ax, axiom, $true).");
+
+            Path copied = UploadArtifactFileSystem.copyRegularFileToRoot(nested, extractRoot, destRoot);
+
+            assertEquals(destRoot.resolve("a/b/problem.p").toAbsolutePath().normalize(), copied);
+            assertEquals("fof(ax, axiom, $true).", Files.readString(copied));
+        } finally {
+            FileUtils.deleteQuietly(extractRoot.toFile());
+            FileUtils.deleteQuietly(destRoot.toFile());
         }
     }
 

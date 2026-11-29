@@ -314,6 +314,20 @@ public class EnvironmentConfig {
     }
 
     /**
+     * Optional node-local scratch directory (such as a Kubernetes {@code emptyDir} mount)
+     * for temporary archive extraction. Returns {@code null} when unset or blank so
+     * callers fall back to extracting under the archive's PVC directory.
+     */
+    public static String getUploadScratchDir() {
+        String scratchDir = getEnv("STAREXEC_UPLOAD_SCRATCH_DIR", null);
+        if (scratchDir == null) {
+            return null;
+        }
+        String trimmed = scratchDir.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /**
      * Whether archive URL downloads may connect to private addresses (RFC 1918,
      * 100.64.0.0/10, IPv6 unique-local), for an on-premises mirror. It never
      * admits loopback, link-local or unspecified addresses.

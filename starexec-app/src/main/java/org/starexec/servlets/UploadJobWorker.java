@@ -95,19 +95,31 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         });
     private static final long DOWNLOAD_HEARTBEAT_SECONDS = 60;
     static final String TEMP_EXTRACTION_SUFFIX = ".extracting";
+    static final String SCRATCH_JOB_PREFIX = "job-";
     
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final UploadArtifactPathGuard uploadPathGuard;
+    private final Path scratchRoot;
     private ExecutorService workerExecutor;
     private ScheduledExecutorService cleanupExecutor;
     private Thread workerThread;
 
     public UploadJobWorker() {
-        this(null);
+        this((UploadArtifactPathGuard) null);
     }
 
     UploadJobWorker(UploadArtifactPathGuard uploadPathGuard) {
+        this(uploadPathGuard, defaultScratchRoot());
+    }
+
+    UploadJobWorker(UploadArtifactPathGuard uploadPathGuard, Path scratchRoot) {
         this.uploadPathGuard = uploadPathGuard;
+        this.scratchRoot = scratchRoot == null ? null : scratchRoot.toAbsolutePath().normalize();
+    }
+
+    private static Path defaultScratchRoot() {
+        String configured = EnvironmentConfig.getUploadScratchDir();
+        return configured == null ? null : Paths.get(configured).toAbsolutePath().normalize();
     }
 
     private static class UploadCancellationException extends IOException {
@@ -194,6 +206,8 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         String method = "cleanupOrphanedExtractions";
         
         try {
+            cleanupOrphanedScratchExtractions();
+
             Path benchmarkRoot = uploadPathGuard != null ? uploadPathGuard.getBenchmarkRoot() : Path.of(R.getBenchmarkPath());
             if (!Files.exists(benchmarkRoot, LinkOption.NOFOLLOW_LINKS)) {
                 return;
@@ -260,6 +274,38 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             
         } catch (Exception e) {
             log.error(method, "Error during cleanup", e);
+        }
+    }
+
+    void cleanupOrphanedScratchExtractions() {
+        String method = "cleanupOrphanedScratchExtractions";
+        if (scratchRoot == null || !isSafeDirectory(scratchRoot)) {
+            return;
+        }
+
+        int cleanedCount = 0;
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(scratchRoot, SCRATCH_JOB_PREFIX + "*")) {
+            for (Path entry : entries) {
+                if (!isSafeDirectory(entry)) {
+                    continue;
+                }
+                Path normalized = entry.toAbsolutePath().normalize();
+                if (!scratchRoot.equals(normalized.getParent())) {
+                    continue;
+                }
+                try {
+                    UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(normalized);
+                    cleanedCount++;
+                } catch (Exception e) {
+                    log.warn(method, "Failed to clean scratch extraction directory: " + normalized, e);
+                }
+            }
+        } catch (Exception e) {
+            log.error(method, "Error scanning upload scratch root: " + scratchRoot, e);
+        }
+
+        if (cleanedCount > 0) {
+            log.info(method, "Cleaned up " + cleanedCount + " scratch extraction directories under " + scratchRoot);
         }
     }
 
@@ -393,11 +439,13 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         String method = "processJob";
         log.info(method, "Starting processing for job " + job.getId());
         
-        // Track extraction directory for failure-only cleanup
+        // Track extraction directory for cleanup
         File extractDir = null;
+        File persistentBenchmarkDir = null;
         boolean processingSucceeded = false;
         boolean preserveArtifactsForRetry = false;
         boolean safeToDeleteExtractDir = true;
+        boolean extractedInScratch = false;
         
         // Track extraction count
         final AtomicInteger extractedCount = new AtomicInteger(0);
@@ -407,8 +455,19 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             ensureNotCancelled(job.getId());
 
             String archivePath = job.getArchivePath();
-            File archiveFile = getUploadPathGuard().validateSourceArchivePath(job.getArchivePath(), job.getUserId()).toFile();
+            Path safeArchivePath = getUploadPathGuard().validateSourceArchivePath(job.getArchivePath(), job.getUserId());
+            File archiveFile = safeArchivePath.toFile();
             extractDir = prepareExtraction(job, archiveFile, extractedCount);
+            extractedInScratch = isScratchExtractionDirectory(extractDir);
+            if (extractedInScratch) {
+                Path persistentPath = safeArchivePath.getParent().resolve("upload_" + job.getId() + "_benchmarks");
+                Path validatedPersistent = getUploadPathGuard().validateExtractionDirectoryPath(
+                    persistentPath.toString(),
+                    job.getId(),
+                    job.getUserId()
+                );
+                persistentBenchmarkDir = validatedPersistent.toFile();
+            }
             ensureNotCancelled(job.getId());
 
             if (extractedCount.get() > 0) {
@@ -424,13 +483,13 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             List<String> rejectedPaths = Collections.emptyList();
             if ("convert".equals(job.getUploadMethod())) {
                 log.info(method, "Using legacy path for 'convert' method to create subspaces");
-                safeToDeleteExtractDir = false;
-                handleConvertMethod(job, extractDir);
+                safeToDeleteExtractDir = extractedInScratch;
+                handleConvertMethod(job, extractDir, persistentBenchmarkDir);
             } else {
                 // dump method - use the new async processor
                 log.info(method, "Processing benchmarks for job " + job.getId());
-                safeToDeleteExtractDir = false;
-                BoundedUploadProcessor processor = new BoundedUploadProcessor(job, extractDir);
+                safeToDeleteExtractDir = extractedInScratch;
+                BoundedUploadProcessor processor = new BoundedUploadProcessor(job, extractDir, persistentBenchmarkDir);
                 processor.process();
                 rejectedPaths = processor.getRejectedPaths();
             }
@@ -455,11 +514,14 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             // CANCELLED, so it can never resume: the files the processor rejected are now
             // provably garbage. Deleting them earlier would have been unsafe -- the resume
             // index is positional into a freshly walked file list, so removing one
-            // mid-run shifts every later index.
-            deleteRejectedFiles(job, extractDir, rejectedPaths);
+            // mid-run shifts every later index. When extracted in node-local scratch, the
+            // entire scratch tree is deleted in finally below.
+            if (!extractedInScratch) {
+                deleteRejectedFiles(job, extractDir, rejectedPaths);
+            }
             
             // Step 4: Delete only the source archive file now that extraction is done.
-            // The extracted directory must NOT be deleted — DB paths point to it.
+            // Persistent benchmark files live on the PVC; scratch extractions are freed in finally.
             try {
                 if (Files.exists(archiveFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
                     UploadArtifactFileSystem.deleteFileWithoutFollowingLinks(archiveFile.toPath());
@@ -495,13 +557,23 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             UploadJobQueue.failJob(job.getId(), errorMessage);
             
         } finally {
+            if (extractedInScratch && extractDir != null) {
+                try {
+                    Path validatedScratchDir = validateScratchExtractionDirectory(extractDir.toPath(), job.getId(), false);
+                    UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(validatedScratchDir);
+                    log.info(method, "Cleaned up scratch extraction directory for job " + job.getId());
+                } catch (Exception cleanupEx) {
+                    log.warn(method, "Failed to cleanup scratch extraction directory: " + extractDir.getAbsolutePath(), cleanupEx);
+                }
+            }
             if (!processingSucceeded && UploadBenchmark.isDeletedUser(job.getUserId())) {
                 // The user was deleted while this job ran. The job's row went with the user, so it is
                 // never retried, and no row refers to its files: whatever it wrote, including the
                 // user's directory the download or the extraction created again, is deleted (#275).
                 deleteFilesOfDeletedUser(job);
-            } else if (!processingSucceeded && !preserveArtifactsForRetry && extractDir != null && safeToDeleteExtractDir) {
-                // Only delete the extraction directory when processing FAILED — the files
+            } else if (!extractedInScratch && !processingSucceeded && !preserveArtifactsForRetry
+                    && extractDir != null && safeToDeleteExtractDir) {
+                // Only delete the PVC extraction directory when processing FAILED — the files
                 // were never registered in the DB so there is nothing to preserve.
                 try {
                     Path safeExtractDir = getUploadPathGuard().validateExtractionDirectoryPath(
@@ -658,6 +730,10 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
     }
 
     private void handleConvertMethod(UploadJob job, File extractDir) throws Exception {
+        handleConvertMethod(job, extractDir, null);
+    }
+
+    private void handleConvertMethod(UploadJob job, File extractDir, File persistentBenchmarkDir) throws Exception {
         String method = "handleConvertMethod";
         
         // Get job parameters
@@ -697,7 +773,8 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             depRootSpaceId,
             linked,
             listener,
-            job.getLastProcessedPath()
+            job.getLastProcessedPath(),
+            persistentBenchmarkDir
         );
         
         log.info(method, "Completed subspace creation for job " + job.getId());
@@ -863,6 +940,10 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         UploadArtifactPathGuard pathGuard = getUploadPathGuard();
         Path safeArchivePath = pathGuard.validateSourceArchivePath(job.getArchivePath(), job.getUserId());
 
+        if (scratchRoot != null) {
+            return prepareScratchExtraction(job, safeArchivePath, extractedCount);
+        }
+
         if (job.getExtractPath() != null && !job.getExtractPath().isEmpty()) {
             try {
                 Path existingExtractPath = pathGuard.validateExtractionDirectoryPath(
@@ -925,16 +1006,96 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         return safeFinalExtractDir.toFile();
     }
 
-    private void moveExtractDirectory(File sourceDir, File targetDir) throws IOException {
-        try {
-            java.nio.file.Files.move(
-                sourceDir.toPath(),
-                targetDir.toPath(),
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE
-            );
-        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-            java.nio.file.Files.move(sourceDir.toPath(), targetDir.toPath());
+    private File prepareScratchExtraction(UploadJob job, Path safeArchivePath, AtomicInteger extractedCount)
+        throws Exception {
+        String method = "prepareScratchExtraction";
+        if (Files.isSymbolicLink(scratchRoot)) {
+            throw new IOException("Upload scratch root must not be a symbolic link: " + scratchRoot);
         }
+        Files.createDirectories(scratchRoot);
+
+        Path safeTempScratchDir = validateScratchExtractionDirectory(
+            scratchRoot.resolve(SCRATCH_JOB_PREFIX + job.getId() + TEMP_EXTRACTION_SUFFIX),
+            job.getId(),
+            true
+        );
+        Path safeFinalScratchDir = validateScratchExtractionDirectory(
+            scratchRoot.resolve(SCRATCH_JOB_PREFIX + job.getId()),
+            job.getId(),
+            false
+        );
+
+        if (job.getExtractPath() != null && !job.getExtractPath().isEmpty()) {
+            Path persisted = Paths.get(job.getExtractPath()).toAbsolutePath().normalize();
+            if (safeFinalScratchDir.equals(persisted) && isSafeDirectory(safeFinalScratchDir)) {
+                return safeFinalScratchDir.toFile();
+            }
+        }
+
+        // Remove any stale directory under the deterministic scratch path before re-extracting.
+        if (Files.exists(safeTempScratchDir, LinkOption.NOFOLLOW_LINKS)) {
+            UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(safeTempScratchDir);
+        }
+        if (Files.exists(safeFinalScratchDir, LinkOption.NOFOLLOW_LINKS)) {
+            UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(safeFinalScratchDir);
+        }
+
+        File archiveFile = safeArchivePath.toFile();
+        if (job.getSourceUrl() != null && !archiveFile.exists()) {
+            fetchArchive(job, archiveFile);
+        }
+        if (!archiveFile.exists()) {
+            throw new IOException("Archive file not found: " + job.getArchivePath());
+        }
+
+        UploadExtractionQuota quota = calculateExtractionQuota(job, archiveFile);
+        ArchiveExtractor.ExtractionSettings extractionSettings = ArchiveExtractor.ExtractionSettings.fromEnvironment()
+            .withTimeoutSeconds(EnvironmentConfig.getUploadExtractionTimeoutSeconds())
+            .withRemainingQuotaBytes(quota.remainingQuotaBytes)
+            .withProgressCallback(createExtractionProgressCallback(job.getId(), extractedCount));
+
+        log.info(method, "Extracting archive into local scratch for job " + job.getId() + ": " + safeFinalScratchDir);
+        try {
+            ArchiveExtractor.extractWithCleanup(safeArchivePath.toString(), safeTempScratchDir, extractedCount, extractionSettings);
+        } catch (IOException e) {
+            throw new IOException(buildExtractionFailureMessage(job.getArchivePath(), e), e);
+        }
+
+        moveExtractDirectory(safeTempScratchDir.toFile(), safeFinalScratchDir.toFile());
+        if (!UploadJobQueue.updateExtractPath(job.getId(), safeFinalScratchDir.toString())) {
+            UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(safeFinalScratchDir);
+            throw new IOException("Failed to persist scratch extraction path for upload job " + job.getId());
+        }
+        job.setExtractPath(safeFinalScratchDir.toString());
+        return safeFinalScratchDir.toFile();
+    }
+
+    boolean isScratchExtractionDirectory(File extractDir) {
+        if (scratchRoot == null || extractDir == null) {
+            return false;
+        }
+        Path normalized = extractDir.toPath().toAbsolutePath().normalize();
+        return scratchRoot.equals(normalized.getParent())
+            && normalized.getFileName().toString().startsWith(SCRATCH_JOB_PREFIX);
+    }
+
+    private Path validateScratchExtractionDirectory(Path dir, long jobId, boolean temporary) throws IOException {
+        if (scratchRoot == null || dir == null) {
+            throw new IOException("Upload scratch directory is unavailable");
+        }
+        Path normalized = dir.toAbsolutePath().normalize();
+        if (Files.isSymbolicLink(normalized) || !scratchRoot.equals(normalized.getParent())) {
+            throw new IOException("Scratch extraction directory escapes scratch root: " + normalized);
+        }
+        String expectedName = SCRATCH_JOB_PREFIX + jobId + (temporary ? TEMP_EXTRACTION_SUFFIX : "");
+        if (!expectedName.equals(normalized.getFileName().toString())) {
+            throw new IOException("Scratch extraction directory name mismatch: " + normalized);
+        }
+        return normalized;
+    }
+
+    private void moveExtractDirectory(File sourceDir, File targetDir) throws IOException {
+        UploadArtifactFileSystem.moveDirectoryAcrossFilesystems(sourceDir.toPath(), targetDir.toPath());
     }
 
     /**
