@@ -78,7 +78,7 @@ public class UploadJobQueue {
         ") RETURNING *";
     
     private static final String UPDATE_PROGRESS_SQL = 
-        "SELECT starexec.update_upload_job_progress(?, ?, ?, ?, ?, ?)";
+        "SELECT starexec.update_upload_job_progress(?, ?, ?, ?, ?, ?, ?, ?)";
     
     private static final String SET_TOTAL_FILES_SQL =
         "SELECT starexec.set_upload_job_total_files(?, ?)";
@@ -116,12 +116,12 @@ public class UploadJobQueue {
     
     private static final String RETRY_JOB_SQL =
         "UPDATE upload_jobs " +
-        "SET status = 'PENDING', retry_count = retry_count + 1, cancel_requested = FALSE, " +
+        "SET status = 'PENDING', phase = 'QUEUED', archive_bytes_read = 0, retry_count = retry_count + 1, cancel_requested = FALSE, " +
         "started_at = NULL, completed_at = NULL, last_heartbeat = NULL, error_message = NULL " +
         "WHERE id = ? AND status IN ('FAILED', 'CANCELLED') AND retry_count < max_retries";
     
     private static final String CANCEL_PENDING_JOB_SQL =
-        "UPDATE upload_jobs SET status = 'CANCELLED', completed_at = CURRENT_TIMESTAMP, cancel_requested = FALSE " +
+        "UPDATE upload_jobs SET status = 'CANCELLED', phase = 'CANCELLED', completed_at = CURRENT_TIMESTAMP, cancel_requested = FALSE " +
         "WHERE id = ? AND user_id = ? AND status = 'PENDING'";
 
     private static final String REQUEST_CANCEL_JOB_SQL =
@@ -129,7 +129,7 @@ public class UploadJobQueue {
         "WHERE id = ? AND user_id = ? AND status = 'PROCESSING'";
 
     private static final String CANCEL_PENDING_JOB_AS_ADMIN_SQL =
-        "UPDATE upload_jobs SET status = 'CANCELLED', completed_at = CURRENT_TIMESTAMP, cancel_requested = FALSE " +
+        "UPDATE upload_jobs SET status = 'CANCELLED', phase = 'CANCELLED', completed_at = CURRENT_TIMESTAMP, cancel_requested = FALSE " +
         "WHERE id = ? AND status = 'PENDING'";
 
     private static final String REQUEST_CANCEL_JOB_AS_ADMIN_SQL =
@@ -137,7 +137,7 @@ public class UploadJobQueue {
         "WHERE id = ? AND status = 'PROCESSING'";
 
     private static final String MARK_JOB_CANCELLED_SQL =
-        "UPDATE upload_jobs SET status = 'CANCELLED', cancel_requested = FALSE, completed_at = CURRENT_TIMESTAMP, " +
+        "UPDATE upload_jobs SET status = 'CANCELLED', phase = 'CANCELLED', cancel_requested = FALSE, completed_at = CURRENT_TIMESTAMP, " +
         "last_heartbeat = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('PROCESSING', 'PENDING')";
 
     private static final String GET_CANCEL_REQUESTED_SQL =
@@ -147,11 +147,11 @@ public class UploadJobQueue {
         "UPDATE upload_jobs SET extract_path = ? WHERE id = ?";
 
     private static final String RECONCILE_CANCELLED_PROCESSING_JOBS_SQL =
-        "UPDATE upload_jobs SET status = 'CANCELLED', cancel_requested = FALSE, completed_at = CURRENT_TIMESTAMP, " +
+        "UPDATE upload_jobs SET status = 'CANCELLED', phase = 'CANCELLED', cancel_requested = FALSE, completed_at = CURRENT_TIMESTAMP, " +
         "last_heartbeat = CURRENT_TIMESTAMP WHERE status = 'PROCESSING' AND cancel_requested = TRUE";
 
     private static final String RECONCILE_FAILED_PROCESSING_JOBS_SQL =
-        "UPDATE upload_jobs SET status = 'FAILED', cancel_requested = FALSE, completed_at = CURRENT_TIMESTAMP, " +
+        "UPDATE upload_jobs SET status = 'FAILED', phase = 'FAILED', cancel_requested = FALSE, completed_at = CURRENT_TIMESTAMP, " +
         "last_heartbeat = CURRENT_TIMESTAMP, error_message = CASE WHEN error_message IS NULL OR error_message = '' " +
         "THEN ? ELSE error_message || E'\n' || ? END WHERE status = 'PROCESSING' AND cancel_requested = FALSE";
 
@@ -296,12 +296,28 @@ public class UploadJobQueue {
                                          Integer totalSpacesCreated,
                                          String lastProcessedPath,
                                          Integer lastProcessedIndex) {
+        return updateProgress(
+            jobId, totalFilesFound, totalFilesProcessed, totalSpacesCreated,
+            lastProcessedPath, lastProcessedIndex, null, null
+        );
+    }
+
+    /**
+     * Updates upload job progress, optional explicit phase, and compressed bytes read.
+     */
+    public static boolean updateProgress(long jobId, Integer totalFilesFound,
+                                         Integer totalFilesProcessed,
+                                         Integer totalSpacesCreated,
+                                         String lastProcessedPath,
+                                         Integer lastProcessedIndex,
+                                         String phase,
+                                         Long archiveBytesRead) {
         Connection con = null;
 
         try {
             con = Common.getConnection();
             updateProgressInTransaction(con, jobId, totalFilesFound, totalFilesProcessed,
-                    totalSpacesCreated, lastProcessedPath, lastProcessedIndex);
+                    totalSpacesCreated, lastProcessedPath, lastProcessedIndex, phase, archiveBytesRead);
             return true;
 
         } catch (SQLException e) {
@@ -331,6 +347,20 @@ public class UploadJobQueue {
                                                    Integer totalSpacesCreated,
                                                    String lastProcessedPath,
                                                    Integer lastProcessedIndex) throws SQLException {
+        updateProgressInTransaction(
+            con, jobId, totalFilesFound, totalFilesProcessed,
+            totalSpacesCreated, lastProcessedPath, lastProcessedIndex, null, null
+        );
+    }
+
+    public static void updateProgressInTransaction(Connection con, long jobId,
+                                                   Integer totalFilesFound,
+                                                   Integer totalFilesProcessed,
+                                                   Integer totalSpacesCreated,
+                                                   String lastProcessedPath,
+                                                   Integer lastProcessedIndex,
+                                                   String phase,
+                                                   Long archiveBytesRead) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(UPDATE_PROGRESS_SQL)) {
             ps.setLong(1, jobId);
             setNullableInt(ps, 2, totalFilesFound);
@@ -342,6 +372,12 @@ public class UploadJobQueue {
                 ps.setNull(5, Types.VARCHAR);
             }
             setNullableInt(ps, 6, lastProcessedIndex);
+            if (phase != null) {
+                ps.setString(7, phase);
+            } else {
+                ps.setNull(7, Types.VARCHAR);
+            }
+            setNullableLong(ps, 8, archiveBytesRead);
             ps.execute();
         }
     }
@@ -351,6 +387,14 @@ public class UploadJobQueue {
             ps.setInt(index, value);
         } else {
             ps.setNull(index, Types.INTEGER);
+        }
+    }
+
+    private static void setNullableLong(PreparedStatement ps, int index, Long value) throws SQLException {
+        if (value != null) {
+            ps.setLong(index, value);
+        } else {
+            ps.setNull(index, Types.BIGINT);
         }
     }
 
@@ -904,6 +948,17 @@ public class UploadJobQueue {
         }
     }
 
+    static long longColumnAddedByMigration(ResultSet rs, String column, long defaultValue) throws SQLException {
+        try {
+            return rs.getLong(column);
+        } catch (SQLException e) {
+            if ("42703".equals(e.getSQLState())) {
+                return defaultValue;
+            }
+            throw e;
+        }
+    }
+
     private static UploadJob mapResultSetToJob(ResultSet rs) throws SQLException {
         UploadJob job = new UploadJob();
         job.setId(rs.getLong("id"));
@@ -914,6 +969,9 @@ public class UploadJobQueue {
         job.setBenchmarkTypeId(rs.getInt("benchmark_type_id"));
         job.setDownloadable(rs.getBoolean("downloadable"));
         job.setStatus(rs.getString("status"));
+        job.setPhase(columnAddedByMigration(rs, "phase"));
+        job.setArchiveBytesRead(longColumnAddedByMigration(rs, "archive_bytes_read", 0L));
+        job.setArchiveSize(longColumnAddedByMigration(rs, "archive_size", 0L));
         job.setTotalFilesFound(rs.getInt("total_files_found"));
         job.setTotalFilesProcessed(rs.getInt("total_files_processed"));
         job.setTotalSpacesCreated(rs.getInt("total_spaces_created"));

@@ -139,6 +139,33 @@ public class UploadJobWorkerExtractionHeartbeatTests {
         }
     }
 
+    @Test
+    public void phaseAndCompressedBytesUpdateOnIntervalWhenBytesAdvance() throws Exception {
+        AtomicInteger extracted = new AtomicInteger(100);
+        AtomicLong bytesRead = new AtomicLong(4096L);
+        AtomicLong clock = new AtomicLong(0L);
+
+        UploadJobWorker worker = new UploadJobWorker();
+        worker.nanoTime = clock::get;
+        Method factory = UploadJobWorker.class.getDeclaredMethod(
+            "createExtractionProgressCallback", long.class, AtomicInteger.class, AtomicLong.class);
+        factory.setAccessible(true);
+        Runnable callback = (Runnable) factory.invoke(worker, JOB_ID, extracted, bytesRead);
+
+        try (MockedStatic<UploadJobQueue> queue = Mockito.mockStatic(UploadJobQueue.class)) {
+            callback.run();
+            queue.verify(() -> UploadJobQueue.updateProgress(
+                JOB_ID, 100, null, null, null, null, "EXTRACTING", 4096L), Mockito.times(1));
+
+            clock.addAndGet(1_000_000_000L);
+            extracted.set(110);
+            bytesRead.set(8192L);
+            callback.run();
+            queue.verify(() -> UploadJobQueue.updateProgress(
+                JOB_ID, 110, null, null, null, null, "EXTRACTING", 8192L), Mockito.times(1));
+        }
+    }
+
     /** The whole point: writes must scale with time, not with archive size. */
     @Test
     public void databaseWritesScaleWithTimeNotWithArchiveSize() throws Exception {

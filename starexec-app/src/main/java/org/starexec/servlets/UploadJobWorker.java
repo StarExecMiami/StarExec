@@ -37,6 +37,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Background worker that processes upload jobs from the queue.
@@ -447,8 +448,9 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         boolean safeToDeleteExtractDir = true;
         boolean extractedInScratch = false;
         
-        // Track extraction count
+        // Track extraction count and compressed bytes read
         final AtomicInteger extractedCount = new AtomicInteger(0);
+        final AtomicLong archiveBytesRead = new AtomicLong(0L);
         
         try {
             UploadJobQueue.touchJob(job.getId());
@@ -457,7 +459,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             String archivePath = job.getArchivePath();
             Path safeArchivePath = getUploadPathGuard().validateSourceArchivePath(job.getArchivePath(), job.getUserId());
             File archiveFile = safeArchivePath.toFile();
-            extractDir = prepareExtraction(job, archiveFile, extractedCount);
+            extractDir = prepareExtraction(job, archiveFile, extractedCount, archiveBytesRead);
             extractedInScratch = isScratchExtractionDirectory(extractDir);
             if (extractedInScratch) {
                 Path persistentPath = safeArchivePath.getParent().resolve("upload_" + job.getId() + "_benchmarks");
@@ -470,9 +472,20 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             }
             ensureNotCancelled(job.getId());
 
+            UploadJobQueue.updateProgress(
+                job.getId(),
+                extractedCount.get() > 0 ? extractedCount.get() : null,
+                null,
+                null,
+                null,
+                null,
+                UploadJob.PHASE_PROCESSING,
+                archiveBytesRead.get() > 0L ? archiveBytesRead.get() : null
+            );
+            job.setPhase(UploadJob.PHASE_PROCESSING);
             if (extractedCount.get() > 0) {
-                UploadJobQueue.updateProgress(job.getId(), extractedCount.get(), null, null, null, null);
-                log.info(method, "Extracted " + extractedCount.get() + " files from archive");
+                log.info(method, "Extracted " + extractedCount.get() + " files from archive ("
+                    + archiveBytesRead.get() + " compressed bytes)");
             } else {
                 log.info(method, "Reusing extracted directory for retry: " + extractDir.getAbsolutePath());
             }
@@ -761,21 +774,38 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         }
         boolean linked = job.isLinked();
 
-        Spaces.traverseAndAddBenchmarks(
-            extractDir,
-            spaceId,
-            userId,
-            typeId,
-            downloadable,
-            perm,
-            null, // statusId - not used in new system
-            usesDeps,
-            depRootSpaceId,
-            linked,
-            listener,
-            job.getLastProcessedPath(),
-            persistentBenchmarkDir
-        );
+        if (persistentBenchmarkDir == null) {
+            Spaces.traverseAndAddBenchmarks(
+                extractDir,
+                spaceId,
+                userId,
+                typeId,
+                downloadable,
+                perm,
+                null, // statusId - not used in new system
+                usesDeps,
+                depRootSpaceId,
+                linked,
+                listener,
+                job.getLastProcessedPath()
+            );
+        } else {
+            Spaces.traverseAndAddBenchmarks(
+                extractDir,
+                spaceId,
+                userId,
+                typeId,
+                downloadable,
+                perm,
+                null, // statusId - not used in new system
+                usesDeps,
+                depRootSpaceId,
+                linked,
+                listener,
+                job.getLastProcessedPath(),
+                persistentBenchmarkDir
+            );
+        }
         
         log.info(method, "Completed subspace creation for job " + job.getId());
     }
@@ -936,12 +966,17 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
     }
 
     File prepareExtraction(UploadJob job, File archiveFile, AtomicInteger extractedCount) throws Exception {
+        return prepareExtraction(job, archiveFile, extractedCount, null);
+    }
+
+    File prepareExtraction(UploadJob job, File archiveFile, AtomicInteger extractedCount,
+                           AtomicLong archiveBytesRead) throws Exception {
         String method = "prepareExtraction";
         UploadArtifactPathGuard pathGuard = getUploadPathGuard();
         Path safeArchivePath = pathGuard.validateSourceArchivePath(job.getArchivePath(), job.getUserId());
 
         if (scratchRoot != null) {
-            return prepareScratchExtraction(job, safeArchivePath, extractedCount);
+            return prepareScratchExtraction(job, safeArchivePath, extractedCount, archiveBytesRead);
         }
 
         if (job.getExtractPath() != null && !job.getExtractPath().isEmpty()) {
@@ -988,7 +1023,14 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         ArchiveExtractor.ExtractionSettings extractionSettings = ArchiveExtractor.ExtractionSettings.fromEnvironment()
             .withTimeoutSeconds(EnvironmentConfig.getUploadExtractionTimeoutSeconds())
             .withRemainingQuotaBytes(quota.remainingQuotaBytes)
-            .withProgressCallback(createExtractionProgressCallback(job.getId(), extractedCount));
+            .withArchiveBytesRead(archiveBytesRead)
+            .withProgressCallback(createExtractionProgressCallback(job.getId(), extractedCount, archiveBytesRead));
+
+        if (archiveBytesRead != null) {
+            UploadJobQueue.updateProgress(
+                job.getId(), null, null, null, null, null, UploadJob.PHASE_EXTRACTING, 0L);
+            job.setPhase(UploadJob.PHASE_EXTRACTING);
+        }
 
         log.info(method, "Extracting archive for job " + job.getId());
         try {
@@ -1006,7 +1048,8 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         return safeFinalExtractDir.toFile();
     }
 
-    private File prepareScratchExtraction(UploadJob job, Path safeArchivePath, AtomicInteger extractedCount)
+    private File prepareScratchExtraction(UploadJob job, Path safeArchivePath, AtomicInteger extractedCount,
+                                          AtomicLong archiveBytesRead)
         throws Exception {
         String method = "prepareScratchExtraction";
         if (Files.isSymbolicLink(scratchRoot)) {
@@ -1052,7 +1095,14 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         ArchiveExtractor.ExtractionSettings extractionSettings = ArchiveExtractor.ExtractionSettings.fromEnvironment()
             .withTimeoutSeconds(EnvironmentConfig.getUploadExtractionTimeoutSeconds())
             .withRemainingQuotaBytes(quota.remainingQuotaBytes)
-            .withProgressCallback(createExtractionProgressCallback(job.getId(), extractedCount));
+            .withArchiveBytesRead(archiveBytesRead)
+            .withProgressCallback(createExtractionProgressCallback(job.getId(), extractedCount, archiveBytesRead));
+
+        if (archiveBytesRead != null) {
+            UploadJobQueue.updateProgress(
+                job.getId(), null, null, null, null, null, UploadJob.PHASE_EXTRACTING, 0L);
+            job.setPhase(UploadJob.PHASE_EXTRACTING);
+        }
 
         log.info(method, "Extracting archive into local scratch for job " + job.getId() + ": " + safeFinalScratchDir);
         try {
@@ -1117,10 +1167,16 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
      * reader is a five-minute staleness indicator in the UI.
      */
     private Runnable createExtractionProgressCallback(long jobId, AtomicInteger extractedCount) {
+        return createExtractionProgressCallback(jobId, extractedCount, null);
+    }
+
+    private Runnable createExtractionProgressCallback(long jobId, AtomicInteger extractedCount,
+                                                      AtomicLong archiveBytesRead) {
         final long minIntervalNanos =
             java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(EXTRACTION_HEARTBEAT_MIN_INTERVAL_MS);
         return new Runnable() {
             private int lastPersistedCount = 0;
+            private long lastPersistedBytes = 0L;
             private long lastWriteNanos = nanoTime.getAsLong();
 
             @Override
@@ -1131,7 +1187,16 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                 // sets it), so a write here is a heartbeat too and restarts the interval.
                 if (currentCount > 0
                         && currentCount - lastPersistedCount >= EXTRACTION_PROGRESS_UPDATE_FILE_INTERVAL) {
-                    UploadJobQueue.updateProgress(jobId, currentCount, null, null, null, null);
+                    if (archiveBytesRead != null) {
+                        long currentBytes = archiveBytesRead.get();
+                        UploadJobQueue.updateProgress(
+                            jobId, currentCount, null, null, null, null,
+                            UploadJob.PHASE_EXTRACTING, currentBytes
+                        );
+                        lastPersistedBytes = Math.max(lastPersistedBytes, currentBytes);
+                    } else {
+                        UploadJobQueue.updateProgress(jobId, currentCount, null, null, null, null);
+                    }
                     lastPersistedCount = currentCount;
                     lastWriteNanos = nanoTime.getAsLong();
                     return;
@@ -1139,7 +1204,20 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
                 long now = nanoTime.getAsLong();
                 if (now - lastWriteNanos >= minIntervalNanos) {
-                    UploadJobQueue.touchJob(jobId);
+                    if (archiveBytesRead != null && archiveBytesRead.get() > lastPersistedBytes) {
+                        long currentBytes = archiveBytesRead.get();
+                        UploadJobQueue.updateProgress(
+                            jobId,
+                            currentCount > 0 ? currentCount : null,
+                            null, null, null, null,
+                            UploadJob.PHASE_EXTRACTING,
+                            currentBytes
+                        );
+                        lastPersistedCount = currentCount;
+                        lastPersistedBytes = currentBytes;
+                    } else {
+                        UploadJobQueue.touchJob(jobId);
+                    }
                     lastWriteNanos = now;
                 }
             }

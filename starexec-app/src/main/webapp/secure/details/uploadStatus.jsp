@@ -98,16 +98,22 @@
 			var minPollIntervalMs = 5000;
 			var maxPollIntervalMs = 30000;
 			var lastProcessed = -1;
+			var lastPollKey = null;
+			var lastPhase = null;
 			var actionInFlight = false;
 			
 			class VelocityTracker {
 				constructor(windowSize = 5) {
 					this.windowSize = windowSize;
-					this.dataPoints = []; // Array of { timestamp, filesProcessed }
+					this.dataPoints = []; // Array of { timestamp, value }
 				}
 
-				addDataPoint(filesProcessed, timestampMs = Date.now()) {
-					this.dataPoints.push({ files: filesProcessed, time: timestampMs });
+				reset() {
+					this.dataPoints = [];
+				}
+
+				addDataPoint(value, timestampMs = Date.now()) {
+					this.dataPoints.push({ value: value, time: timestampMs });
 					
 					if (this.dataPoints.length > this.windowSize) {
 						this.dataPoints.shift();
@@ -123,15 +129,23 @@
 					const newest = this.dataPoints[this.dataPoints.length - 1];
 					
 					const deltaTimeSec = (newest.time - oldest.time) / 1000;
-					const deltaFiles = newest.files - oldest.files;
+					const deltaValue = newest.value - oldest.value;
 
-					if (deltaTimeSec === 0) return 0.00; 
+					if (deltaTimeSec <= 0) return 0.00;
 
-					return Math.max(0, (deltaFiles / deltaTimeSec));
+					return Math.max(0, (deltaValue / deltaTimeSec));
 				}
 			}
 
 			var velocityTracker = new VelocityTracker(5);
+
+			function formatBytes(bytes) {
+				var value = Math.max(0, Number(bytes) || 0);
+				if (value >= 1073741824) return (value / 1073741824).toFixed(2) + ' GB';
+				if (value >= 1048576) return (value / 1048576).toFixed(1) + ' MB';
+				if (value >= 1024) return (value / 1024).toFixed(1) + ' KB';
+				return Math.round(value) + ' B';
+			}
 
 			// Format elapsed time (milliseconds to mm:ss)
 			function formatElapsed(ms) {
@@ -234,35 +248,58 @@
 						var rawProgress = Number(data.progressPercentage);
 						var rawProcessed = Number(data.totalFilesProcessed);
 						var rawFound = Number(data.totalFilesFound);
+						var rawBytesRead = Number(data.archiveBytesRead);
+						var rawArchiveSize = Number(data.archiveSize);
+						var rawSpacesCreated = Number(data.totalSpacesCreated);
 						var found = isNaN(rawFound) ? 0 : Math.max(0, rawFound);
 						var processed = isNaN(rawProcessed) ? 0 : Math.max(0, rawProcessed);
+						var bytesRead = isNaN(rawBytesRead) ? 0 : Math.max(0, rawBytesRead);
+						var archiveSize = isNaN(rawArchiveSize) ? 0 : Math.max(0, rawArchiveSize);
+						var spacesCreated = isNaN(rawSpacesCreated) ? 0 : Math.max(0, rawSpacesCreated);
 						if (found > 0) {
 							processed = Math.min(processed, found);
 						}
 						var progress = isNaN(rawProgress) ? 0 : Math.max(0, Math.min(100, rawProgress));
 						var status = data.status;
+						var phase = data.phase || status;
 						updateJobControls(data);
+						$('#jobPhaseValue').text(phase);
 						
 						// Update progress bar
 						$('#uploadProgressBarFill').css('width', progress + '%');
 						$('#uploadPercentageText').text(progress + '%');
 						
 						// Update remaining detail rows
-						$('#spacesCreatedValue').text(data.totalSpacesCreated || 0);
+						$('#spacesCreatedValue').text(spacesCreated);
 						
 						// Time Estimation & Velocity
 						var elapsedMs = data.elapsedTimeMs || 0;
 						$('#elapsedTimeValue').text(formatElapsed(Math.max(0, elapsedMs)));
 						
 						if (status !== 'COMPLETED' && status !== 'COMPLETED_WITH_ERRORS' && status !== 'FAILED' && status !== 'CANCELLED') {
-							velocityTracker.addDataPoint(processed);
-							var velocity = velocityTracker.getVelocity();
-							
-							if (velocity !== null) {
-								if (velocity === 0 && !data.isStuck && found > 0) {
-									$('#velocityValue').text('(Processing...)');
-								} else {
-									$('#velocityValue').text(velocity.toFixed(2) + ' files/s');
+							if (lastPhase !== null && lastPhase !== phase) {
+								velocityTracker.reset();
+							}
+							lastPhase = phase;
+							if (phase === 'EXTRACTING') {
+								velocityTracker.addDataPoint(bytesRead);
+								var byteVelocity = velocityTracker.getVelocity();
+								if (byteVelocity !== null) {
+									if (byteVelocity === 0 && !data.isStuck) {
+										$('#velocityValue').text('(Extracting...)');
+									} else {
+										$('#velocityValue').text(formatBytes(byteVelocity) + '/s');
+									}
+								}
+							} else {
+								velocityTracker.addDataPoint(processed);
+								var velocity = velocityTracker.getVelocity();
+								if (velocity !== null) {
+									if (velocity === 0 && !data.isStuck && found > 0) {
+										$('#velocityValue').text('(Processing...)');
+									} else {
+										$('#velocityValue').text(velocity.toFixed(2) + ' files/s');
+									}
 								}
 							}
 						}
@@ -340,23 +377,37 @@
 						} else if (data.cancelRequested) {
 							$('#uploadPhaseText').text('Cancelling after current safe checkpoint...');
 						} else {
-							// Adaptive polling logic
-							if (processed === lastProcessed) {
+							// Adaptive polling logic across (phase, archiveBytesRead, totalFilesFound, totalFilesProcessed, totalSpacesCreated)
+							var pollKey = [phase, bytesRead, found, processed, spacesCreated].join('|');
+							if (lastPollKey === pollKey) {
 								// No progress: increase interval (exponential backoff)
 								if (pollIntervalMs < maxPollIntervalMs) {
 									pollIntervalMs = Math.min(pollIntervalMs * 1.5, maxPollIntervalMs);
 									startPolling();
 								}
-							} else {
+							} else if (lastPollKey !== null) {
 								// Progress made: reset to baseline for responsiveness
 								if (pollIntervalMs !== minPollIntervalMs) {
 									pollIntervalMs = minPollIntervalMs;
 									startPolling();
 								}
 							}
+							lastPollKey = pollKey;
 							lastProcessed = processed;
 							
-							if (found === 0) {
+							if (phase === 'EXTRACTING') {
+								var extractText = 'Extracting archive...';
+								if (bytesRead > 0 || archiveSize > 0) {
+									extractText += ' ' + formatBytes(bytesRead);
+									if (archiveSize > 0) {
+										extractText += ' / ' + formatBytes(archiveSize);
+									}
+								}
+								if (found > 0) {
+									extractText += ' (' + found + ' files extracted)';
+								}
+								$('#uploadPhaseText').text(extractText);
+							} else if (found === 0) {
 								$('#uploadPhaseText').text('Scanning archive...');
 							} else {
 								$('#uploadPhaseText').text(processed + ' of ' + found + ' benchmarks');
@@ -414,6 +465,10 @@
 					<tr>
 						<td>job status</td>
 						<td id="jobStatusValue">${newJob.status}</td>
+					</tr>
+					<tr id="jobPhaseRow">
+						<td>phase</td>
+						<td id="jobPhaseValue">${newJob.effectivePhase}</td>
 					</tr>
 					<tr>
 						<td>directories scanned</td>

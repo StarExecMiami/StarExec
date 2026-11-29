@@ -6,6 +6,7 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipFile;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.input.CountingInputStream;
 import org.starexec.config.EnvironmentConfig;
 import org.starexec.logger.StarLogger;
 
@@ -25,6 +26,7 @@ import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static java.nio.file.FileVisitResult.CONTINUE;
 
@@ -69,10 +71,12 @@ public class ArchiveExtractor {
         private final LongSupplier clockMillis;
         private final Runnable progressCallback;
         private final BooleanSupplier cancellationRequested;
+        private final AtomicLong archiveBytesRead;
 
         private ExtractionSettings(long maxUncompressedSizeBytes, long remainingQuotaBytes, int timeoutSeconds,
                                    long maxTotalTimeoutSeconds, LongSupplier clockMillis,
-                                   Runnable progressCallback, BooleanSupplier cancellationRequested) {
+                                   Runnable progressCallback, BooleanSupplier cancellationRequested,
+                                   AtomicLong archiveBytesRead) {
             this.maxUncompressedSizeBytes = maxUncompressedSizeBytes;
             this.remainingQuotaBytes = remainingQuotaBytes;
             this.timeoutSeconds = timeoutSeconds;
@@ -80,6 +84,7 @@ public class ArchiveExtractor {
             this.clockMillis = Objects.requireNonNull(clockMillis, "clockMillis");
             this.progressCallback = progressCallback;
             this.cancellationRequested = cancellationRequested;
+            this.archiveBytesRead = archiveBytesRead;
         }
 
         public static ExtractionSettings defaults() {
@@ -89,6 +94,7 @@ public class ArchiveExtractor {
                 0,
                 0L,
                 System::currentTimeMillis,
+                null,
                 null,
                 null
             );
@@ -102,6 +108,7 @@ public class ArchiveExtractor {
                 timeout,
                 defaultMaxTotalTimeoutSeconds(timeout),
                 System::currentTimeMillis,
+                null,
                 null,
                 null
             );
@@ -127,7 +134,7 @@ public class ArchiveExtractor {
          */
         public ExtractionSettings withMaxUncompressedSizeBytes(long maxBytes) {
             return new ExtractionSettings(maxBytes, remainingQuotaBytes, timeoutSeconds, maxTotalTimeoutSeconds,
-                clockMillis, progressCallback, cancellationRequested);
+                clockMillis, progressCallback, cancellationRequested, archiveBytesRead);
         }
 
         /**
@@ -137,32 +144,42 @@ public class ArchiveExtractor {
          */
         public ExtractionSettings withRemainingQuotaBytes(long quotaBytes) {
             return new ExtractionSettings(maxUncompressedSizeBytes, quotaBytes, timeoutSeconds, maxTotalTimeoutSeconds,
-                clockMillis, progressCallback, cancellationRequested);
+                clockMillis, progressCallback, cancellationRequested, archiveBytesRead);
         }
 
         public ExtractionSettings withTimeoutSeconds(int newTimeoutSeconds) {
             return new ExtractionSettings(maxUncompressedSizeBytes, remainingQuotaBytes, newTimeoutSeconds,
-                defaultMaxTotalTimeoutSeconds(newTimeoutSeconds), clockMillis, progressCallback, cancellationRequested);
+                defaultMaxTotalTimeoutSeconds(newTimeoutSeconds), clockMillis, progressCallback,
+                cancellationRequested, archiveBytesRead);
         }
 
         public ExtractionSettings withMaxTotalTimeoutSeconds(long newMaxTotalTimeoutSeconds) {
             return new ExtractionSettings(maxUncompressedSizeBytes, remainingQuotaBytes, timeoutSeconds,
-                newMaxTotalTimeoutSeconds, clockMillis, progressCallback, cancellationRequested);
+                newMaxTotalTimeoutSeconds, clockMillis, progressCallback, cancellationRequested, archiveBytesRead);
         }
 
         public ExtractionSettings withClock(LongSupplier newClockMillis) {
             return new ExtractionSettings(maxUncompressedSizeBytes, remainingQuotaBytes, timeoutSeconds,
-                maxTotalTimeoutSeconds, newClockMillis, progressCallback, cancellationRequested);
+                maxTotalTimeoutSeconds, newClockMillis, progressCallback, cancellationRequested, archiveBytesRead);
         }
 
         public ExtractionSettings withProgressCallback(Runnable newProgressCallback) {
             return new ExtractionSettings(maxUncompressedSizeBytes, remainingQuotaBytes, timeoutSeconds,
-                maxTotalTimeoutSeconds, clockMillis, newProgressCallback, cancellationRequested);
+                maxTotalTimeoutSeconds, clockMillis, newProgressCallback, cancellationRequested, archiveBytesRead);
         }
 
         public ExtractionSettings withCancellationRequested(BooleanSupplier newCancellationRequested) {
             return new ExtractionSettings(maxUncompressedSizeBytes, remainingQuotaBytes, timeoutSeconds,
-                maxTotalTimeoutSeconds, clockMillis, progressCallback, newCancellationRequested);
+                maxTotalTimeoutSeconds, clockMillis, progressCallback, newCancellationRequested, archiveBytesRead);
+        }
+
+        public ExtractionSettings withArchiveBytesRead(AtomicLong newArchiveBytesRead) {
+            return new ExtractionSettings(maxUncompressedSizeBytes, remainingQuotaBytes, timeoutSeconds,
+                maxTotalTimeoutSeconds, clockMillis, progressCallback, cancellationRequested, newArchiveBytesRead);
+        }
+
+        public AtomicLong getArchiveBytesRead() {
+            return archiveBytesRead;
         }
     }
 
@@ -295,6 +312,8 @@ public class ArchiveExtractor {
         String method = "extractZip";
 
         long totalUncompressedSize = 0;
+        long compressedBytesRead = 0;
+        long archiveSize = Files.size(archivePath);
         int entryCount = 0;
         ExtractionMonitor monitor = new ExtractionMonitor(settings);
 
@@ -325,10 +344,11 @@ public class ArchiveExtractor {
                     throw new SecurityException("Target path is a symbolic link: " + entryName);
                 }
 
+                long entryBytes;
                 try (InputStream is = zipFile.getInputStream(entry);
                      OutputStream os = Files.newOutputStream(targetPath);
                      BufferedOutputStream bos = new BufferedOutputStream(os, BUFFER_SIZE)) {
-                    long entryBytes = copyEntryData(is, bos, entryName, archivePath, settings, monitor, totalUncompressedSize);
+                    entryBytes = copyEntryData(is, bos, entryName, archivePath, settings, monitor, totalUncompressedSize, null);
                     if (entryBytes > MAX_ENTRY_SIZE_BYTES) {
                         throw new SecurityException("Entry too large: " + entryName + " (" + entryBytes + " bytes)");
                     }
@@ -338,6 +358,10 @@ public class ArchiveExtractor {
                 ArchiveUtil.applyPosixPermissions(targetPath, entry.getUnixMode());
                 monitor.recordProgress();
 
+                long entryCompressed = entry.getCompressedSize() >= 0L ? entry.getCompressedSize() : entryBytes;
+                compressedBytesRead += entryCompressed;
+                updateArchiveBytesRead(settings, Math.min(archiveSize, compressedBytesRead));
+
                 entryCount++;
                 if (extractedCount != null) {
                     extractedCount.set(entryCount);
@@ -345,6 +369,8 @@ public class ArchiveExtractor {
                 invokeProgressCallback(settings);
             }
         }
+
+        updateArchiveBytesRead(settings, archiveSize);
         
         log.info(method, "Extracted " + entryCount + " entries (" + 
                 totalUncompressedSize + " bytes) from " + archivePath);
@@ -371,7 +397,8 @@ public class ArchiveExtractor {
         ExtractionMonitor monitor = new ExtractionMonitor(settings);
 
         try (InputStream fileInput = Files.newInputStream(archivePath);
-             BufferedInputStream bufferedInput = new BufferedInputStream(fileInput, BUFFER_SIZE);
+             CountingInputStream countingInput = new CountingInputStream(fileInput);
+             BufferedInputStream bufferedInput = new BufferedInputStream(countingInput, BUFFER_SIZE);
              InputStream archiveInput = archivePath.getFileName().toString().toLowerCase().endsWith(".tar")
                  ? bufferedInput
                  : new GzipCompressorInputStream(bufferedInput);
@@ -380,6 +407,7 @@ public class ArchiveExtractor {
             TarArchiveEntry entry;
             while ((entry = tarInput.getNextTarEntry()) != null) {
                 monitor.check(archivePath, totalUncompressedSize);
+                updateArchiveBytesRead(settings, countingInput.getByteCount());
                 String entryName = entry.getName();
                 if (entryName == null || entryName.isEmpty()) {
                     continue;
@@ -402,7 +430,7 @@ public class ArchiveExtractor {
                 Files.createDirectories(targetPath.getParent());
                 try (OutputStream outputStream = Files.newOutputStream(targetPath);
                      BufferedOutputStream bufferedOutput = new BufferedOutputStream(outputStream, BUFFER_SIZE)) {
-                    long entryBytes = copyEntryData(tarInput, bufferedOutput, entryName, archivePath, settings, monitor, totalUncompressedSize);
+                    long entryBytes = copyEntryData(tarInput, bufferedOutput, entryName, archivePath, settings, monitor, totalUncompressedSize, countingInput);
                     if (entryBytes > MAX_ENTRY_SIZE_BYTES) {
                         throw new SecurityException("Entry too large: " + entryName + " (" + entryBytes + " bytes)");
                     }
@@ -411,6 +439,7 @@ public class ArchiveExtractor {
                 }
                 ArchiveUtil.applyPosixPermissions(targetPath, entry.getMode());
                 monitor.recordProgress();
+                updateArchiveBytesRead(settings, countingInput.getByteCount());
 
                 count++;
                 if (extractedCount != null) {
@@ -418,6 +447,7 @@ public class ArchiveExtractor {
                 }
                 invokeProgressCallback(settings);
             }
+            updateArchiveBytesRead(settings, countingInput.getByteCount());
         }
         
         // Set the extracted count if requested. This is also updated as entries
@@ -564,7 +594,7 @@ public class ArchiveExtractor {
 
     private static long copyEntryData(InputStream inputStream, OutputStream outputStream, String entryName,
                                       Path archivePath, ExtractionSettings settings, ExtractionMonitor monitor,
-                                      long bytesExtractedSoFar)
+                                      long bytesExtractedSoFar, CountingInputStream countingInput)
         throws IOException {
         byte[] buffer = new byte[BUFFER_SIZE];
         long entryBytes = 0L;
@@ -582,8 +612,17 @@ public class ArchiveExtractor {
             }
             outputStream.write(buffer, 0, read);
             entryBytes = projectedEntryBytes;
+            if (countingInput != null) {
+                updateArchiveBytesRead(settings, countingInput.getByteCount());
+            }
         }
         return entryBytes;
+    }
+
+    private static void updateArchiveBytesRead(ExtractionSettings settings, long bytesRead) {
+        if (settings.archiveBytesRead != null && bytesRead > 0L) {
+            settings.archiveBytesRead.accumulateAndGet(bytesRead, Math::max);
+        }
     }
 
     private static void validateTotalSize(long totalUncompressedSize, ExtractionSettings settings) {

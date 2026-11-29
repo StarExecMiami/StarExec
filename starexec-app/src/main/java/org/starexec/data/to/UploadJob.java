@@ -125,7 +125,17 @@ public class UploadJob {
     private String sourceUrl;
     private Permission spacePermissions;
 
+    public static final String PHASE_QUEUED = "QUEUED";
+    public static final String PHASE_EXTRACTING = "EXTRACTING";
+    public static final String PHASE_PROCESSING = "PROCESSING";
+    public static final String PHASE_COMPLETED = "COMPLETED";
+    public static final String PHASE_FAILED = "FAILED";
+    public static final String PHASE_CANCELLED = "CANCELLED";
+
     private String status; // PENDING, PROCESSING, COMPLETED, FAILED, CANCELLED
+    private String phase; // QUEUED, EXTRACTING, PROCESSING, COMPLETED, FAILED, CANCELLED
+    private long archiveBytesRead;
+    private long archiveSize;
     private int totalFilesFound;
     private int totalFilesProcessed;
     private int totalSpacesCreated;
@@ -247,6 +257,38 @@ public class UploadJob {
     
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getPhase() { return phase; }
+    public void setPhase(String phase) { this.phase = phase; }
+
+    /**
+     * Returns the explicit phase when recorded, or derives a consistent fallback from
+     * {@link #getStatus()} for rows written before the {@code phase} column existed.
+     */
+    public String getEffectivePhase() {
+        if (phase != null && !phase.isBlank()) {
+            return phase;
+        }
+        if ("COMPLETED".equals(status) || "COMPLETED_WITH_ERRORS".equals(status)) {
+            return PHASE_COMPLETED;
+        }
+        if ("FAILED".equals(status)) {
+            return PHASE_FAILED;
+        }
+        if ("CANCELLED".equals(status)) {
+            return PHASE_CANCELLED;
+        }
+        if ("PROCESSING".equals(status)) {
+            return PHASE_PROCESSING;
+        }
+        return PHASE_QUEUED;
+    }
+
+    public long getArchiveBytesRead() { return archiveBytesRead; }
+    public void setArchiveBytesRead(long archiveBytesRead) { this.archiveBytesRead = archiveBytesRead; }
+
+    public long getArchiveSize() { return archiveSize; }
+    public void setArchiveSize(long archiveSize) { this.archiveSize = archiveSize; }
     
     public int getTotalFilesFound() { return totalFilesFound; }
     public void setTotalFilesFound(int totalFilesFound) { this.totalFilesFound = totalFilesFound; }
@@ -335,9 +377,20 @@ public class UploadJob {
     }
     
     /**
-     * Gets the progress percentage (0-100).
+     * Gets the progress percentage (0-100) for the current upload phase.
      */
     public int getProgressPercentage() {
+        String effectivePhase = getEffectivePhase();
+        if ("COMPLETED".equals(status) || "COMPLETED_WITH_ERRORS".equals(status) || PHASE_COMPLETED.equals(effectivePhase)) {
+            return 100;
+        }
+        if (PHASE_EXTRACTING.equals(effectivePhase)) {
+            if (archiveSize <= 0L || archiveBytesRead <= 0L) {
+                return 0;
+            }
+            long bounded = Math.min(archiveBytesRead, archiveSize);
+            return (int) Math.min(100L, Math.round((bounded * 100.0) / archiveSize));
+        }
         if (totalFilesFound <= 0) {
             return 0;
         }

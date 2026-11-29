@@ -563,6 +563,9 @@ public class RESTServices {
 		Map<String, Object> response = new HashMap<>();
 		response.put("id", job.getId());
 		response.put("status", job.getStatus());
+		response.put("phase", job.getEffectivePhase());
+		response.put("archiveBytesRead", job.getArchiveBytesRead());
+		response.put("archiveSize", job.getArchiveSize());
 		response.put("totalFilesFound", job.getTotalFilesFound());
 		response.put("totalFilesProcessed", job.getTotalFilesProcessed());
 		response.put("totalSpacesCreated", job.getTotalSpacesCreated());

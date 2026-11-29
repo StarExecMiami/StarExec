@@ -67,6 +67,39 @@ public class ArchiveExtractorTest {
     }
 
     @Test
+    public void extractTarGzAndZipTrackCompressedArchiveBytesRead() throws Exception {
+        Path tgz = createTarGzArchive("bench/file1.p", "content-1", "bench/file2.p", "content-2");
+        AtomicLong tgzBytesRead = new AtomicLong(0L);
+        ArchiveExtractor.extractWithCleanup(
+            tgz.toString(),
+            tempDir.resolve("tgz-bytes-out"),
+            new AtomicInteger(),
+            ArchiveExtractor.ExtractionSettings.defaults()
+                .withTimeoutSeconds(30)
+                .withArchiveBytesRead(tgzBytesRead)
+        );
+        assertEquals(Files.size(tgz), tgzBytesRead.get());
+
+        Path zip = tempDir.resolve("bytes.zip");
+        try (OutputStream fileOutput = Files.newOutputStream(zip);
+             ZipOutputStream zipOutput = new ZipOutputStream(fileOutput)) {
+            zipOutput.putNextEntry(new ZipEntry("bench/file1.p"));
+            zipOutput.write("zip-content-1".getBytes(StandardCharsets.UTF_8));
+            zipOutput.closeEntry();
+        }
+        AtomicLong zipBytesRead = new AtomicLong(0L);
+        ArchiveExtractor.extractWithCleanup(
+            zip.toString(),
+            tempDir.resolve("zip-bytes-out"),
+            new AtomicInteger(),
+            ArchiveExtractor.ExtractionSettings.defaults()
+                .withTimeoutSeconds(30)
+                .withArchiveBytesRead(zipBytesRead)
+        );
+        assertEquals(Files.size(zip), zipBytesRead.get());
+    }
+
+    @Test
     public void extractTarGzUpdatesExtractedCountBeforeProgressCallback() throws Exception {
         Path archive = createTarGzArchive("bench/file1.p", "content-1", "bench/file2.p", "content-2");
         Path extractDir = tempDir.resolve("progress-out");
