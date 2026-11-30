@@ -12,7 +12,7 @@
 	}
 %>
 <star:template title="Jobs Admin"
-               js="lib/jquery.heatcolor.0.0.1.min, common/format, admin/job, lib/jquery.dataTables.min"
+               js="common/heatcolor, common/format, admin/job, lib/jquery.dataTables.min"
                css="common/table, explore/common">
 	<star:panel title="jobs" withCount="true" expandable="false">
 		<ul class="actionList">

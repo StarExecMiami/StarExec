@@ -24,7 +24,7 @@
 %>
 
 <star:template title="${fn:escapeXml(t_user.fullName)}"
-               js="admin/permissions, lib/jquery.dataTables.min, lib/jstree.min, util/tree, lib/jquery.heatcolor.0.0.1.min, shared/sharedFunctions"
+               js="admin/permissions, lib/jquery.dataTables.min, lib/jstree.min, util/tree, common/heatcolor, shared/sharedFunctions"
                css="jstree/default-dark/style.min, common/table, details/shared, explore/common, admin/admin">
 	<div id="explorer">
 		<h3>official</h3>

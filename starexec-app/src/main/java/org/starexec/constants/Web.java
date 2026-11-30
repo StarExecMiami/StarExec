@@ -34,7 +34,7 @@ public final class Web {
         "details/shared",
         "details/job",
         "lib/jquery.ba-throttle-debounce.min",
-        "lib/jquery.heatcolor.0.0.1.min",
+        "common/heatcolor",
         "util/datatablesUtility",
     };
     public static final String[] GLOBAL_JS_FILES = {

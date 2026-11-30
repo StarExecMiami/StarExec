@@ -12,7 +12,7 @@
 	request.setAttribute("sentFromCommunityPage", Web.SENT_FROM_COMMUNITY_PAGE);
 %>
 <star:template title="Communities Admin"
-               js="admin/community, lib/jquery.dataTables.min, lib/jstree.min, util/tree, lib/jquery.heatcolor.0.0.1.min, shared/sharedFunctions"
+               js="admin/community, lib/jquery.dataTables.min, lib/jstree.min, util/tree, common/heatcolor, shared/sharedFunctions"
                css="jstree/default-dark/style.min, common/table, details/shared, explore/common, admin/admin">
 	<span id="leaderResponse" value="${leaderResponseParameterName}"
 	      hidden></span>

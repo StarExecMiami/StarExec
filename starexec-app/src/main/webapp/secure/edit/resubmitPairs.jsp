@@ -45,7 +45,7 @@
 	}
 %>
 <star:template title="Rerun Pairs for ${fn:escapeXml(job.name)}"
-               js="lib/jquery.dataTables.min, edit/resubmitPairs, lib/jquery.ba-throttle-debounce.min, lib/jquery.heatcolor.0.0.1.min"
+               js="lib/jquery.dataTables.min, edit/resubmitPairs, lib/jquery.ba-throttle-debounce.min, common/heatcolor"
                css="edit/resubmitPairs, common/table">
 	<p id="displayJobID" class="accent">id = ${jobId}</p>
 	<span style="display:none" id="jobId" value="${jobId}"> </span>

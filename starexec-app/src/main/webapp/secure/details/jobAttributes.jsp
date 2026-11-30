@@ -67,7 +67,7 @@
 %>
 
 <star:template title="StarExec-Result Attributes Summary"
-               js="util/spaceTree, util/sortButtons, util/jobDetailsUtilityFunctions, common/delaySpinner, lib/jstree.min, util/tree, lib/jquery.dataTables.min, lib/jquery.ba-throttle-debounce.min, lib/jquery.heatcolor.0.0.1.min, lib/dataTables.fixedColumns.min, details/jobAttributes"
+               js="util/spaceTree, util/sortButtons, util/jobDetailsUtilityFunctions, common/delaySpinner, lib/jstree.min, util/tree, lib/jquery.dataTables.min, lib/jquery.ba-throttle-debounce.min, common/heatcolor, lib/dataTables.fixedColumns.min, details/jobAttributes"
                css="jstree/default-dark/style.min, common/table, details/jobAttributes, common/dataTables.fixedColumns">
 	<span id="data" data-jobid="${jobId}" data-jobspaceid="${jobSpaceId}"></span>
 

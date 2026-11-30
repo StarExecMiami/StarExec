@@ -80,7 +80,7 @@
 %>
 
 <star:template title="${fn:escapeXml(t_user.fullName)}"
-               js="util/draggable, util/spaceTree, common/delaySpinner, common/alerts, details/user, lib/jquery.dataTables.min, lib/jstree.min, util/tree, lib/jquery.heatcolor.0.0.1.min"
+               js="util/draggable, util/spaceTree, common/delaySpinner, common/alerts, details/user, lib/jquery.dataTables.min, lib/jstree.min, util/tree, common/heatcolor"
                css="jstree/default-dark/style.min, explore/common, details/user, common/delaySpinner, common/table, details/shared">
 	<span id="userId" data-user-id="${userId}"></span>
 	<div id="popDialog" role="dialog" aria-labelledby="popDialog-title" aria-modal="true">

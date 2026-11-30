@@ -46,7 +46,7 @@
 	}
 %>
 <star:template title="Edit Permissions"
-               js="util/spaceTree, common/delaySpinner, lib/jquery.dataTables.min, lib/jstree.min, util/tree, edit/spacePermissions, util/datatablesUtility, lib/jquery.heatcolor.0.0.1.min, lib/jquery.ba-throttle-debounce.min, shared/sharedFunctions"
+               js="util/spaceTree, common/delaySpinner, lib/jquery.dataTables.min, lib/jstree.min, util/tree, edit/spacePermissions, util/datatablesUtility, common/heatcolor, lib/jquery.ba-throttle-debounce.min, shared/sharedFunctions"
                css="jstree/default-dark/style.min, common/delaySpinner, common/table, explore/common, explore/spaces, edit/spacePermissions">
 	<span id="userId" value="${userId}"></span>
 	<span id="isAdmin" value="${isAdmin}"></span>

@@ -23,7 +23,7 @@
 	}
 %>
 <star:template title="${fn:escapeXml(pageTitle)}"
-               js="${'true' eq param.localJobPage ? '' : 'lib/chart.min, '}util/sortButtons, util/jobDetailsUtilityFunctions, util/datatablesUtility, common/delaySpinner, lib/jstree.min, util/tree, lib/jquery.dataTables.min, details/shared, details/job, lib/jquery.ba-throttle-debounce.min, lib/jquery.heatcolor.0.0.1.min"
+               js="${'true' eq param.localJobPage ? '' : 'lib/chart.min, '}util/sortButtons, util/jobDetailsUtilityFunctions, util/datatablesUtility, common/delaySpinner, lib/jstree.min, util/tree, lib/jquery.dataTables.min, details/shared, details/job, lib/jquery.ba-throttle-debounce.min, common/heatcolor"
                css="jstree/default-dark/style.min, common/table, common/delaySpinner, explore/common, details/shared, details/job">
 	<script>
 		star = star || {};
