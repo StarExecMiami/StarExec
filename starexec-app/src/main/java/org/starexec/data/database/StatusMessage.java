@@ -22,9 +22,21 @@ public class StatusMessage {
 		String linkHtml = "";
 		if (trimmedUrl.startsWith("http://") || trimmedUrl.startsWith("https://") || trimmedUrl.startsWith("/")) {
 			String safeUrl = GeneralSecurity.getHTMLAttributeSafeString(trimmedUrl);
-			linkHtml = "<a href='" + safeUrl + "'>More Information</a>";
+			linkHtml = "<a class='status-message__link' href='" + safeUrl + "'>More Information</a>";
 		}
-		return "<div class='status-message'><p>" + safeMessage + linkHtml + "</p></div>";
+		return "<div id='system-status-message' class='status-message alert alert--warning' role='status' aria-live='polite' aria-atomic='true'>"
+				+ "<span class='alert__icon' aria-hidden='true'>"
+				+ "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>"
+				+ "<circle cx='12' cy='12' r='10'></circle>"
+				+ "<line x1='12' y1='8' x2='12' y2='12'></line>"
+				+ "<line x1='12' y1='16' x2='12.01' y2='16'></line>"
+				+ "</svg>"
+				+ "</span>"
+				+ "<div class='alert__content'><p class='alert__message'>"
+				+ safeMessage + linkHtml
+				+ "</p></div>"
+				+ "<button type='button' class='alert__close' aria-label='Dismiss status notice'>&times;</button>"
+				+ "</div>";
 	}
 
 	public static void set(boolean enabled, String message, String url) throws SQLException {
