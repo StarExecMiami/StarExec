@@ -37,7 +37,13 @@
 			<a class="skip-nav" href="#content">Skip to main content</a>
 			<star:header />
 			<c:if test="${!isLocalJobPage}">
-				<%= StatusMessage.getAsHtml() %>
+				<%
+					String statusHtml = StatusMessage.getAsHtml();
+					if (statusHtml != null && !statusHtml.isEmpty()) {
+						out.print(statusHtml);
+						out.print("<script>if(window.Alerts){window.Alerts.hideDismissedStatusBanner(\"system-status-message\");}</script>");
+					}
+				%>
 			</c:if>
 			<div id="content" class="round" tabindex="-1">
 				<div id="mainHeaderWrapper">

@@ -367,19 +367,15 @@ jQuery(function ($) {
   // System-wide status notice banner: remember dismissal per message for the session.
   var $statusBanner = $("#system-status-message");
   if ($statusBanner.length) {
-    var statusText = $statusBanner.find(".alert__message").text().trim();
-    var statusHash = 0;
-    for (var i = 0; i < statusText.length; i++) {
-      statusHash = ((statusHash << 5) - statusHash + statusText.charCodeAt(i)) | 0;
-    }
-    var statusStorageKey = "status_notice_" + statusHash;
+    var statusStorageKey =
+      window.Alerts && window.Alerts.hideDismissedStatusBanner
+        ? window.Alerts.hideDismissedStatusBanner("system-status-message")
+        : null;
 
-    if (window.Alerts && window.Alerts.wasDismissed(statusStorageKey)) {
-      $statusBanner.remove();
-    } else {
+    if (document.getElementById("system-status-message")) {
       $statusBanner.find(".alert__close").on("click", function (event) {
         event.preventDefault();
-        if (window.Alerts) {
+        if (window.Alerts && statusStorageKey) {
           window.Alerts.markDismissed(statusStorageKey);
           var reduceMotion =
             window.matchMedia &&

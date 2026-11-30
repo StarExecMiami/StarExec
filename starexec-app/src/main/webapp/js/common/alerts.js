@@ -232,6 +232,42 @@
         console.warn("Unable to clear dismissal: " + e.message);
       }
     },
+
+    /**
+     * Derive the deterministic sessionStorage key suffix for a status notice
+     * @param {string} messageText - The trimmed text of the notice
+     * @returns {string} Storage key suffix
+     */
+    getStatusStorageKey: function (messageText) {
+      var text = (messageText || "").trim();
+      var hash = 0;
+      for (var i = 0; i < text.length; i++) {
+        hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
+      }
+      return "status_notice_" + hash;
+    },
+
+    /**
+     * Synchronously remove the global status notice if already dismissed in this session
+     * Called inline right after rendering the banner to prevent FOUC and layout shift
+     * @param {string} bannerId - Element ID (default: 'system-status-message')
+     * @returns {string|null} Storage key suffix if still visible, or null if absent/removed
+     */
+    hideDismissedStatusBanner: function (bannerId) {
+      var banner = document.getElementById(bannerId || "system-status-message");
+      if (!banner) {
+        return null;
+      }
+      var msgEl = banner.querySelector(".alert__message");
+      var key = Alerts.getStatusStorageKey(
+        msgEl ? msgEl.textContent : banner.textContent,
+      );
+      if (Alerts.wasDismissed(key) && banner.parentNode) {
+        banner.parentNode.removeChild(banner);
+        return null;
+      }
+      return key;
+    },
   };
 
   // Export to global scope
