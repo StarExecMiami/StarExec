@@ -11,7 +11,7 @@ jQuery(function($) {
 	});
 
 	if ($table.length) {
-		$table.dataTable({
+		var attributesTable = $table.dataTable({
 			'bSort': false,
 			'fixedColumns': true,
 			'scrollY': '220px',
@@ -20,9 +20,9 @@ jQuery(function($) {
 			'paging': false
 		});
 
-		$(window).resize(function() {
-			$table.fnDraw();
-		});
+		$(window).on('resize.jobAttributes', $.debounce(150, function() {
+			attributesTable.api().columns.adjust().draw(false);
+		}));
 	}
 
 	initSpaceExplorer(currentJobSpaceId, jobId);

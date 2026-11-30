@@ -311,6 +311,10 @@ $tree-node-icons: (
     max-height: 300px;
     border-bottom: 2px solid $explorer-border-color;
     padding-bottom: $space-sm;
+
+    &.jobDetails {
+      width: 100%;
+    }
   }
   
   .jstree-icon {

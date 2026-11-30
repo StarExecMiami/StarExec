@@ -95,7 +95,8 @@ td {
 }
 
 @include m.tablet-down {
-  #explorer {
+  #explorer,
+  #explorer.jobDetails {
     width: 100%;
     float: none;
     margin-right: 0;
