@@ -78,5 +78,28 @@ public final class Web {
     public static final String[] GLOBAL_SVG_FILES = { "starlogo", "favicon", "loadingGraph", "noDisplayGraph" };
     public static final String[] GLOBAL_ICO_FILES = { "favicon" };
 
+    /** URL-safe cache-busting token appended to static assets on live HTTP requests. */
+    public static final String ASSET_VERSION = computeAssetVersion();
+
     public static final String COPY_TO_STARDEV_BUTTON_TEXT = "copy to stardev";
+
+    private static String computeAssetVersion() {
+        String version = R.buildVersion == null ? "" : R.buildVersion.trim();
+        String buildDate = R.buildDateRaw == null ? "" : R.buildDateRaw.trim();
+        boolean hasVersion = !version.isEmpty() && !"dev".equalsIgnoreCase(version);
+        boolean hasDate = !buildDate.isEmpty() && !"unknown".equalsIgnoreCase(buildDate);
+        String raw;
+        if (hasVersion && hasDate) {
+            raw = version + "-" + buildDate;
+        } else if (hasVersion) {
+            raw = version;
+        } else if (hasDate) {
+            raw = buildDate;
+        } else {
+            // Dev builds without explicit metadata rotate cache per container startup.
+            raw = "dev-" + Long.toString(System.currentTimeMillis(), 36);
+        }
+        String sanitized = raw.replaceAll("[^A-Za-z0-9._-]+", "_").replaceAll("^_+|_+$", "");
+        return sanitized.isEmpty() ? Long.toString(System.currentTimeMillis(), 36) : sanitized;
+    }
 }

@@ -31,12 +31,14 @@
 
 		boolean debugMode = Users.isDeveloper(userId);
 		request.setAttribute("debugMode", debugMode);
+		boolean localJob = Boolean.TRUE.equals(request.getAttribute("isLocalJobPage"));
+		request.setAttribute("assetQuery", localJob ? "" : "?v=" + Web.ASSET_VERSION);
 	%>
 	<c:forEach var="globalCssFile" items="${globalCssFiles}">
-		<link rel="stylesheet" href="${starexecRoot}/css/${globalCssFile}.css" />
+		<link rel="stylesheet" href="${starexecRoot}/css/${globalCssFile}.css${assetQuery}" />
 	</c:forEach>
 	<c:forEach var="cssFile" items="${css}">
-		<link rel="stylesheet" href="${starexecRoot}/css/${fn:trim(cssFile)}.css" />
+		<link rel="stylesheet" href="${starexecRoot}/css/${fn:trim(cssFile)}.css${assetQuery}" />
 	</c:forEach>
 	<script>
 		var starexecRoot="${starexecRoot}/";
@@ -45,11 +47,11 @@
 		var debugMode=${debugMode};
 	</script>
 	<c:forEach var="globalJsFile" items="${globalJsFiles}">
-		<script type="text/javascript" src="${starexecRoot}/js/${globalJsFile}.js"></script>
+		<script type="text/javascript" src="${starexecRoot}/js/${globalJsFile}.js${assetQuery}"></script>
 	</c:forEach>
 	<c:forEach var="jsFile" items="${js}">
-		<script type="text/javascript" src="${starexecRoot}/js/${fn:trim(jsFile)}.js"></script>
+		<script type="text/javascript" src="${starexecRoot}/js/${fn:trim(jsFile)}.js${assetQuery}"></script>
 	</c:forEach>
-	<link rel="icon" type="image/svg+xml" href="${starexecRoot}/images/favicon.svg">
-	<link rel="icon" type="image/x-icon" sizes="any" href="${starexecRoot}/images/favicon.ico">
+	<link rel="icon" type="image/svg+xml" href="${starexecRoot}/images/favicon.svg${assetQuery}">
+	<link rel="icon" type="image/x-icon" sizes="any" href="${starexecRoot}/images/favicon.ico${assetQuery}">
 </head>
