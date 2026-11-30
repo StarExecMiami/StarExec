@@ -363,6 +363,34 @@ jQuery(function ($) {
   $(".table-wrapper").each(function () {
     star.watchScrollBox(this);
   });
+
+  // System-wide status notice banner: remember dismissal per message for the session.
+  var $statusBanner = $("#system-status-message");
+  if ($statusBanner.length) {
+    var statusText = $statusBanner.find(".alert__message").text().trim();
+    var statusHash = 0;
+    for (var i = 0; i < statusText.length; i++) {
+      statusHash = ((statusHash << 5) - statusHash + statusText.charCodeAt(i)) | 0;
+    }
+    var statusStorageKey = "status_notice_" + statusHash;
+
+    if (window.Alerts && window.Alerts.wasDismissed(statusStorageKey)) {
+      $statusBanner.remove();
+    } else {
+      $statusBanner.find(".alert__close").on("click", function (event) {
+        event.preventDefault();
+        if (window.Alerts) {
+          window.Alerts.markDismissed(statusStorageKey);
+          var reduceMotion =
+            window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.Alerts.dismiss("system-status-message", !reduceMotion);
+        } else {
+          $statusBanner.remove();
+        }
+      });
+    }
+  }
 });
 
 /**
