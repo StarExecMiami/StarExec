@@ -51,8 +51,20 @@ $(document).ready(function() {
 		}
 	}
 
+	var readCookie = function(name) {
+		var prefix = encodeURIComponent(name) + "=";
+		var parts = (document.cookie || "").split(";");
+		for (var i = 0; i < parts.length; i++) {
+			var entry = parts[i].replace(/^\s+/, "");
+			if (entry.indexOf(prefix) === 0) {
+				return decodeURIComponent(entry.substring(prefix.length).replace(/\+/g, " "));
+			}
+		}
+		return null;
+	};
+
 	window.checkCookie = function() {
-		if ($.cookie('fileDownloadToken') == delayToken) {
+		if (readCookie('fileDownloadToken') == delayToken) {
 			window.clearInterval(delayInterval);
 			delayInterval = null;
 			delayToken = null;

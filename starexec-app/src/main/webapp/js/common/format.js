@@ -7,6 +7,7 @@ window.star.format = {};
 
 	var linkTemplate = document.createElement("a");
 	linkTemplate.target = "_blank";
+	linkTemplate.rel = "noopener noreferrer";
 
 	format.link = function(url, text) {
 		linkTemplate.href = url;

@@ -1192,17 +1192,16 @@ function initDataTables() {
 	var tables = ["#users", "#solvers", "#benchmarks", "#jobs", "#spaces"];
 
 	function unselectAll(except) {
-		var tables = ["#users", "#solvers", "#benchmarks", "#jobs", "#spaces"];
-		for (x = 0; x < 6; x++) {
-			if (except == tables[x]) {
+		for (var i = 0; i < tables.length; i++) {
+			if (except === tables[i]) {
 				continue;
 			}
-			$(tables[x]).find("tr").removeClass("row_selected");
+			$(tables[i]).find("tr").removeClass("row_selected");
 		}
 	}
 
-	for (x = 0; x < 6; x++) {
-		$(tables[x]).on("mousedown", "tr", function(event) {
+	for (var i = 0; i < tables.length; i++) {
+		$(tables[i]).on("mousedown", "tr", function(event) {
 			if ($(event.target).closest('.space-permission-trigger').length) {
 				return;
 			}
