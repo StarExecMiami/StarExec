@@ -1,5 +1,5 @@
 <%@tag description="Template tag for all starexec pages"%>
-<%@tag import="java.util.List, org.starexec.data.to.*, org.starexec.constants.*, org.starexec.util.*"%>
+<%@tag import="java.util.List, org.starexec.data.to.*, org.starexec.constants.*, org.starexec.util.*, org.starexec.data.database.StatusMessage"%>
 <%@tag trimDirectiveWhitespaces="true" %>
 <%@taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@taglib prefix="star" tagdir="/WEB-INF/tags" %>
@@ -36,6 +36,9 @@
 		<div id="wrapper">
 			<a class="skip-nav" href="#content">Skip to main content</a>
 			<star:header />
+			<c:if test="${!isLocalJobPage}">
+				<%= StatusMessage.getAsHtml() %>
+			</c:if>
 			<div id="content" class="round" tabindex="-1">
 				<div id="mainHeaderWrapper">
 					<h1 style="width:100%; word-wrap:break-word;" id="mainTemplateHeader">${title}</h1>
