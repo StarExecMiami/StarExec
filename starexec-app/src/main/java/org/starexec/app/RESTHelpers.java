@@ -983,14 +983,29 @@ public class RESTHelpers {
 		List<JobPair> jobPairsToDisplay = Jobs.getJobPairsForNextPageByConfigInJobSpaceHierarchy(query, jobSpaceId,
 				configId, type, stageNumber);
 
-		query.setTotalRecords(
-				Jobs.getCountOfJobPairsByConfigInJobSpaceHierarchy(jobSpaceId, configId, type, stageNumber));
-
-		query.setTotalRecordsAfterQuery(Jobs.getCountOfJobPairsByConfigInJobSpaceHierarchy(jobSpaceId, configId, type,
-				query.getSearchQuery(), stageNumber));
+		setPairTotalsByConfigInSpaceHierarchy(query, jobSpaceId, configId, type, stageNumber);
 
 		return convertJobPairsToJsonObject(jobPairsToDisplay, query, wallclock, stageNumber,
 				PrimitivesToAnonymize.NONE);
+	}
+
+	/**
+	 * Sets the total and filtered record counts of a pairs-by-configuration table.
+	 *
+	 * <p>Each count joins the pairs, their stages, the job space closure and two attribute
+	 * tables. Without a search the filtered count is the total, so it is not counted again.
+	 */
+	static void setPairTotalsByConfigInSpaceHierarchy(DataTablesQuery query, int jobSpaceId, int configId,
+			String type, int stageNumber) {
+		query.setTotalRecords(
+				Jobs.getCountOfJobPairsByConfigInJobSpaceHierarchy(jobSpaceId, configId, type, stageNumber));
+
+		if (!query.hasSearchQuery()) {
+			query.setTotalRecordsAfterQuery(query.getTotalRecords());
+		} else {
+			query.setTotalRecordsAfterQuery(Jobs.getCountOfJobPairsByConfigInJobSpaceHierarchy(jobSpaceId, configId,
+					type, query.getSearchQuery(), stageNumber));
+		}
 	}
 
 	/**
