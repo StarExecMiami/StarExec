@@ -7410,13 +7410,17 @@ public class Jobs {
             }
 
             stopWatch.stop();
-            log.debug(
-                methodName,
-                "Time taken to process job pairs to stats for job with " +
-                    Jobs.getPairCount(jobId) +
-                    " pairs: " +
-                    stopWatch.toString()
-            );
+            // getPairCount counts every pair of the job in the database: only pay for it
+            // when the line is going to be written.
+            if (log.isDebugEnabled()) {
+                log.debug(
+                    methodName,
+                    "Time taken to process job pairs to stats for job with " +
+                        Jobs.getPairCount(jobId) +
+                        " pairs: " +
+                        stopWatch.toString()
+                );
+            }
             return stats.values();
         } catch (Exception e) {
             log.error("processPairsToSolverStats", e);
