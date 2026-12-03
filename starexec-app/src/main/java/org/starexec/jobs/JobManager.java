@@ -682,9 +682,8 @@ public abstract class JobManager {
 
 						final JobPair pair = s.pairIter.next();
 
-						if (pair.getPrimarySolver() == null || pair.getBench() == null) {
-							// if the solver or benchmark is null, they were deleted. Indicate that the
-							// pair's
+						if (isMissingSolverOrBenchmark(pair)) {
+							// The solver or benchmark was deleted. Indicate that the pair's
 							// submission failed and move on
 							setStatusForExistingPair(
 									pair.getId(),
@@ -1562,6 +1561,21 @@ public abstract class JobManager {
 
 		log.debug("Successfully set up job " + name);
 		return j;
+	}
+
+	/**
+	 * Whether a pending pair has lost an input and must not be submitted.
+	 *
+	 * <p>A deleted benchmark keeps its row while a pair still refers to it, so the pending
+	 * pairs query returns it as an object with {@code deleted} set, never as null. Its file is
+	 * gone: submitting the pair would start a worker only for the job script to fail on the
+	 * copy and report a run script error.
+	 *
+	 * @param pair a pending pair as loaded for scheduling
+	 * @return true if the pair has no primary solver, no benchmark, or a deleted benchmark
+	 */
+	static boolean isMissingSolverOrBenchmark(JobPair pair) {
+		return pair.getPrimarySolver() == null || pair.getBench() == null || pair.getBench().isDeleted();
 	}
 
 	/**
