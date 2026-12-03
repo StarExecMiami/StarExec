@@ -1586,6 +1586,8 @@ public abstract class JobManager {
 		if (sm != null) {
 			spaceName = sm;
 		}
+		// The space is the same for every pair: one lookup, not one per pair.
+		Space space = (benchmarks.isEmpty() || solvers.isEmpty()) ? null : Spaces.get(spaceId);
 		// Pair up the solvers and benchmarks
 		for (Benchmark bench : benchmarks) {
 			for (Solver solver : solvers) {
@@ -1600,7 +1602,7 @@ public abstract class JobManager {
 				stage.setConfiguration(solver.getConfigurations().get(0));
 				pair.addStage(stage);
 
-				pair.setSpace(Spaces.get(spaceId));
+				pair.setSpace(space);
 				pair.setPath(spaceName);
 				j.addJobPair(pair);
 
@@ -1759,6 +1761,8 @@ public abstract class JobManager {
 			List<Solver> solvers = Solvers.getWithConfig(configIds);
 			List<Benchmark> benchmarks = Benchmarks.getBySpace(spaceId);
 
+			// The space is the same for every pair: one lookup, not one per pair.
+			Space space = (benchmarks.isEmpty() || solvers.isEmpty()) ? null : Spaces.get(spaceId);
 			// Pair up the solvers and benchmarks
 			List<JobPair> curPairs = new ArrayList<>();
 			for (Benchmark bench : benchmarks) {
@@ -1775,7 +1779,7 @@ public abstract class JobManager {
 					pair.addStage(stage);
 
 					pair.setPath(path);
-					pair.setSpace(Spaces.get(spaceId));
+					pair.setSpace(space);
 					curPairs.add(pair);
 
 				}
@@ -1868,6 +1872,9 @@ public abstract class JobManager {
 				List<Benchmark> benchmarks = Benchmarks.getBySpace(s.getId());
 				log.debug("found this many benchmarks for space id = " + s.getId() + " " + benchmarks.size());
 				List<JobPair> curPairs = new ArrayList<>();
+				// One lookup per space, not one per pair. The hierarchy entry is not reused:
+				// the pair keeps the same fully loaded space it received before.
+				Space pairSpace = (benchmarks.isEmpty() || solvers.isEmpty()) ? null : Spaces.get(s.getId());
 				for (Benchmark bench : benchmarks) {
 					for (Solver solver : solvers) {
 						JobPair pair = new JobPair();
@@ -1881,7 +1888,7 @@ public abstract class JobManager {
 
 						pair.addStage(stage);
 						pair.setPath(SP.get(s.getId()));
-						pair.setSpace(Spaces.get(s.getId()));
+						pair.setSpace(pairSpace);
 						curPairs.add(pair);
 					}
 				}
