@@ -1,5 +1,5 @@
 {
-  "resolved_at_commit": "fcf2a5a34bdb2e55f041947030d4c7826a9cb480",
+  "resolved_at_commit": "ab6fbaea1e7b76f93abc5b64dc0249de3e1320d3",
   "endpoints": {
     "login": {
       "method": "POST",
@@ -292,7 +292,7 @@
       "method": "-",
       "path": "aaData row layout",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTHelpers.java",
-      "line": 2278,
+      "line": 2293,
       "needle": "entries.add(js.getCorrectOverCompleted());"
     },
     "stats_accumulate": {
@@ -495,14 +495,14 @@
       "method": "-",
       "path": "totals %.4f (Jobs.getJobAttributeTotals)",
       "file": "starexec-app/src/main/java/org/starexec/data/database/Jobs.java",
-      "line": 8690,
+      "line": 8694,
       "needle": "String.format(\"%.4f\", results.getDouble(\"cpu\"))"
     },
     "attributes_table_format": {
       "method": "-",
       "path": "table %.4f (RESTHelpers.getAttributesTable)",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTHelpers.java",
-      "line": 2714,
+      "line": 2729,
       "needle": "countWallclockCpu.getLeft(), String.format(\"%.4f\", countWallclockCpu.getMiddle()),"
     },
     "attributes_sum_sql": {
@@ -937,14 +937,14 @@
       "method": "-",
       "path": "pre-processor: bench path, seed -> processed benchmark",
       "file": "starexec-app/src/main/java/org/starexec/config/sge/functions.bash",
-      "line": 2264,
+      "line": 2281,
       "needle": "timeout --signal=SIGKILL $((PRE_PROCESSOR_TIME_LIMIT))m \"$PROC_SCRIPT\" \"$LOCAL_BENCH_PATH\" $RAND_SEED > \"$PROCESSED_BENCH_PATH\" || PRE_PROC_STATUS=$?"
     },
     "postprocessor_invocation": {
       "method": "-",
       "path": "post-processor: stdout, bench, output dir -> attributes.txt",
       "file": "starexec-app/src/main/java/org/starexec/config/sge/functions.bash",
-      "line": 1933,
+      "line": 1950,
       "needle": "timeout --signal=SIGKILL $((POST_PROCESSOR_TIME_LIMIT))m \"$PROC_SCRIPT\" \"$STDOUT_FILE\" $LOCAL_BENCH_PATH \"$OUT_DIR/output_files\" > \"$OUT_DIR\"/attributes.txt || POST_PROC_STATUS=$?"
     },
     "fk_bench_type_set_null": {
