@@ -603,10 +603,13 @@ function adjustForK8s {
         # Decode the base64 encoded path
         DECODED_PATH=$(echo "${SOLVER_PATHS[$K8S_STAGE_INDEX]}" | base64 -d)
 
-        # Log directory contents for debugging
-        log "Listing contents of: $DECODED_PATH"
-        ls -al "$DECODED_PATH"
-        ls -al "$DECODED_PATH/bin/"
+        # Log directory contents for debugging. The solver path is on shared storage, so an
+        # ephemeral pod lists it only when asked to.
+        if shouldLogDiagnosticListings; then
+            log "Listing contents of: $DECODED_PATH"
+            ls -al "$DECODED_PATH"
+            ls -al "$DECODED_PATH/bin/"
+        fi
 
         # Check if the run_image_k8s.py script exists in the decoded path's bin directory
         if [[ -f "$DECODED_PATH/bin/run_image_k8s.py" ]]; then
@@ -1293,6 +1296,20 @@ function isEphemeralPod {
 
 function shouldLogDiagnosticListings {
 	! isEphemeralPod || [ "${STAREXEC_JOBSCRIPT_DEBUG:-0}" = "1" ]
+}
+
+# Whether the between-stage cleanup can be skipped once the last stage has finished.
+#
+# An ephemeral pod's working directory is an emptyDir discarded with the pod, and
+# cleanWorkspace 0 already leaves it alone there. Preparing it for a stage that will never run
+# only delays the pod's exit, and with it the moment the worker is free for the next pair.
+# Private-mount executions keep the cleanup: their workspace is settled by a separate trusted
+# step that this must not second-guess.
+function shouldSkipFinalStageCleanup {
+	if [[ "${STAREXEC_BUILD_PRIVATE_MOUNTS:-}" == "1" || "${STAREXEC_JOB_PRIVATE_MOUNTS:-}" == "1" ]]; then
+		return 1
+	fi
+	isEphemeralPod
 }
 
 function cleanWorkspace {

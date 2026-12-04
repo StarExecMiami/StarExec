@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Job creation reads each space once**: Building the pairs of a job asked the database for the space of every pair. A job of 80,000 pairs made 80,000 identical lookups before its first pair was stored; it now makes one per space.
+- **Job page counts**: The solver summary no longer counts all of a job's pairs for a debug message that is not written, and the pairs-by-configuration table counts its pairs once per redraw instead of twice when nothing is being searched for.
+- **Ephemeral pod overhead**: A pair's pod no longer lists the solver directory on shared storage unless `STAREXEC_JOBSCRIPT_DEBUG=1`, and no longer cleans its discarded working directory after the final stage, so the worker is released sooner. Private-mount executions are unchanged.
+
+### Fixed
+- **Pairs with a deleted benchmark**: A pending pair whose benchmark was deleted is marked as a failed submission ("missing solver or benchmark") instead of starting a worker that fails with a run script error.
+
 ### Documentation
 - Added root [SECURITY.md](SECURITY.md) vulnerability disclosure policy and expanded the Diátaxis index in [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md) so all guides (including `LEGACY_DATA_MIGRATION.md`, `EXECUTION_STORAGE.md`, `SOLVER_ARTIFACTS.md`, `MICROK8S_SINGLE_NODE.md`, and `v2.6.0` release notes) are discoverable.
 - Updated `docs/ARCHITECTURE.md`, `docs/DEVELOPER.md`, `docs/LEGACY.md`, `docs/QUICKSTART.md`, `docs/DEPLOYMENT.md`, `docs/LEGACY_DATA_MIGRATION.md`, `docs/SECURITY.md`, `docs/DATABASE.md`, `docs/OBSERVABILITY.md`, `docs/API_GUIDE.md`, and `docs/CONFIGURATION.md` to match the `v2.6.0` runtime (`eclipse-temurin:17-jre-noble`, Tomcat `9.0.124`, Node 24 LTS), Helm single-replica/chart-retention rules, `scripts/mysql2pg` workflow, `starexec.user_roles` SQL schema, CSRF mutating-method coverage, and `kill -QUIT` thread diagnostics.

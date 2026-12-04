@@ -809,7 +809,11 @@ for (( STAGE_INDEX = 0; STAGE_INDEX < NUM_STAGES; ++STAGE_INDEX )); do
 		claimResult
 	fi
 
-	cleanForNextStage
+	if ((STAGE_INDEX == NUM_STAGES - 1)) && shouldSkipFinalStageCleanup; then
+		log "skipping cleanup after the final stage in ephemeral pod"
+	else
+		cleanForNextStage
+	fi
 
 	# update the path to the input to the output of the last stage
 	BENCH_PATH="$SAVED_OUTPUT_DIR/$CURRENT_STAGE_NUMBER"

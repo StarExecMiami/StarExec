@@ -47,6 +47,14 @@ public abstract class BaseStarLogger {
         sendToLogger(StarLevel.DEBUG, prefix(method)+"Leaving method "+method+".", null);
     }
 
+    /**
+     * Whether a DEBUG message would be written. Guard a debug line with it when building the
+     * message costs something, a database query for example.
+     */
+    public boolean isDebugEnabled() {
+        return log.isDebugEnabled();
+    }
+
     public void debug(final String message) {
         log(StarLevel.DEBUG, null, message, null);
     }

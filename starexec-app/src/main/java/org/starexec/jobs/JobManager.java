@@ -682,9 +682,8 @@ public abstract class JobManager {
 
 						final JobPair pair = s.pairIter.next();
 
-						if (pair.getPrimarySolver() == null || pair.getBench() == null) {
-							// if the solver or benchmark is null, they were deleted. Indicate that the
-							// pair's
+						if (isMissingSolverOrBenchmark(pair)) {
+							// The solver or benchmark was deleted. Indicate that the pair's
 							// submission failed and move on
 							setStatusForExistingPair(
 									pair.getId(),
@@ -1565,6 +1564,21 @@ public abstract class JobManager {
 	}
 
 	/**
+	 * Whether a pending pair has lost an input and must not be submitted.
+	 *
+	 * <p>A deleted benchmark keeps its row while a pair still refers to it, so the pending
+	 * pairs query returns it as an object with {@code deleted} set, never as null. Its file is
+	 * gone: submitting the pair would start a worker only for the job script to fail on the
+	 * copy and report a run script error.
+	 *
+	 * @param pair a pending pair as loaded for scheduling
+	 * @return true if the pair has no primary solver, no benchmark, or a deleted benchmark
+	 */
+	static boolean isMissingSolverOrBenchmark(JobPair pair) {
+		return pair.getPrimarySolver() == null || pair.getBench() == null || pair.getBench().isDeleted();
+	}
+
+	/**
 	 * Adds to a job object the job pairs given by the selection we made (this will
 	 * build it from the "choose"
 	 * selection on job creation)
@@ -1586,6 +1600,8 @@ public abstract class JobManager {
 		if (sm != null) {
 			spaceName = sm;
 		}
+		// The space is the same for every pair: one lookup, not one per pair.
+		Space space = (benchmarks.isEmpty() || solvers.isEmpty()) ? null : Spaces.get(spaceId);
 		// Pair up the solvers and benchmarks
 		for (Benchmark bench : benchmarks) {
 			for (Solver solver : solvers) {
@@ -1600,7 +1616,7 @@ public abstract class JobManager {
 				stage.setConfiguration(solver.getConfigurations().get(0));
 				pair.addStage(stage);
 
-				pair.setSpace(Spaces.get(spaceId));
+				pair.setSpace(space);
 				pair.setPath(spaceName);
 				j.addJobPair(pair);
 
@@ -1759,6 +1775,8 @@ public abstract class JobManager {
 			List<Solver> solvers = Solvers.getWithConfig(configIds);
 			List<Benchmark> benchmarks = Benchmarks.getBySpace(spaceId);
 
+			// The space is the same for every pair: one lookup, not one per pair.
+			Space space = (benchmarks.isEmpty() || solvers.isEmpty()) ? null : Spaces.get(spaceId);
 			// Pair up the solvers and benchmarks
 			List<JobPair> curPairs = new ArrayList<>();
 			for (Benchmark bench : benchmarks) {
@@ -1775,7 +1793,7 @@ public abstract class JobManager {
 					pair.addStage(stage);
 
 					pair.setPath(path);
-					pair.setSpace(Spaces.get(spaceId));
+					pair.setSpace(space);
 					curPairs.add(pair);
 
 				}
@@ -1868,6 +1886,9 @@ public abstract class JobManager {
 				List<Benchmark> benchmarks = Benchmarks.getBySpace(s.getId());
 				log.debug("found this many benchmarks for space id = " + s.getId() + " " + benchmarks.size());
 				List<JobPair> curPairs = new ArrayList<>();
+				// One lookup per space, not one per pair. The hierarchy entry is not reused:
+				// the pair keeps the same fully loaded space it received before.
+				Space pairSpace = (benchmarks.isEmpty() || solvers.isEmpty()) ? null : Spaces.get(s.getId());
 				for (Benchmark bench : benchmarks) {
 					for (Solver solver : solvers) {
 						JobPair pair = new JobPair();
@@ -1881,7 +1902,7 @@ public abstract class JobManager {
 
 						pair.addStage(stage);
 						pair.setPath(SP.get(s.getId()));
-						pair.setSpace(Spaces.get(s.getId()));
+						pair.setSpace(pairSpace);
 						curPairs.add(pair);
 					}
 				}
