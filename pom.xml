@@ -27,6 +27,12 @@
         <jackson.annotations.version>2.21</jackson.annotations.version>
         <bouncycastle.version>1.85</bouncycastle.version>
         <beanutils.version>1.11.0</beanutils.version>
+        <spotless.version>3.12.0</spotless.version>
+        <palantir-java-format.version>2.103.0</palantir-java-format.version>
+        <spotless.ratchetFrom>origin/containerised</spotless.ratchetFrom>
+        <maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
+        <pmd.version>7.30.0</pmd.version>
+        <pmd.failOnViolation>false</pmd.failOnViolation>
         <esapi.version>2.7.0.0</esapi.version>
         <logback.version>1.5.38</logback.version>
         <okhttp.version>5.4.0</okhttp.version>
@@ -303,6 +309,56 @@
                         <failBuildOnUnusedSuppressionRule>true</failBuildOnUnusedSuppressionRule>
                         <assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
                     </configuration>
+                </plugin>
+                <!-- Java formatter. Not bound to the build: run `mvn spotless:check -pl starexec-app`
+                     or `spotless:apply`. The style is the one docs/DEVELOPER.md asks for (4 spaces,
+                     120 columns). ratchetFrom limits both goals to files changed since that ref,
+                     because most of the existing sources predate the formatter. -->
+                <plugin>
+                    <groupId>com.diffplug.spotless</groupId>
+                    <artifactId>spotless-maven-plugin</artifactId>
+                    <version>${spotless.version}</version>
+                    <configuration>
+                        <ratchetFrom>${spotless.ratchetFrom}</ratchetFrom>
+                        <java>
+                            <palantirJavaFormat>
+                                <version>${palantir-java-format.version}</version>
+                            </palantirJavaFormat>
+                            <removeUnusedImports/>
+                            <endWithNewline/>
+                        </java>
+                    </configuration>
+                </plugin>
+                <!-- Java linter. Not bound to the build: run `mvn pmd:check -pl starexec-app`.
+                     It reports without failing until the existing findings are worked down;
+                     pass -Dpmd.failOnViolation=true to make it fail. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-pmd-plugin</artifactId>
+                    <version>${maven-pmd-plugin.version}</version>
+                    <configuration>
+                        <rulesets>
+                            <ruleset>${maven.multiModuleProjectDirectory}/config/pmd/ruleset.xml</ruleset>
+                        </rulesets>
+                        <targetJdk>${maven.compiler.target}</targetJdk>
+                        <failOnViolation>${pmd.failOnViolation}</failOnViolation>
+                        <printFailingErrors>true</printFailingErrors>
+                        <includeTests>false</includeTests>
+                        <linkXRef>false</linkXRef>
+                        <analysisCache>true</analysisCache>
+                    </configuration>
+                    <dependencies>
+                        <dependency>
+                            <groupId>net.sourceforge.pmd</groupId>
+                            <artifactId>pmd-core</artifactId>
+                            <version>${pmd.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>net.sourceforge.pmd</groupId>
+                            <artifactId>pmd-java</artifactId>
+                            <version>${pmd.version}</version>
+                        </dependency>
+                    </dependencies>
                 </plugin>
             </plugins>
         </pluginManagement>

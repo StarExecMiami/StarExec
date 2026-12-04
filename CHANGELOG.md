@@ -7,10 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Java formatter and linter**: Added Spotless (palantir-java-format) and PMD with a small defect-focused rule set in `config/pmd/ruleset.xml`. Both run on demand (`mvn spotless:check`, `mvn spotless:apply`, `mvn pmd:check`, each with `-pl starexec-app`); neither is part of the build. See `docs/DEVELOPER.md`.
+
 ### Changed
 - **Job creation reads each space once**: Building the pairs of a job asked the database for the space of every pair. A job of 80,000 pairs made 80,000 identical lookups before its first pair was stored; it now makes one per space.
 - **Job page counts**: The solver summary no longer counts all of a job's pairs for a debug message that is not written, and the pairs-by-configuration table counts its pairs once per redraw instead of twice when nothing is being searched for.
 - **Ephemeral pod overhead**: A pair's pod no longer lists the solver directory on shared storage unless `STAREXEC_JOBSCRIPT_DEBUG=1`, and no longer cleans its discarded working directory after the final stage, so the worker is released sooner. Private-mount executions are unchanged.
+- **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
+
+### Removed
+- Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed
 - **Pairs with a deleted benchmark**: A pending pair whose benchmark was deleted is marked as a failed submission ("missing solver or benchmark") instead of starting a worker that fails with a run script error.
