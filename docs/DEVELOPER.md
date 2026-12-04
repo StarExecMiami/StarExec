@@ -338,6 +338,25 @@ mvn verify -pl starexec-app -Pit
 - **Braces**: Same line as statement
 - **Imports**: No wildcards, organize by package
 
+### Formatter and Linter
+
+Neither runs as part of the build; run them before opening a pull request.
+
+```bash
+mvn spotless:check -pl starexec-app   # report files that are not formatted
+mvn spotless:apply -pl starexec-app   # format them
+mvn pmd:check -pl starexec-app        # lint; results in starexec-app/target/pmd.xml
+```
+
+- **Formatter**: Spotless with palantir-java-format, which produces the style above. It only
+  looks at files that differ from `origin/containerised`, because most existing sources predate
+  it; a file you touch is formatted as a whole, so expect a larger diff the first time. Compare
+  against another ref with `-Dspotless.ratchetFrom=<ref>`. The ref must exist locally: fetch it
+  first in a shallow clone.
+- **Linter**: PMD with the small rule set in `config/pmd/ruleset.xml` (defects and dead code,
+  not style). It reports without failing while existing findings remain; add
+  `-Dpmd.failOnViolation=true` to make it fail.
+
 ### Example
 
 ```java
