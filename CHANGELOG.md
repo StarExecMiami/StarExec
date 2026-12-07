@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Job page counts**: The solver summary no longer counts all of a job's pairs for a debug message that is not written, and the pairs-by-configuration table counts its pairs once per redraw instead of twice when nothing is being searched for.
 - **Ephemeral pod overhead**: A pair's pod no longer lists the solver directory on shared storage unless `STAREXEC_JOBSCRIPT_DEBUG=1`, and no longer cleans its discarded working directory after the final stage, so the worker is released sooner. Private-mount executions are unchanged.
 - **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
+- **Sass color palette as a module**: Ten stylesheets load `global/_colors` with `@use` instead of the deprecated `@import`, or drop an import they did not use. The compiled CSS is unchanged.
 
 ### Removed
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
