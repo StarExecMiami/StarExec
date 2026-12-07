@@ -1,5 +1,22 @@
 package org.starexec.servlets;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.servlet.ServletContextEvent;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
@@ -13,24 +30,6 @@ import org.starexec.data.to.UploadJob;
 import org.starexec.data.to.User;
 import org.starexec.util.UploadArtifactFileSystem;
 import org.starexec.util.UploadArtifactPathGuard;
-
-import javax.servlet.ServletContextEvent;
-import java.io.File;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class UploadJobWorkerStartupTests {
 
@@ -86,10 +85,11 @@ public class UploadJobWorkerStartupTests {
             AtomicInteger extractedCount = new AtomicInteger();
 
             try (MockedStatic<Users> usersMock = Mockito.mockStatic(Users.class);
-                 MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
+                    MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
                 usersMock.when(() -> Users.get(job.getUserId())).thenReturn(user);
-                queueMock.when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
-                    .thenReturn(true);
+                queueMock
+                        .when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
+                        .thenReturn(true);
 
                 File extractDir = worker.prepareExtraction(job, archive.toFile(), extractedCount);
 
@@ -98,7 +98,9 @@ public class UploadJobWorkerStartupTests {
                 assertFalse(extractDir.getName().endsWith(UploadJobWorker.TEMP_EXTRACTION_SUFFIX));
                 assertEquals(1, extractedCount.get());
                 assertEquals(extractDir.getAbsolutePath(), job.getExtractPath());
-                assertFalse(Files.exists(extractDir.toPath().resolveSibling(extractDir.getName() + UploadJobWorker.TEMP_EXTRACTION_SUFFIX)));
+                assertFalse(Files.exists(extractDir
+                        .toPath()
+                        .resolveSibling(extractDir.getName() + UploadJobWorker.TEMP_EXTRACTION_SUFFIX)));
             }
         } finally {
             FileUtils.deleteQuietly(tempRoot.toFile());
@@ -115,10 +117,11 @@ public class UploadJobWorkerStartupTests {
             UploadJobWorker worker = new UploadJobWorker(new UploadArtifactPathGuard(tempRoot));
 
             try (MockedStatic<Users> usersMock = Mockito.mockStatic(Users.class);
-                 MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
+                    MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
                 usersMock.when(() -> Users.get(job.getUserId())).thenReturn(user);
-                queueMock.when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
-                    .thenReturn(false);
+                queueMock
+                        .when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
+                        .thenReturn(false);
 
                 try {
                     worker.prepareExtraction(job, archive.toFile(), new AtomicInteger());
@@ -176,7 +179,8 @@ public class UploadJobWorkerStartupTests {
             Files.writeString(oldExtraction.resolve("old.p"), "old");
             Files.writeString(recentExtraction.resolve("recent.p"), "recent");
             Files.writeString(nonMatching.resolve("keep.p"), "keep");
-            Files.setLastModifiedTime(oldExtraction, FileTime.fromMillis(System.currentTimeMillis() - (26L * 60 * 60 * 1000)));
+            Files.setLastModifiedTime(
+                    oldExtraction, FileTime.fromMillis(System.currentTimeMillis() - (26L * 60 * 60 * 1000)));
 
             UploadJobWorker worker = new UploadJobWorker(new UploadArtifactPathGuard(tempRoot));
             worker.cleanupOrphanedExtractions();
@@ -193,15 +197,11 @@ public class UploadJobWorkerStartupTests {
     public void cleanupOrphanedExtractionsRecognizesGeneratedTimestampDirectory() throws Exception {
         Path tempRoot = Files.createTempDirectory("upload-job-worker-timestamp-orphans-");
         try {
-            Path oldExtraction = tempRoot.resolve(
-                "7/20260618-13.22.18.964/upload-session-old/upload_42_1.extracting"
-            );
+            Path oldExtraction = tempRoot.resolve("7/20260618-13.22.18.964/upload-session-old/upload_42_1.extracting");
             Files.createDirectories(oldExtraction);
             Files.writeString(oldExtraction.resolve("old.p"), "old");
             Files.setLastModifiedTime(
-                oldExtraction,
-                FileTime.fromMillis(System.currentTimeMillis() - (26L * 60 * 60 * 1000))
-            );
+                    oldExtraction, FileTime.fromMillis(System.currentTimeMillis() - (26L * 60 * 60 * 1000)));
 
             UploadJobWorker worker = new UploadJobWorker(new UploadArtifactPathGuard(tempRoot));
             worker.cleanupOrphanedExtractions();
@@ -221,7 +221,8 @@ public class UploadJobWorkerStartupTests {
             Path externalExtraction = outside.resolve("upload-session-linked/upload_99_1.extracting");
             Files.createDirectories(externalExtraction);
             Files.writeString(externalExtraction.resolve("outside.p"), "outside");
-            Files.setLastModifiedTime(externalExtraction, FileTime.fromMillis(System.currentTimeMillis() - (26L * 60 * 60 * 1000)));
+            Files.setLastModifiedTime(
+                    externalExtraction, FileTime.fromMillis(System.currentTimeMillis() - (26L * 60 * 60 * 1000)));
 
             Path userDir = tempRoot.resolve("7");
             Files.createDirectories(userDir);
@@ -250,14 +251,18 @@ public class UploadJobWorkerStartupTests {
             AtomicInteger extractedCount = new AtomicInteger();
 
             try (MockedStatic<Users> usersMock = Mockito.mockStatic(Users.class);
-                 MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
+                    MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
                 usersMock.when(() -> Users.get(job.getUserId())).thenReturn(user);
-                queueMock.when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
-                    .thenReturn(true);
+                queueMock
+                        .when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
+                        .thenReturn(true);
 
                 File extractDir = worker.prepareExtraction(job, archive.toFile(), extractedCount);
 
-                Path expectedScratch = scratchRoot.resolve("job-" + job.getId()).toAbsolutePath().normalize();
+                Path expectedScratch = scratchRoot
+                        .resolve("job-" + job.getId())
+                        .toAbsolutePath()
+                        .normalize();
                 assertEquals(expectedScratch.toFile(), extractDir);
                 assertTrue(worker.isScratchExtractionDirectory(extractDir));
                 assertTrue(Files.exists(expectedScratch.resolve("sub/file1.p")));
@@ -284,10 +289,11 @@ public class UploadJobWorkerStartupTests {
             AtomicInteger extractedCount = new AtomicInteger();
 
             try (MockedStatic<Users> usersMock = Mockito.mockStatic(Users.class);
-                 MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
+                    MockedStatic<UploadJobQueue> queueMock = Mockito.mockStatic(UploadJobQueue.class)) {
                 usersMock.when(() -> Users.get(job.getUserId())).thenReturn(user);
-                queueMock.when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
-                    .thenReturn(true);
+                queueMock
+                        .when(() -> UploadJobQueue.updateExtractPath(Mockito.eq(job.getId()), Mockito.anyString()))
+                        .thenReturn(true);
 
                 File extractDir = worker.prepareExtraction(job, archive.toFile(), extractedCount);
 
@@ -374,8 +380,8 @@ public class UploadJobWorkerStartupTests {
     private Path createTarGzArchive(Path archive, String entryName, String content) throws IOException {
         Files.createDirectories(archive.getParent());
         try (OutputStream fileOutput = Files.newOutputStream(archive);
-             GzipCompressorOutputStream gzipOutput = new GzipCompressorOutputStream(fileOutput);
-             TarArchiveOutputStream tarOutput = new TarArchiveOutputStream(gzipOutput)) {
+                GzipCompressorOutputStream gzipOutput = new GzipCompressorOutputStream(fileOutput);
+                TarArchiveOutputStream tarOutput = new TarArchiveOutputStream(gzipOutput)) {
             byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
             TarArchiveEntry entry = new TarArchiveEntry(entryName);
             entry.setSize(bytes.length);

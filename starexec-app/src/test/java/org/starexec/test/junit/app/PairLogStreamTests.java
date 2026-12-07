@@ -2,23 +2,6 @@ package org.starexec.test.junit.app;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.Test;
-import org.mockito.Answers;
-import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
-import org.starexec.app.RESTServices;
-import org.starexec.config.EnvironmentConfig;
-import org.starexec.data.database.JobPairs;
-import org.starexec.data.security.JobSecurity;
-import org.starexec.data.security.ValidatorStatusCode;
-import org.starexec.data.to.JobPair;
-import org.starexec.data.to.Status;
-import org.starexec.test.TestUtil;
-
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.RandomAccessFile;
@@ -40,13 +23,28 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicBoolean;
-
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.servlet.http.HttpServletRequest;
 import javax.ws.rs.sse.OutboundSseEvent;
 import javax.ws.rs.sse.Sse;
 import javax.ws.rs.sse.SseEventSink;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
+import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+import org.starexec.app.RESTServices;
+import org.starexec.config.EnvironmentConfig;
+import org.starexec.data.database.JobPairs;
+import org.starexec.data.security.JobSecurity;
+import org.starexec.data.security.ValidatorStatusCode;
+import org.starexec.data.to.JobPair;
+import org.starexec.data.to.Status;
+import org.starexec.test.TestUtil;
 
 public class PairLogStreamTests {
 
@@ -132,8 +130,7 @@ public class PairLogStreamTests {
                 File.class,
                 long.class,
                 int.class,
-                boolean.class
-        );
+                boolean.class);
         streamMethod.setAccessible(true);
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -161,8 +158,7 @@ public class PairLogStreamTests {
                 File.class,
                 long.class,
                 int.class,
-                boolean.class
-        );
+                boolean.class);
         streamMethod.setAccessible(true);
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -209,8 +205,7 @@ public class PairLogStreamTests {
                 File.class,
                 long.class,
                 int.class,
-                boolean.class
-        );
+                boolean.class);
         streamMethod.setAccessible(true);
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -226,22 +221,11 @@ public class PairLogStreamTests {
     @Test
     public void writeSseEventWithIdProducesExpectedFrame() throws Exception {
         Method writeEventMethod = RESTServices.class.getDeclaredMethod(
-                "writeSseEventWithId",
-                java.io.OutputStream.class,
-                String.class,
-                String.class,
-                String.class
-        );
+                "writeSseEventWithId", java.io.OutputStream.class, String.class, String.class, String.class);
         writeEventMethod.setAccessible(true);
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        boolean success = (Boolean) writeEventMethod.invoke(
-                null,
-                output,
-                "99",
-                "chunk",
-                "{\"k\":\"v\"}"
-        );
+        boolean success = (Boolean) writeEventMethod.invoke(null, output, "99", "chunk", "{\"k\":\"v\"}");
 
         String frame = output.toString(StandardCharsets.UTF_8.name());
         Assertions.assertTrue(success);
@@ -253,11 +237,7 @@ public class PairLogStreamTests {
     @Test
     public void streamPairLogEventsEmitsErrorWhenLogPathMissing() throws Exception {
         Method streamEventsMethod = RESTServices.class.getDeclaredMethod(
-                "streamPairLogEvents",
-                int.class,
-                java.io.OutputStream.class,
-                String.class
-        );
+                "streamPairLogEvents", int.class, java.io.OutputStream.class, String.class);
         streamEventsMethod.setAccessible(true);
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -276,11 +256,7 @@ public class PairLogStreamTests {
     @Test
     public void streamPairLogEventsEmitsCompleteForTerminalPair() throws Exception {
         Method streamEventsMethod = RESTServices.class.getDeclaredMethod(
-                "streamPairLogEvents",
-                int.class,
-                java.io.OutputStream.class,
-                String.class
-        );
+                "streamPairLogEvents", int.class, java.io.OutputStream.class, String.class);
         streamEventsMethod.setAccessible(true);
 
         File tempFile = File.createTempFile("pair-log-stream", ".txt");
@@ -328,20 +304,19 @@ public class PairLogStreamTests {
         Mockito.when(eventSink.send(Mockito.any())).thenReturn(CompletableFuture.completedFuture(null));
 
         Method setExecutorMethod = RESTServices.class.getDeclaredMethod(
-                "setPairLogStreamExecutorForTesting",
-                java.util.concurrent.ScheduledExecutorService.class
-        );
+                "setPairLogStreamExecutorForTesting", java.util.concurrent.ScheduledExecutorService.class);
         setExecutorMethod.setAccessible(true);
         Method resetExecutorMethod = RESTServices.class.getDeclaredMethod("resetPairLogStreamExecutorForTesting");
         resetExecutorMethod.setAccessible(true);
 
         try (MockedStatic<JobPairs> jobPairsMock = Mockito.mockStatic(JobPairs.class);
-             MockedStatic<JobSecurity> jobSecurityMock = Mockito.mockStatic(JobSecurity.class);
-             MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
+                MockedStatic<JobSecurity> jobSecurityMock = Mockito.mockStatic(JobSecurity.class);
+                MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
             setExecutorMethod.invoke(null, queueExecutor);
             jobPairsMock.when(() -> JobPairs.getLogPath(123)).thenReturn(tempFile.getAbsolutePath());
             jobPairsMock.when(() -> JobPairs.getPair(123)).thenReturn(terminalPair);
-            jobSecurityMock.when(() -> JobSecurity.canUserSeeJobWithPair(Mockito.anyInt(), Mockito.anyInt()))
+            jobSecurityMock
+                    .when(() -> JobSecurity.canUserSeeJobWithPair(Mockito.anyInt(), Mockito.anyInt()))
                     .thenReturn(new ValidatorStatusCode(true));
             configMock.when(EnvironmentConfig::isPairLogStreamEnabled).thenReturn(true);
             configMock.when(EnvironmentConfig::getPairLogStreamMaxActive).thenReturn(1);
@@ -380,19 +355,19 @@ public class PairLogStreamTests {
         Mockito.when(eventSink.send(Mockito.any())).thenReturn(CompletableFuture.completedFuture(null));
 
         Method setExecutorMethod = RESTServices.class.getDeclaredMethod(
-                "setPairLogStreamExecutorForTesting",
-                java.util.concurrent.ScheduledExecutorService.class);
+                "setPairLogStreamExecutorForTesting", java.util.concurrent.ScheduledExecutorService.class);
         setExecutorMethod.setAccessible(true);
         Method resetExecutorMethod = RESTServices.class.getDeclaredMethod("resetPairLogStreamExecutorForTesting");
         resetExecutorMethod.setAccessible(true);
 
         try (MockedStatic<JobPairs> jobPairsMock = Mockito.mockStatic(JobPairs.class);
-             MockedStatic<JobSecurity> jobSecurityMock = Mockito.mockStatic(JobSecurity.class);
-             MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
+                MockedStatic<JobSecurity> jobSecurityMock = Mockito.mockStatic(JobSecurity.class);
+                MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
             setExecutorMethod.invoke(null, queueExecutor);
             jobPairsMock.when(() -> JobPairs.getLogPath(123)).thenReturn(null);
             jobPairsMock.when(() -> JobPairs.getPair(123)).thenReturn(new JobPair());
-            jobSecurityMock.when(() -> JobSecurity.canUserSeeJobWithPair(Mockito.anyInt(), Mockito.anyInt()))
+            jobSecurityMock
+                    .when(() -> JobSecurity.canUserSeeJobWithPair(Mockito.anyInt(), Mockito.anyInt()))
                     .thenReturn(new ValidatorStatusCode(true));
             configMock.when(EnvironmentConfig::isPairLogStreamEnabled).thenReturn(true);
             configMock.when(EnvironmentConfig::getPairLogStreamMaxActive).thenReturn(1);
@@ -432,11 +407,7 @@ public class PairLogStreamTests {
     @Test
     public void streamPairLogEventsSendsEverythingAvailableInTheFirstPollForRunningPair() throws Exception {
         Method streamEventsMethod = RESTServices.class.getDeclaredMethod(
-                "streamPairLogEvents",
-                int.class,
-                java.io.OutputStream.class,
-                String.class
-        );
+                "streamPairLogEvents", int.class, java.io.OutputStream.class, String.class);
         streamEventsMethod.setAccessible(true);
 
         String log = multiChunkLog();
@@ -445,13 +416,17 @@ public class PairLogStreamTests {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
 
         try (MockedStatic<JobPairs> jobPairsMock = Mockito.mockStatic(JobPairs.class);
-             MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
+                MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
             configMock.when(EnvironmentConfig::getPairLogStreamReadChunkBytes).thenReturn(CHUNK);
-            configMock.when(EnvironmentConfig::getPairLogStreamMaxDurationSeconds).thenReturn(60L);
+            configMock
+                    .when(EnvironmentConfig::getPairLogStreamMaxDurationSeconds)
+                    .thenReturn(60L);
             jobPairsMock.when(() -> JobPairs.getLogPath(123)).thenReturn(tempFile.getAbsolutePath());
-            jobPairsMock.when(() -> JobPairs.getPair(123)).thenReturn(
-                    pairWithStatus(Status.StatusCode.STATUS_RUNNING),
-                    pairWithStatus(Status.StatusCode.STATUS_COMPLETE));
+            jobPairsMock
+                    .when(() -> JobPairs.getPair(123))
+                    .thenReturn(
+                            pairWithStatus(Status.StatusCode.STATUS_RUNNING),
+                            pairWithStatus(Status.StatusCode.STATUS_COMPLETE));
 
             streamEventsMethod.invoke(null, 123, output, null);
         } finally {
@@ -466,15 +441,21 @@ public class PairLogStreamTests {
             } else if (frame.contains("event: chunk\n")) {
                 events.add("chunk");
                 String data = frame.substring(frame.indexOf("data: ") + "data: ".length());
-                streamed.append(JsonParser.parseString(data).getAsJsonObject().get("text").getAsString());
+                streamed.append(JsonParser.parseString(data)
+                        .getAsJsonObject()
+                        .get("text")
+                        .getAsString());
             } else if (frame.contains("event: ")) {
-                events.add(frame.substring(frame.indexOf("event: ") + "event: ".length()).split("\n")[0]);
+                events.add(frame.substring(frame.indexOf("event: ") + "event: ".length())
+                        .split("\n")[0]);
             }
         }
         Assertions.assertEquals(log, streamed.toString());
-        Assertions.assertTrue(events.indexOf("chunk") != events.lastIndexOf("chunk"), "Expected several chunks, got " + events);
+        Assertions.assertTrue(
+                events.indexOf("chunk") != events.lastIndexOf("chunk"), "Expected several chunks, got " + events);
         Assertions.assertTrue(events.contains("heartbeat"), "Expected a heartbeat after the first poll, got " + events);
-        Assertions.assertTrue(events.lastIndexOf("chunk") < events.indexOf("heartbeat"),
+        Assertions.assertTrue(
+                events.lastIndexOf("chunk") < events.indexOf("heartbeat"),
                 "Every chunk must come before the first poll's heartbeat: " + events);
         Assertions.assertEquals("complete", events.get(events.size() - 1));
     }
@@ -556,16 +537,16 @@ public class PairLogStreamTests {
         try {
             // "ab" and the first two of the euro sign's three bytes, E2 82 AC.
             Files.write(logFile.toPath(), new byte[] {'a', 'b', (byte) 0xE2, (byte) 0x82});
-            AsyncTick ticks = runAsyncTicks(logFile, Status.StatusCode.STATUS_RUNNING, 3, 0L,
-                    new QueuingScheduledExecutorService(), tick -> {
+            AsyncTick ticks = runAsyncTicks(
+                    logFile, Status.StatusCode.STATUS_RUNNING, 3, 0L, new QueuingScheduledExecutorService(), tick -> {
                         if (tick == 3) {
                             Files.write(logFile.toPath(), new byte[] {(byte) 0xAC, 'c'}, StandardOpenOption.APPEND);
                         }
                     });
 
             Assertions.assertEquals(List.of("chunk", "chunk"), ticks.names);
-            Assertions.assertEquals(Arrays.asList(1L, 1L, 2L), ticks.eventsAfterTick,
-                    "events sent by the end of each tick");
+            Assertions.assertEquals(
+                    Arrays.asList(1L, 1L, 2L), ticks.eventsAfterTick, "events sent by the end of each tick");
             JsonObject first = JsonParser.parseString(ticks.data.get(0)).getAsJsonObject();
             JsonObject second = JsonParser.parseString(ticks.data.get(1)).getAsJsonObject();
             Assertions.assertEquals("ab", first.get("text").getAsString());
@@ -591,11 +572,15 @@ public class PairLogStreamTests {
      */
     @Test
     public void streamPairLogEventsWaitsForTheRestOfACharacterWhileThePairRuns() throws Exception {
-        LegacyEvents events = runLegacyStream(new byte[] {'a', 'b', (byte) 0xE2, (byte) 0x82},
-                pairWithStatus(Status.StatusCode.STATUS_RUNNING), pairWithStatus(Status.StatusCode.STATUS_COMPLETE));
+        LegacyEvents events = runLegacyStream(
+                new byte[] {'a', 'b', (byte) 0xE2, (byte) 0x82},
+                pairWithStatus(Status.StatusCode.STATUS_RUNNING),
+                pairWithStatus(Status.StatusCode.STATUS_COMPLETE));
 
         Assertions.assertEquals(List.of("chunk", "chunk", "complete"), events.names);
-        Assertions.assertEquals(1, events.order.indexOf("heartbeat"),
+        Assertions.assertEquals(
+                1,
+                events.order.indexOf("heartbeat"),
                 "the first poll must send \"ab\" and then its heartbeat: " + events.order);
         JsonObject first = JsonParser.parseString(events.data.get(0)).getAsJsonObject();
         JsonObject rest = JsonParser.parseString(events.data.get(1)).getAsJsonObject();
@@ -615,15 +600,18 @@ public class PairLogStreamTests {
         int cap = maxChunksPerPoll();
         String log = longerThanOnePollLog(cap);
         // The pause outlasts the session's shortest status poll interval (1 s), so a second read would happen.
-        AsyncTick ticks = runAsyncTicks(log.getBytes(StandardCharsets.UTF_8), Status.StatusCode.STATUS_COMPLETE, 5,
-                1100L);
+        AsyncTick ticks =
+                runAsyncTicks(log.getBytes(StandardCharsets.UTF_8), Status.StatusCode.STATUS_COMPLETE, 5, 1100L);
 
-        Assertions.assertEquals(Long.valueOf(cap), ticks.eventsAfterTick.get(0),
+        Assertions.assertEquals(
+                Long.valueOf(cap),
+                ticks.eventsAfterTick.get(0),
                 "the first tick sends the cap's chunks and no complete");
-        Assertions.assertEquals(Long.valueOf(0L), ticks.scheduleDelays.get(1),
-                "a stream behind its log ticks again at once");
+        Assertions.assertEquals(
+                Long.valueOf(0L), ticks.scheduleDelays.get(1), "a stream behind its log ticks again at once");
         Assertions.assertTrue(ticks.eventsAfterTick.size() > 1, "Expected several ticks, got " + ticks.eventsAfterTick);
-        Assertions.assertEquals(ticks.statusReadsAfterTick.get(0),
+        Assertions.assertEquals(
+                ticks.statusReadsAfterTick.get(0),
                 ticks.statusReadsAfterTick.get(ticks.statusReadsAfterTick.size() - 1),
                 "a finished pair's status is not read again after the first tick");
         assertStreamedWholeLog(log, ticks.names, ticks.data, true);
@@ -639,8 +627,10 @@ public class PairLogStreamTests {
         LegacyEvents events = runLegacyStreamOfTerminalPair(log.getBytes(StandardCharsets.UTF_8));
 
         assertStreamedWholeLog(log, events.names, events.data, true);
-        Assertions.assertEquals(cap,
-                events.order.indexOf("heartbeat"), "the first poll's heartbeat must follow exactly the cap's chunks: " + events.order);
+        Assertions.assertEquals(
+                cap,
+                events.order.indexOf("heartbeat"),
+                "the first poll's heartbeat must follow exactly the cap's chunks: " + events.order);
     }
 
     /**
@@ -651,10 +641,15 @@ public class PairLogStreamTests {
     @Test
     public void streamJobPairLogAsyncCatchUpTickThatStartsAtOnceIsNotPutOff() throws Exception {
         String log = longerThanOnePollLog(maxChunksPerPoll());
-        AsyncTick ticks = runAsyncTicks(log.getBytes(StandardCharsets.UTF_8), Status.StatusCode.STATUS_COMPLETE, 1,
-                0L, new QueuingScheduledExecutorService(true));
+        AsyncTick ticks = runAsyncTicks(
+                log.getBytes(StandardCharsets.UTF_8),
+                Status.StatusCode.STATUS_COMPLETE,
+                1,
+                0L,
+                new QueuingScheduledExecutorService(true));
 
-        Assertions.assertFalse(ticks.followUpQueued,
+        Assertions.assertFalse(
+                ticks.followUpQueued,
                 "Expected no tick put off by a poll interval; delays were " + ticks.scheduleDelays);
         assertStreamedWholeLog(log, ticks.names, ticks.data, true);
         Mockito.verify(ticks.eventSink).close();
@@ -668,10 +663,11 @@ public class PairLogStreamTests {
     @Test
     public void streamJobPairLogAsyncDoesNotTickAtOnceAfterSendingNothing() throws Exception {
         File attribute = new File("/sys/devices/system/cpu/online");
-        Assumptions.assumeTrue(attribute.isFile() && Files.readAllBytes(attribute.toPath()).length < attribute.length(),
+        Assumptions.assumeTrue(
+                attribute.isFile() && Files.readAllBytes(attribute.toPath()).length < attribute.length(),
                 "needs a Linux sysfs attribute");
-        AsyncTick ticks = runAsyncTicks(attribute, Status.StatusCode.STATUS_RUNNING, 2, 0L,
-                new QueuingScheduledExecutorService());
+        AsyncTick ticks = runAsyncTicks(
+                attribute, Status.StatusCode.STATUS_RUNNING, 2, 0L, new QueuingScheduledExecutorService());
 
         // The first tick, the catch-up tick its chunk earns, and then the poll interval's floor of 100 ms,
         // since the test leaves the interval unset.
@@ -728,13 +724,13 @@ public class PairLogStreamTests {
      * Asserts that the events are contiguous chunks of at most {@link #CHUNK} bytes whose text is exactly
      * {@code log}, followed by {@code complete} when {@code expectComplete}, and by nothing otherwise.
      */
-    private static void assertStreamedWholeLog(String log, List<String> names, List<String> data,
-                                               boolean expectComplete) {
+    private static void assertStreamedWholeLog(
+            String log, List<String> names, List<String> data, boolean expectComplete) {
         int chunks = expectComplete ? names.size() - 1 : names.size();
         Assertions.assertTrue(chunks > 1, "Expected the log to need several chunks, got events " + names);
         if (expectComplete) {
-            Assertions.assertEquals("complete", names.get(names.size() - 1),
-                    "complete must follow the last chunk: " + names);
+            Assertions.assertEquals(
+                    "complete", names.get(names.size() - 1), "complete must follow the last chunk: " + names);
         }
         StringBuilder streamed = new StringBuilder();
         long expectedStart = 0L;
@@ -748,8 +744,8 @@ public class PairLogStreamTests {
             streamed.append(chunk.get("text").getAsString());
             expectedStart = end;
         }
-        Assertions.assertEquals(log.getBytes(StandardCharsets.UTF_8).length, expectedStart,
-                "the chunks must cover the whole log");
+        Assertions.assertEquals(
+                log.getBytes(StandardCharsets.UTF_8).length, expectedStart, "the chunks must cover the whole log");
         Assertions.assertEquals(log, streamed.toString());
     }
 
@@ -766,8 +762,14 @@ public class PairLogStreamTests {
         /** How often the pair's status had been read when each tick ended, the endpoint's own read included. */
         private final List<Integer> statusReadsAfterTick;
 
-        private AsyncTick(SseEventSink eventSink, List<String> names, List<String> data, boolean followUpQueued,
-                          List<Long> eventsAfterTick, List<Long> scheduleDelays, List<Integer> statusReadsAfterTick) {
+        private AsyncTick(
+                SseEventSink eventSink,
+                List<String> names,
+                List<String> data,
+                boolean followUpQueued,
+                List<Long> eventsAfterTick,
+                List<Long> scheduleDelays,
+                List<Integer> statusReadsAfterTick) {
             this.eventSink = eventSink;
             this.names = names;
             this.data = data;
@@ -802,8 +804,13 @@ public class PairLogStreamTests {
     }
 
     /** As above, with the ticks scheduled on {@code queueExecutor}. */
-    private static AsyncTick runAsyncTicks(byte[] log, Status.StatusCode code, int maxTicks, long pauseMillis,
-                                           QueuingScheduledExecutorService queueExecutor) throws Exception {
+    private static AsyncTick runAsyncTicks(
+            byte[] log,
+            Status.StatusCode code,
+            int maxTicks,
+            long pauseMillis,
+            QueuingScheduledExecutorService queueExecutor)
+            throws Exception {
         File tempFile = File.createTempFile("pair-log-stream", ".txt");
         try {
             Files.write(tempFile.toPath(), log);
@@ -814,14 +821,24 @@ public class PairLogStreamTests {
     }
 
     /** As above, with {@code logFile} itself as the pair's log. */
-    private static AsyncTick runAsyncTicks(File logFile, Status.StatusCode code, int maxTicks, long pauseMillis,
-                                           QueuingScheduledExecutorService queueExecutor) throws Exception {
-        return runAsyncTicks(logFile, code, maxTicks, pauseMillis, queueExecutor, tick -> { });
+    private static AsyncTick runAsyncTicks(
+            File logFile,
+            Status.StatusCode code,
+            int maxTicks,
+            long pauseMillis,
+            QueuingScheduledExecutorService queueExecutor)
+            throws Exception {
+        return runAsyncTicks(logFile, code, maxTicks, pauseMillis, queueExecutor, tick -> {});
     }
 
     /** As above, running {@code beforeTick} just before each tick, with the tick's number, from 1. */
-    private static AsyncTick runAsyncTicks(File logFile, Status.StatusCode code, int maxTicks, long pauseMillis,
-                                           QueuingScheduledExecutorService queueExecutor, TickHook beforeTick)
+    private static AsyncTick runAsyncTicks(
+            File logFile,
+            Status.StatusCode code,
+            int maxTicks,
+            long pauseMillis,
+            QueuingScheduledExecutorService queueExecutor,
+            TickHook beforeTick)
             throws Exception {
         RESTServices services = new RESTServices();
 
@@ -835,8 +852,7 @@ public class PairLogStreamTests {
         Mockito.when(eventSink.send(Mockito.any())).thenReturn(CompletableFuture.completedFuture(null));
 
         Method setExecutorMethod = RESTServices.class.getDeclaredMethod(
-                "setPairLogStreamExecutorForTesting",
-                java.util.concurrent.ScheduledExecutorService.class);
+                "setPairLogStreamExecutorForTesting", java.util.concurrent.ScheduledExecutorService.class);
         setExecutorMethod.setAccessible(true);
         Method resetExecutorMethod = RESTServices.class.getDeclaredMethod("resetPairLogStreamExecutorForTesting");
         resetExecutorMethod.setAccessible(true);
@@ -846,20 +862,23 @@ public class PairLogStreamTests {
         List<Integer> statusReadsAfterTick = new ArrayList<>();
         AtomicInteger statusReads = new AtomicInteger();
         try (MockedStatic<JobPairs> jobPairsMock = Mockito.mockStatic(JobPairs.class);
-             MockedStatic<JobSecurity> jobSecurityMock = Mockito.mockStatic(JobSecurity.class);
-             MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
+                MockedStatic<JobSecurity> jobSecurityMock = Mockito.mockStatic(JobSecurity.class);
+                MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
             setExecutorMethod.invoke(null, queueExecutor);
             jobPairsMock.when(() -> JobPairs.getLogPath(123)).thenReturn(logFile.getAbsolutePath());
             jobPairsMock.when(() -> JobPairs.getPair(123)).thenAnswer(invocation -> {
                 statusReads.incrementAndGet();
                 return pairWithStatus(code);
             });
-            jobSecurityMock.when(() -> JobSecurity.canUserSeeJobWithPair(Mockito.anyInt(), Mockito.anyInt()))
+            jobSecurityMock
+                    .when(() -> JobSecurity.canUserSeeJobWithPair(Mockito.anyInt(), Mockito.anyInt()))
                     .thenReturn(new ValidatorStatusCode(true));
             configMock.when(EnvironmentConfig::isPairLogStreamEnabled).thenReturn(true);
             configMock.when(EnvironmentConfig::getPairLogStreamMaxActive).thenReturn(1);
             configMock.when(EnvironmentConfig::getPairLogStreamReadChunkBytes).thenReturn(CHUNK);
-            configMock.when(EnvironmentConfig::getPairLogStreamMaxDurationSeconds).thenReturn(60L);
+            configMock
+                    .when(EnvironmentConfig::getPairLogStreamMaxDurationSeconds)
+                    .thenReturn(60L);
 
             services.streamJobPairLog(123, TestUtil.getMockHttpRequest(7), eventSink, sse);
 
@@ -872,7 +891,8 @@ public class PairLogStreamTests {
                 beforeTick.run(tick);
                 task.run();
                 eventsAfterTick.add(Mockito.mockingDetails(builder).getInvocations().stream()
-                        .filter(invocation -> invocation.getMethod().getName().equals("name")).count());
+                        .filter(invocation -> invocation.getMethod().getName().equals("name"))
+                        .count());
                 statusReadsAfterTick.add(statusReads.get());
                 if (queueExecutor.isEmpty()) {
                     break;
@@ -892,11 +912,18 @@ public class PairLogStreamTests {
         for (Object value : data.getAllValues()) {
             dataText.add((String) value);
         }
-        return new AsyncTick(eventSink, names.getAllValues(), dataText, followUpQueued, eventsAfterTick,
-                queueExecutor.delays, statusReadsAfterTick);
+        return new AsyncTick(
+                eventSink,
+                names.getAllValues(),
+                dataText,
+                followUpQueued,
+                eventsAfterTick,
+                queueExecutor.delays,
+                statusReadsAfterTick);
     }
 
-    private static final class QueuingScheduledExecutorService extends AbstractExecutorService implements ScheduledExecutorService {
+    private static final class QueuingScheduledExecutorService extends AbstractExecutorService
+            implements ScheduledExecutorService {
         private final BlockingQueue<Runnable> tasks = new LinkedBlockingQueue<>();
         private final AtomicBoolean shutdown = new AtomicBoolean(false);
         private final List<Long> delays = Collections.synchronizedList(new ArrayList<>());
@@ -905,6 +932,7 @@ public class PairLogStreamTests {
          * the way an idle pool thread can start that task before the one that scheduled it has returned.
          */
         private final boolean startsDueTasksAtOnce;
+
         private volatile boolean inTask;
 
         private QueuingScheduledExecutorService() {
@@ -940,7 +968,8 @@ public class PairLogStreamTests {
         }
 
         @Override
-        public ScheduledFuture<?> scheduleWithFixedDelay(Runnable command, long initialDelay, long delay, TimeUnit unit) {
+        public ScheduledFuture<?> scheduleWithFixedDelay(
+                Runnable command, long initialDelay, long delay, TimeUnit unit) {
             throw new UnsupportedOperationException();
         }
 
@@ -1023,11 +1052,7 @@ public class PairLogStreamTests {
      */
     private static LegacyEvents runLegacyStream(byte[] log, JobPair first, JobPair... later) throws Exception {
         Method streamEventsMethod = RESTServices.class.getDeclaredMethod(
-                "streamPairLogEvents",
-                int.class,
-                java.io.OutputStream.class,
-                String.class
-        );
+                "streamPairLogEvents", int.class, java.io.OutputStream.class, String.class);
         streamEventsMethod.setAccessible(true);
 
         File tempFile = File.createTempFile("pair-log-stream", ".txt");
@@ -1035,9 +1060,11 @@ public class PairLogStreamTests {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
 
         try (MockedStatic<JobPairs> jobPairsMock = Mockito.mockStatic(JobPairs.class);
-             MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
+                MockedStatic<EnvironmentConfig> configMock = Mockito.mockStatic(EnvironmentConfig.class)) {
             configMock.when(EnvironmentConfig::getPairLogStreamReadChunkBytes).thenReturn(CHUNK);
-            configMock.when(EnvironmentConfig::getPairLogStreamMaxDurationSeconds).thenReturn(60L);
+            configMock
+                    .when(EnvironmentConfig::getPairLogStreamMaxDurationSeconds)
+                    .thenReturn(60L);
             jobPairsMock.when(() -> JobPairs.getLogPath(123)).thenReturn(tempFile.getAbsolutePath());
             jobPairsMock.when(() -> JobPairs.getPair(123)).thenReturn(first, later);
 

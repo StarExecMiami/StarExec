@@ -1,11 +1,10 @@
 package org.starexec.util;
 
-import org.starexec.logger.StarLogger;
-
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
 import java.security.MessageDigest;
 import java.util.UUID;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpSession;
+import org.starexec.logger.StarLogger;
 
 /**
  * Utility class for CSRF (Cross-Site Request Forgery) token management.
@@ -33,13 +32,13 @@ public class CsrfUtil {
     public static String getOrCreateToken(HttpServletRequest request) {
         HttpSession session = request.getSession(true);
         String token = (String) session.getAttribute(CSRF_TOKEN_ATTR);
-        
+
         if (token == null) {
             token = generateToken();
             session.setAttribute(CSRF_TOKEN_ATTR, token);
             log.trace("Generated new CSRF token for session");
         }
-        
+
         return token;
     }
 
@@ -61,8 +60,8 @@ public class CsrfUtil {
         String submittedToken = request.getParameter(CSRF_TOKEN_PARAM);
 
         if (sessionToken == null || submittedToken == null) {
-            log.warn("CSRF validation failed: missing token (session=" + 
-                    (sessionToken != null) + ", submitted=" + (submittedToken != null) + ")");
+            log.warn("CSRF validation failed: missing token (session=" + (sessionToken != null) + ", submitted="
+                    + (submittedToken != null) + ")");
             return false;
         }
 
@@ -70,7 +69,7 @@ public class CsrfUtil {
         if (!valid) {
             log.warn("CSRF validation failed: token mismatch");
         }
-        
+
         return valid;
     }
 

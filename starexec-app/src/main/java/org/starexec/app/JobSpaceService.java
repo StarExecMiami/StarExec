@@ -1,20 +1,19 @@
 package org.starexec.app;
 
 import com.google.gson.Gson;
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
+import javax.ws.rs.core.Response;
 import org.starexec.constants.R;
 import org.starexec.data.database.Jobs;
 import org.starexec.data.database.Spaces;
 import org.starexec.data.security.JobSecurity;
 import org.starexec.data.security.ValidatorStatusCode;
+import org.starexec.data.to.JSTreeItem;
 import org.starexec.data.to.Job;
 import org.starexec.data.to.JobSpace;
 import org.starexec.logger.StarLogger;
-import org.starexec.data.to.JSTreeItem;
-
-import javax.ws.rs.core.Response;
-import java.util.ArrayList;
-import java.util.LinkedList;
-import java.util.List;
 
 /**
  * Service class for handling JobSpace related operations.

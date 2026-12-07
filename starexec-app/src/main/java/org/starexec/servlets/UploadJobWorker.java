@@ -1,8 +1,28 @@
 package org.starexec.servlets;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.servlet.ServletContextEvent;
+import javax.servlet.ServletContextListener;
 import org.starexec.app.RESTServices;
-import org.starexec.constants.R;
 import org.starexec.config.EnvironmentConfig;
+import org.starexec.constants.R;
 import org.starexec.data.database.Spaces;
 import org.starexec.data.database.UploadJobQueue;
 import org.starexec.data.database.Users;
@@ -18,38 +38,18 @@ import org.starexec.util.UploadArtifactFileSystem;
 import org.starexec.util.UploadArtifactPathGuard;
 import org.starexec.util.Util;
 
-import javax.servlet.ServletContextEvent;
-import javax.servlet.ServletContextListener;
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.DirectoryStream;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
-
 /**
  * Background worker that processes upload jobs from the queue.
  * Runs as a daemon thread started by ServletContextListener.
  */
 public class UploadJobWorker implements ServletContextListener, Runnable {
     private static final StarLogger log = StarLogger.getLogger(UploadJobWorker.class);
-    
+
     private static final int POLL_INTERVAL_MS = 5000; // 5 seconds
 
     /** Returned by the size estimator when no cheap estimate is available. */
     private static final long UNKNOWN_UNCOMPRESSED_SIZE = -1L;
+
     private static final int SHUTDOWN_TIMEOUT_SECONDS = 30;
     private static final int MAX_CONCURRENT_JOBS = 3; // Allow up to 3 concurrent job processing
     private static final int EXTRACTION_PROGRESS_UPDATE_FILE_INTERVAL = 100;
@@ -67,6 +67,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
      * status page. A one-second floor stays three hundred times inside that.
      */
     private static final long EXTRACTION_HEARTBEAT_MIN_INTERVAL_MS = 1000L;
+
     private static final long ORPHAN_RETENTION_HOURS = 24;
 
     /**
@@ -88,16 +89,16 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
     ArchiveFetcher archiveFetcher = Util::copyFileFromURLUsingProxy;
 
     /** Keeps a job's heartbeat fresh while its archive downloads; nothing else writes it then. */
-    private static final ScheduledExecutorService DOWNLOAD_HEARTBEAT =
-        Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "upload-download-heartbeat");
-            t.setDaemon(true);
-            return t;
-        });
+    private static final ScheduledExecutorService DOWNLOAD_HEARTBEAT = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "upload-download-heartbeat");
+        t.setDaemon(true);
+        return t;
+    });
+
     private static final long DOWNLOAD_HEARTBEAT_SECONDS = 60;
     static final String TEMP_EXTRACTION_SUFFIX = ".extracting";
     static final String SCRATCH_JOB_PREFIX = "job-";
-    
+
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final UploadArtifactPathGuard uploadPathGuard;
     private final Path scratchRoot;
@@ -115,12 +116,15 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
     UploadJobWorker(UploadArtifactPathGuard uploadPathGuard, Path scratchRoot) {
         this.uploadPathGuard = uploadPathGuard;
-        this.scratchRoot = scratchRoot == null ? null : scratchRoot.toAbsolutePath().normalize();
+        this.scratchRoot =
+                scratchRoot == null ? null : scratchRoot.toAbsolutePath().normalize();
     }
 
     private static Path defaultScratchRoot() {
         String configured = EnvironmentConfig.getUploadScratchDir();
-        return configured == null ? null : Paths.get(configured).toAbsolutePath().normalize();
+        return configured == null
+                ? null
+                : Paths.get(configured).toAbsolutePath().normalize();
     }
 
     private static class UploadCancellationException extends IOException {
@@ -130,7 +134,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             super(message);
         }
     }
-    
+
     @Override
     public void contextInitialized(ServletContextEvent sce) {
         log.info("contextInitialized", "Starting upload job worker");
@@ -138,7 +142,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         reconcileStartupState();
         cleanupStartupArtifacts();
         startWorkerInfrastructure();
-        
+
         log.info("contextInitialized", "Upload job worker started");
     }
 
@@ -146,10 +150,9 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         UploadJobQueue.ReconciliationResult reconciliationResult = UploadJobQueue.reconcileStaleProcessingJobs();
         if (reconciliationResult.hasChanges()) {
             log.info(
-                "contextInitialized",
-                "Startup reconciliation complete: cancelled=" + reconciliationResult.getCancelledCount() +
-                    ", failed=" + reconciliationResult.getFailedCount()
-            );
+                    "contextInitialized",
+                    "Startup reconciliation complete: cancelled=" + reconciliationResult.getCancelledCount()
+                            + ", failed=" + reconciliationResult.getFailedCount());
         }
     }
 
@@ -180,12 +183,13 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                 return t;
             });
             try {
-                UploadArtifactCleanupWorker cleanupWorker = new UploadArtifactCleanupWorker(
-                    EnvironmentConfig.getUploadCleanupBatchSize()
-                );
+                UploadArtifactCleanupWorker cleanupWorker =
+                        new UploadArtifactCleanupWorker(EnvironmentConfig.getUploadCleanupBatchSize());
                 int interval = EnvironmentConfig.getUploadCleanupIntervalSeconds();
                 cleanupExecutor.scheduleWithFixedDelay(cleanupWorker, 0, interval, TimeUnit.SECONDS);
-                log.info("startWorkerInfrastructure", "Scheduled upload artifact cleanup every " + interval + " seconds");
+                log.info(
+                        "startWorkerInfrastructure",
+                        "Scheduled upload artifact cleanup every " + interval + " seconds");
             } catch (IOException e) {
                 log.error("startWorkerInfrastructure", "Failed to initialize upload artifact cleanup", e);
                 cleanupExecutor.shutdownNow();
@@ -205,11 +209,12 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
      */
     void cleanupOrphanedExtractions() {
         String method = "cleanupOrphanedExtractions";
-        
+
         try {
             cleanupOrphanedScratchExtractions();
 
-            Path benchmarkRoot = uploadPathGuard != null ? uploadPathGuard.getBenchmarkRoot() : Path.of(R.getBenchmarkPath());
+            Path benchmarkRoot =
+                    uploadPathGuard != null ? uploadPathGuard.getBenchmarkRoot() : Path.of(R.getBenchmarkPath());
             if (!Files.exists(benchmarkRoot, LinkOption.NOFOLLOW_LINKS)) {
                 return;
             }
@@ -219,7 +224,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             if (!isSafeDirectory(benchmarkRoot)) {
                 return;
             }
-            
+
             int cleanedCount = 0;
             try (DirectoryStream<Path> userDirs = Files.newDirectoryStream(benchmarkRoot)) {
                 for (Path userDir : userDirs) {
@@ -227,13 +232,19 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
                     try (DirectoryStream<Path> dateDirs = Files.newDirectoryStream(userDir)) {
                         for (Path dateDir : dateDirs) {
-                            if (!isSafeDirectory(dateDir) || !looksLikeDateDirectory(dateDir.getFileName().toString())) {
+                            if (!isSafeDirectory(dateDir)
+                                    || !looksLikeDateDirectory(
+                                            dateDir.getFileName().toString())) {
                                 continue;
                             }
 
                             try (DirectoryStream<Path> sessionDirs = Files.newDirectoryStream(dateDir)) {
                                 for (Path sessionDir : sessionDirs) {
-                                    if (!isSafeDirectory(sessionDir) || !sessionDir.getFileName().toString().startsWith("upload-session-")) {
+                                    if (!isSafeDirectory(sessionDir)
+                                            || !sessionDir
+                                                    .getFileName()
+                                                    .toString()
+                                                    .startsWith("upload-session-")) {
                                         continue;
                                     }
 
@@ -243,19 +254,23 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                                                 continue;
                                             }
 
-                                            long ageHours = (System.currentTimeMillis() -
-                                                Files.getLastModifiedTime(extractionDir, LinkOption.NOFOLLOW_LINKS).toMillis()) /
-                                                (1000 * 60 * 60);
+                                            long ageHours = (System.currentTimeMillis()
+                                                            - Files.getLastModifiedTime(
+                                                                            extractionDir, LinkOption.NOFOLLOW_LINKS)
+                                                                    .toMillis())
+                                                    / (1000 * 60 * 60);
                                             if (ageHours <= ORPHAN_RETENTION_HOURS) {
                                                 continue;
                                             }
 
                                             try {
-                                                Path safeExtractionDir = pathGuard.validateTemporaryExtractionDirectory(extractionDir.toString());
+                                                Path safeExtractionDir = pathGuard.validateTemporaryExtractionDirectory(
+                                                        extractionDir.toString());
                                                 if (!Files.isDirectory(safeExtractionDir, LinkOption.NOFOLLOW_LINKS)) {
                                                     continue;
                                                 }
-                                                UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(safeExtractionDir);
+                                                UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(
+                                                        safeExtractionDir);
                                                 cleanedCount++;
                                             } catch (Exception e) {
                                                 log.warn(method, "Failed to clean: " + extractionDir, e);
@@ -268,11 +283,11 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                     }
                 }
             }
-            
+
             if (cleanedCount > 0) {
                 log.info(method, "Cleaned up " + cleanedCount + " orphaned extraction directories");
             }
-            
+
         } catch (Exception e) {
             log.error(method, "Error during cleanup", e);
         }
@@ -320,30 +335,30 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
     boolean isTemporaryExtractionDirectory(File extractionDir) {
         return extractionDir != null
-            && extractionDir.getName().startsWith("upload_")
-            && extractionDir.getName().endsWith(TEMP_EXTRACTION_SUFFIX);
+                && extractionDir.getName().startsWith("upload_")
+                && extractionDir.getName().endsWith(TEMP_EXTRACTION_SUFFIX);
     }
 
     private boolean isTemporaryExtractionDirectory(Path extractionDir) {
         return extractionDir != null
-            && !Files.isSymbolicLink(extractionDir)
-            && Files.isDirectory(extractionDir, LinkOption.NOFOLLOW_LINKS)
-            && extractionDir.getFileName().toString().startsWith("upload_")
-            && extractionDir.getFileName().toString().endsWith(TEMP_EXTRACTION_SUFFIX);
+                && !Files.isSymbolicLink(extractionDir)
+                && Files.isDirectory(extractionDir, LinkOption.NOFOLLOW_LINKS)
+                && extractionDir.getFileName().toString().startsWith("upload_")
+                && extractionDir.getFileName().toString().endsWith(TEMP_EXTRACTION_SUFFIX);
     }
-    
+
     @Override
     public void contextDestroyed(ServletContextEvent sce) {
         log.info("contextDestroyed", "Shutting down upload job worker");
         RESTServices.shutdownUploadFinalizeExecutor();
-        
+
         // Signal worker to stop
         running.set(false);
-        
+
         // Interrupt the worker thread if it's sleeping
         if (workerThread != null && workerThread.isAlive()) {
             workerThread.interrupt();
-            
+
             try {
                 workerThread.join(SHUTDOWN_TIMEOUT_SECONDS * 1000);
                 if (workerThread.isAlive()) {
@@ -354,7 +369,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                 Thread.currentThread().interrupt();
             }
         }
-        
+
         // Shutdown the worker executor
         if (workerExecutor != null) {
             workerExecutor.shutdown();
@@ -383,23 +398,23 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                 Thread.currentThread().interrupt();
             }
         }
-        
+
         log.info("contextDestroyed", "Upload job worker shutdown complete");
     }
-    
+
     @Override
     public void run() {
         log.info("run", "Upload job poller started");
-        
+
         while (running.get()) {
             try {
                 // Poll for available jobs
                 Optional<UploadJob> jobOpt = UploadJobQueue.claimJob();
-                
+
                 if (jobOpt.isPresent()) {
                     UploadJob job = jobOpt.get();
                     log.info("run", "Processing job " + job.getId());
-                    
+
                     // Submit job for processing (async)
                     workerExecutor.submit(() -> processJob(job));
                 } else {
@@ -414,10 +429,10 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                         break;
                     }
                 }
-                
+
             } catch (Exception e) {
                 log.error("run", "Error in upload job poller", e);
-                
+
                 // Sleep on error to avoid tight loop
                 try {
                     Thread.sleep(POLL_INTERVAL_MS);
@@ -429,17 +444,17 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                 }
             }
         }
-        
+
         log.info("run", "Upload job poller stopped");
     }
-    
+
     /**
      * Processes a single upload job.
      */
     private void processJob(UploadJob job) {
         String method = "processJob";
         log.info(method, "Starting processing for job " + job.getId());
-        
+
         // Track extraction directory for cleanup
         File extractDir = null;
         File persistentBenchmarkDir = null;
@@ -447,49 +462,48 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         boolean preserveArtifactsForRetry = false;
         boolean safeToDeleteExtractDir = true;
         boolean extractedInScratch = false;
-        
+
         // Track extraction count and compressed bytes read
         final AtomicInteger extractedCount = new AtomicInteger(0);
         final AtomicLong archiveBytesRead = new AtomicLong(0L);
-        
+
         try {
             UploadJobQueue.touchJob(job.getId());
             ensureNotCancelled(job.getId());
 
             String archivePath = job.getArchivePath();
-            Path safeArchivePath = getUploadPathGuard().validateSourceArchivePath(job.getArchivePath(), job.getUserId());
+            Path safeArchivePath =
+                    getUploadPathGuard().validateSourceArchivePath(job.getArchivePath(), job.getUserId());
             File archiveFile = safeArchivePath.toFile();
             extractDir = prepareExtraction(job, archiveFile, extractedCount, archiveBytesRead);
             extractedInScratch = isScratchExtractionDirectory(extractDir);
             if (extractedInScratch) {
                 Path persistentPath = safeArchivePath.getParent().resolve("upload_" + job.getId() + "_benchmarks");
-                Path validatedPersistent = getUploadPathGuard().validateExtractionDirectoryPath(
-                    persistentPath.toString(),
-                    job.getId(),
-                    job.getUserId()
-                );
+                Path validatedPersistent = getUploadPathGuard()
+                        .validateExtractionDirectoryPath(persistentPath.toString(), job.getId(), job.getUserId());
                 persistentBenchmarkDir = validatedPersistent.toFile();
             }
             ensureNotCancelled(job.getId());
 
             UploadJobQueue.updateProgress(
-                job.getId(),
-                extractedCount.get() > 0 ? extractedCount.get() : null,
-                null,
-                null,
-                null,
-                null,
-                UploadJob.PHASE_PROCESSING,
-                archiveBytesRead.get() > 0L ? archiveBytesRead.get() : null
-            );
+                    job.getId(),
+                    extractedCount.get() > 0 ? extractedCount.get() : null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    UploadJob.PHASE_PROCESSING,
+                    archiveBytesRead.get() > 0L ? archiveBytesRead.get() : null);
             job.setPhase(UploadJob.PHASE_PROCESSING);
             if (extractedCount.get() > 0) {
-                log.info(method, "Extracted " + extractedCount.get() + " files from archive ("
-                    + archiveBytesRead.get() + " compressed bytes)");
+                log.info(
+                        method,
+                        "Extracted " + extractedCount.get() + " files from archive (" + archiveBytesRead.get()
+                                + " compressed bytes)");
             } else {
                 log.info(method, "Reusing extracted directory for retry: " + extractDir.getAbsolutePath());
             }
-            
+
             // Step 2: Process based on upload method
             // "convert" method requires subspace creation - use legacy synchronous path
             // "dump" method can use the new async processor
@@ -508,12 +522,11 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             }
 
             ensureNotCancelled(job.getId());
-            
+
             // Step 3: Mark as completed
             String completionOutcome = UploadJobQueue.completeJob(job.getId());
             if (!UploadJobQueue.isCompletedOutcome(completionOutcome)) {
-                if ("CANCEL_REQUESTED".equals(completionOutcome)
-                        || UploadJobQueue.isCancelRequested(job.getId())) {
+                if ("CANCEL_REQUESTED".equals(completionOutcome) || UploadJobQueue.isCancelRequested(job.getId())) {
                     throw new UploadCancellationException("Upload job cancellation requested");
                 }
                 // The outcome names which guard rejected the completion, so a failure
@@ -532,7 +545,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             if (!extractedInScratch) {
                 deleteRejectedFiles(job, extractDir, rejectedPaths);
             }
-            
+
             // Step 4: Delete only the source archive file now that extraction is done.
             // Persistent benchmark files live on the PVC; scratch extractions are freed in finally.
             try {
@@ -546,7 +559,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             } catch (Exception deleteEx) {
                 log.warn(method, "Could not delete source archive (non-fatal): " + archivePath, deleteEx);
             }
-            
+
         } catch (UploadCancellationException e) {
             preserveArtifactsForRetry = job.getRetryCount() < job.getMaxRetries();
             UploadJobQueue.markJobCancelled(job.getId());
@@ -561,22 +574,26 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
             log.error(method, "Failed to process job " + job.getId(), e);
             preserveArtifactsForRetry = job.getRetryCount() < job.getMaxRetries();
-            
+
             // Mark job as failed
             String errorMessage = e.getMessage();
             if (errorMessage == null || errorMessage.isEmpty()) {
                 errorMessage = "Unknown error: " + e.getClass().getSimpleName();
             }
             UploadJobQueue.failJob(job.getId(), errorMessage);
-            
+
         } finally {
             if (extractedInScratch && extractDir != null) {
                 try {
-                    Path validatedScratchDir = validateScratchExtractionDirectory(extractDir.toPath(), job.getId(), false);
+                    Path validatedScratchDir =
+                            validateScratchExtractionDirectory(extractDir.toPath(), job.getId(), false);
                     UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(validatedScratchDir);
                     log.info(method, "Cleaned up scratch extraction directory for job " + job.getId());
                 } catch (Exception cleanupEx) {
-                    log.warn(method, "Failed to cleanup scratch extraction directory: " + extractDir.getAbsolutePath(), cleanupEx);
+                    log.warn(
+                            method,
+                            "Failed to cleanup scratch extraction directory: " + extractDir.getAbsolutePath(),
+                            cleanupEx);
                 }
             }
             if (!processingSucceeded && UploadBenchmark.isDeletedUser(job.getUserId())) {
@@ -584,20 +601,24 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                 // never retried, and no row refers to its files: whatever it wrote, including the
                 // user's directory the download or the extraction created again, is deleted (#275).
                 deleteFilesOfDeletedUser(job);
-            } else if (!extractedInScratch && !processingSucceeded && !preserveArtifactsForRetry
-                    && extractDir != null && safeToDeleteExtractDir) {
+            } else if (!extractedInScratch
+                    && !processingSucceeded
+                    && !preserveArtifactsForRetry
+                    && extractDir != null
+                    && safeToDeleteExtractDir) {
                 // Only delete the PVC extraction directory when processing FAILED — the files
                 // were never registered in the DB so there is nothing to preserve.
                 try {
-                    Path safeExtractDir = getUploadPathGuard().validateExtractionDirectoryPath(
-                        extractDir.getAbsolutePath(),
-                        job.getId(),
-                        job.getUserId()
-                    );
+                    Path safeExtractDir = getUploadPathGuard()
+                            .validateExtractionDirectoryPath(
+                                    extractDir.getAbsolutePath(), job.getId(), job.getUserId());
                     UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(safeExtractDir);
                     log.info(method, "Cleaned up extraction directory after failure for job " + job.getId());
                 } catch (Exception cleanupEx) {
-                    log.warn(method, "Failed to cleanup extraction directory: " + extractDir.getAbsolutePath(), cleanupEx);
+                    log.warn(
+                            method,
+                            "Failed to cleanup extraction directory: " + extractDir.getAbsolutePath(),
+                            cleanupEx);
                 }
             }
         }
@@ -618,19 +639,22 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             pathGuard = getUploadPathGuard();
             archive = pathGuard.validateSourceArchivePath(job.getArchivePath(), job.getUserId());
         } catch (IOException | RuntimeException e) {
-            log.warn(method, "Not deleting the files of upload job " + job.getId()
-                + ": its archive path is not one an upload writes", e);
+            log.warn(
+                    method,
+                    "Not deleting the files of upload job " + job.getId()
+                            + ": its archive path is not one an upload writes",
+                    e);
             return;
         }
         Path directory = archive.getParent();
         if (Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             try (DirectoryStream<Path> extractions =
-                     Files.newDirectoryStream(directory, "upload_" + job.getId() + "_*")) {
+                    Files.newDirectoryStream(directory, "upload_" + job.getId() + "_*")) {
                 for (Path extraction : extractions) {
                     try {
                         UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(
-                            pathGuard.validateExtractionDirectoryPath(
-                                extraction.toString(), job.getId(), job.getUserId()));
+                                pathGuard.validateExtractionDirectoryPath(
+                                        extraction.toString(), job.getId(), job.getUserId()));
                     } catch (IOException | RuntimeException e) {
                         log.warn(method, "Could not delete " + extraction, e);
                     }
@@ -672,12 +696,16 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
         final Path safeExtractDir;
         try {
-            safeExtractDir = getUploadPathGuard().validateExtractionDirectoryPath(
-                    extractDir.getAbsolutePath(), job.getId(), job.getUserId()
-            ).toAbsolutePath().normalize();
+            safeExtractDir = getUploadPathGuard()
+                    .validateExtractionDirectoryPath(extractDir.getAbsolutePath(), job.getId(), job.getUserId())
+                    .toAbsolutePath()
+                    .normalize();
         } catch (Exception e) {
-            log.warn(method, "Could not resolve extraction directory for job " + job.getId()
-                    + "; leaving " + rejectedPaths.size() + " rejected file(s) in place", e);
+            log.warn(
+                    method,
+                    "Could not resolve extraction directory for job " + job.getId() + "; leaving "
+                            + rejectedPaths.size() + " rejected file(s) in place",
+                    e);
             return;
         }
 
@@ -686,8 +714,10 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             try {
                 Path candidate = Paths.get(rejected).toAbsolutePath().normalize();
                 if (!candidate.startsWith(safeExtractDir)) {
-                    log.error(method, "Refusing to delete path outside the extraction directory of job "
-                            + job.getId() + ": " + rejected);
+                    log.error(
+                            method,
+                            "Refusing to delete path outside the extraction directory of job " + job.getId() + ": "
+                                    + rejected);
                     continue;
                 }
                 UploadArtifactFileSystem.deleteFileWithoutFollowingLinks(candidate);
@@ -697,8 +727,9 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             }
         }
 
-        log.info(method, "Deleted " + deleted + " of " + rejectedPaths.size()
-                + " rejected file(s) for job " + job.getId());
+        log.info(
+                method,
+                "Deleted " + deleted + " of " + rejectedPaths.size() + " rejected file(s) for job " + job.getId());
     }
 
     private boolean isCancellationException(Throwable throwable, long jobId) {
@@ -719,7 +750,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
     private UploadArtifactPathGuard getUploadPathGuard() throws IOException {
         return uploadPathGuard != null ? uploadPathGuard : new UploadArtifactPathGuard();
     }
-    
+
     /**
      * Handles 'convert' method using legacy synchronous code that creates subspaces.
      * This is required because the async BoundedUploadProcessor doesn't support subspace creation.
@@ -748,20 +779,20 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
     private void handleConvertMethod(UploadJob job, File extractDir, File persistentBenchmarkDir) throws Exception {
         String method = "handleConvertMethod";
-        
+
         // Get job parameters
         int spaceId = job.getSpaceId();
         int userId = job.getUserId();
         int typeId = job.getBenchmarkTypeId();
         boolean downloadable = job.isDownloadable();
-        
+
         Permission perm = spacePermissionsFor(job);
 
         log.info(method, "Converting directory structure to spaces for job " + job.getId());
-        
+
         // Create progress listener for real-time updates
         TraversalProgressListener listener = createProgressListener(job);
-        
+
         // Use the legacy method that creates subspaces.
         // hasDependencies, depRootSpaceId and linked come from the upload form and were
         // persisted in upload_jobs so that the worker can resolve starexec-dependency-N
@@ -776,40 +807,38 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
         if (persistentBenchmarkDir == null) {
             Spaces.traverseAndAddBenchmarks(
-                extractDir,
-                spaceId,
-                userId,
-                typeId,
-                downloadable,
-                perm,
-                null, // statusId - not used in new system
-                usesDeps,
-                depRootSpaceId,
-                linked,
-                listener,
-                job.getLastProcessedPath()
-            );
+                    extractDir,
+                    spaceId,
+                    userId,
+                    typeId,
+                    downloadable,
+                    perm,
+                    null, // statusId - not used in new system
+                    usesDeps,
+                    depRootSpaceId,
+                    linked,
+                    listener,
+                    job.getLastProcessedPath());
         } else {
             Spaces.traverseAndAddBenchmarks(
-                extractDir,
-                spaceId,
-                userId,
-                typeId,
-                downloadable,
-                perm,
-                null, // statusId - not used in new system
-                usesDeps,
-                depRootSpaceId,
-                linked,
-                listener,
-                job.getLastProcessedPath(),
-                persistentBenchmarkDir
-            );
+                    extractDir,
+                    spaceId,
+                    userId,
+                    typeId,
+                    downloadable,
+                    perm,
+                    null, // statusId - not used in new system
+                    usesDeps,
+                    depRootSpaceId,
+                    linked,
+                    listener,
+                    job.getLastProcessedPath(),
+                    persistentBenchmarkDir);
         }
-        
+
         log.info(method, "Completed subspace creation for job " + job.getId());
     }
-    
+
     /**
      * Creates a progress listener that updates the upload job progress in real-time.
      */
@@ -821,39 +850,38 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             private long lastUpdateTime = 0L;
             private static final long MIN_UPDATE_INTERVAL_MS = 1000L; // Update at most every second
             private String lastCommittedPath = job.getLastProcessedPath();
-            
+
             @Override
             public void onSpaceCreated(int spaceId, String spacePath) {
                 log.debug("Space created: " + spacePath + " (id=" + spaceId + ")");
             }
-            
+
             @Override
             public void onBenchmarksProcessed(int processedCount, int totalProcessed) {
                 log.debug("Benchmarks processed: " + processedCount + " batch, total: " + totalProcessed);
             }
-            
+
             @Override
             public void onProgress(int directoriesVisited, int filesFound, int filesProcessed, int spacesCreated) {
                 long now = System.currentTimeMillis();
                 if (now - lastUpdateTime >= MIN_UPDATE_INTERVAL_MS) {
                     lastUpdateTime = now;
                     UploadJobQueue.updateProgress(
-                        job.getId(),
-                        filesFound,
-                        filesProcessed,
-                        spacesCreated,
-                        lastCommittedPath,
-                        filesProcessed > 0 ? filesProcessed - 1 : null
-                    );
+                            job.getId(),
+                            filesFound,
+                            filesProcessed,
+                            spacesCreated,
+                            lastCommittedPath,
+                            filesProcessed > 0 ? filesProcessed - 1 : null);
                     // No touchJob here: update_upload_job_progress already sets
                     // last_heartbeat, so a second call would repeat the write it just did.
                 }
             }
-            
+
             @Override
             public void onComplete(int totalFilesFound, int totalFilesProcessed, int totalSpacesCreated) {
-                log.info("Traversal complete: " + totalFilesFound + " files found, " +
-                         totalFilesProcessed + " processed, " + totalSpacesCreated + " spaces created");
+                log.info("Traversal complete: " + totalFilesFound + " files found, " + totalFilesProcessed
+                        + " processed, " + totalSpacesCreated + " spaces created");
                 // The traversal has finished, so this count is authoritative and replaces
                 // the extraction-time estimate. Passing it through updateProgress would
                 // not work: that merges with GREATEST, so the estimate -- which counts
@@ -862,13 +890,12 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                 UploadJobQueue.setTotalFilesFound(job.getId(), totalFilesFound);
                 // Final update
                 UploadJobQueue.updateProgress(
-                    job.getId(),
-                    null,
-                    totalFilesProcessed,
-                    totalSpacesCreated,
-                    lastCommittedPath,
-                    totalFilesProcessed > 0 ? totalFilesProcessed - 1 : null
-                );
+                        job.getId(),
+                        null,
+                        totalFilesProcessed,
+                        totalSpacesCreated,
+                        lastCommittedPath,
+                        totalFilesProcessed > 0 ? totalFilesProcessed - 1 : null);
             }
 
             private int errorCount = 0;
@@ -880,7 +907,9 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                     UploadJobQueue.appendError(job.getId(), errorMessage);
                     errorCount++;
                 } else if (errorCount == MAX_ERRORS_TO_LOG) {
-                    UploadJobQueue.appendError(job.getId(), "... further errors suppressed to avoid bloat. Check system logs for full details.");
+                    UploadJobQueue.appendError(
+                            job.getId(),
+                            "... further errors suppressed to avoid bloat. Check system logs for full details.");
                     errorCount++;
                 }
             }
@@ -889,13 +918,12 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
             public void onBatchCommitted(String lastProcessedPath, int totalProcessed) {
                 lastCommittedPath = lastProcessedPath;
                 UploadJobQueue.updateProgress(
-                    job.getId(),
-                    null,
-                    totalProcessed,
-                    null,
-                    lastProcessedPath,
-                    totalProcessed > 0 ? totalProcessed - 1 : null
-                );
+                        job.getId(),
+                        null,
+                        totalProcessed,
+                        null,
+                        lastProcessedPath,
+                        totalProcessed > 0 ? totalProcessed - 1 : null);
             }
 
             @Override
@@ -931,15 +959,19 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         long remainingQuotaBytes = Math.max(0L, user.getDiskQuota() - user.getDiskUsage());
         if (remainingQuotaBytes <= 0L) {
             throw new IOException("Not enough disk quota to download this archive: no bytes remain in"
-                + " your quota. Empty your recycle bin to reclaim space, or ask an administrator to"
-                + " raise your quota.");
+                    + " your quota. Empty your recycle bin to reclaim space, or ask an administrator to"
+                    + " raise your quota.");
         }
         long maxBytes = Math.min(remainingQuotaBytes, Util.ARCHIVE_DOWNLOAD_MAX_BYTES);
-        log.info("fetchArchive", "Downloading the archive of upload job " + job.getId() + " from "
-            + redacted(url) + ", at most " + maxBytes + " bytes");
+        log.info(
+                "fetchArchive",
+                "Downloading the archive of upload job " + job.getId() + " from " + redacted(url) + ", at most "
+                        + maxBytes + " bytes");
         ScheduledFuture<?> heartbeat = DOWNLOAD_HEARTBEAT.scheduleAtFixedRate(
-            () -> UploadJobQueue.touchJob(job.getId()),
-            DOWNLOAD_HEARTBEAT_SECONDS, DOWNLOAD_HEARTBEAT_SECONDS, TimeUnit.SECONDS);
+                () -> UploadJobQueue.touchJob(job.getId()),
+                DOWNLOAD_HEARTBEAT_SECONDS,
+                DOWNLOAD_HEARTBEAT_SECONDS,
+                TimeUnit.SECONDS);
         boolean fetched;
         try {
             fetched = archiveFetcher.fetch(url, archiveFile, maxBytes);
@@ -948,9 +980,9 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         }
         if (!fetched) {
             throw new IOException("Could not download the archive from its URL: check that the address"
-                + " is reachable over http or https, and that the archive fits both the "
-                + remainingQuotaBytes + " bytes left in your quota and the "
-                + Util.ARCHIVE_DOWNLOAD_MAX_BYTES + "-byte download limit");
+                    + " is reachable over http or https, and that the archive fits both the "
+                    + remainingQuotaBytes + " bytes left in your quota and the "
+                    + Util.ARCHIVE_DOWNLOAD_MAX_BYTES + "-byte download limit");
         }
     }
 
@@ -969,8 +1001,8 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         return prepareExtraction(job, archiveFile, extractedCount, null);
     }
 
-    File prepareExtraction(UploadJob job, File archiveFile, AtomicInteger extractedCount,
-                           AtomicLong archiveBytesRead) throws Exception {
+    File prepareExtraction(UploadJob job, File archiveFile, AtomicInteger extractedCount, AtomicLong archiveBytesRead)
+            throws Exception {
         String method = "prepareExtraction";
         UploadArtifactPathGuard pathGuard = getUploadPathGuard();
         Path safeArchivePath = pathGuard.validateSourceArchivePath(job.getArchivePath(), job.getUserId());
@@ -981,13 +1013,10 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
         if (job.getExtractPath() != null && !job.getExtractPath().isEmpty()) {
             try {
-                Path existingExtractPath = pathGuard.validateExtractionDirectoryPath(
-                    job.getExtractPath(),
-                    job.getId(),
-                    job.getUserId()
-                );
-                if (safeArchivePath.getParent().equals(existingExtractPath.getParent()) &&
-                    Files.isDirectory(existingExtractPath, LinkOption.NOFOLLOW_LINKS)) {
+                Path existingExtractPath =
+                        pathGuard.validateExtractionDirectoryPath(job.getExtractPath(), job.getId(), job.getUserId());
+                if (safeArchivePath.getParent().equals(existingExtractPath.getParent())
+                        && Files.isDirectory(existingExtractPath, LinkOption.NOFOLLOW_LINKS)) {
                     return existingExtractPath.toFile();
                 }
             } catch (IOException e) {
@@ -1010,37 +1039,32 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         File tempExtractDir = new File(archiveFile.getParent(), extractDirName + TEMP_EXTRACTION_SUFFIX);
         File finalExtractDir = new File(archiveFile.getParent(), extractDirName);
         Path safeTempExtractDir = pathGuard.validateExtractionDirectoryPath(
-            tempExtractDir.getAbsolutePath(),
-            job.getId(),
-            job.getUserId()
-        );
+                tempExtractDir.getAbsolutePath(), job.getId(), job.getUserId());
         Path safeFinalExtractDir = pathGuard.validateExtractionDirectoryPath(
-            finalExtractDir.getAbsolutePath(),
-            job.getId(),
-            job.getUserId()
-        );
+                finalExtractDir.getAbsolutePath(), job.getId(), job.getUserId());
 
         ArchiveExtractor.ExtractionSettings extractionSettings = ArchiveExtractor.ExtractionSettings.fromEnvironment()
-            .withTimeoutSeconds(EnvironmentConfig.getUploadExtractionTimeoutSeconds())
-            .withRemainingQuotaBytes(quota.remainingQuotaBytes)
-            .withArchiveBytesRead(archiveBytesRead)
-            .withProgressCallback(createExtractionProgressCallback(job.getId(), extractedCount, archiveBytesRead));
+                .withTimeoutSeconds(EnvironmentConfig.getUploadExtractionTimeoutSeconds())
+                .withRemainingQuotaBytes(quota.remainingQuotaBytes)
+                .withArchiveBytesRead(archiveBytesRead)
+                .withProgressCallback(createExtractionProgressCallback(job.getId(), extractedCount, archiveBytesRead));
 
         if (archiveBytesRead != null) {
-            UploadJobQueue.updateProgress(
-                job.getId(), null, null, null, null, null, UploadJob.PHASE_EXTRACTING, 0L);
+            UploadJobQueue.updateProgress(job.getId(), null, null, null, null, null, UploadJob.PHASE_EXTRACTING, 0L);
             job.setPhase(UploadJob.PHASE_EXTRACTING);
         }
 
         log.info(method, "Extracting archive for job " + job.getId());
         try {
-            ArchiveExtractor.extractWithCleanup(safeArchivePath.toString(), safeTempExtractDir, extractedCount, extractionSettings);
+            ArchiveExtractor.extractWithCleanup(
+                    safeArchivePath.toString(), safeTempExtractDir, extractedCount, extractionSettings);
         } catch (IOException e) {
             throw new IOException(buildExtractionFailureMessage(job.getArchivePath(), e), e);
         }
 
         moveExtractDirectory(safeTempExtractDir.toFile(), safeFinalExtractDir.toFile());
-        if (!UploadJobQueue.updateExtractPath(job.getId(), safeFinalExtractDir.toAbsolutePath().toString())) {
+        if (!UploadJobQueue.updateExtractPath(
+                job.getId(), safeFinalExtractDir.toAbsolutePath().toString())) {
             UploadArtifactFileSystem.deleteDirectoryWithoutFollowingLinks(safeFinalExtractDir);
             throw new IOException("Failed to persist extraction path for upload job " + job.getId());
         }
@@ -1048,9 +1072,9 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         return safeFinalExtractDir.toFile();
     }
 
-    private File prepareScratchExtraction(UploadJob job, Path safeArchivePath, AtomicInteger extractedCount,
-                                          AtomicLong archiveBytesRead)
-        throws Exception {
+    private File prepareScratchExtraction(
+            UploadJob job, Path safeArchivePath, AtomicInteger extractedCount, AtomicLong archiveBytesRead)
+            throws Exception {
         String method = "prepareScratchExtraction";
         if (Files.isSymbolicLink(scratchRoot)) {
             throw new IOException("Upload scratch root must not be a symbolic link: " + scratchRoot);
@@ -1058,15 +1082,9 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         Files.createDirectories(scratchRoot);
 
         Path safeTempScratchDir = validateScratchExtractionDirectory(
-            scratchRoot.resolve(SCRATCH_JOB_PREFIX + job.getId() + TEMP_EXTRACTION_SUFFIX),
-            job.getId(),
-            true
-        );
+                scratchRoot.resolve(SCRATCH_JOB_PREFIX + job.getId() + TEMP_EXTRACTION_SUFFIX), job.getId(), true);
         Path safeFinalScratchDir = validateScratchExtractionDirectory(
-            scratchRoot.resolve(SCRATCH_JOB_PREFIX + job.getId()),
-            job.getId(),
-            false
-        );
+                scratchRoot.resolve(SCRATCH_JOB_PREFIX + job.getId()), job.getId(), false);
 
         if (job.getExtractPath() != null && !job.getExtractPath().isEmpty()) {
             Path persisted = Paths.get(job.getExtractPath()).toAbsolutePath().normalize();
@@ -1093,20 +1111,20 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
         UploadExtractionQuota quota = calculateExtractionQuota(job, archiveFile);
         ArchiveExtractor.ExtractionSettings extractionSettings = ArchiveExtractor.ExtractionSettings.fromEnvironment()
-            .withTimeoutSeconds(EnvironmentConfig.getUploadExtractionTimeoutSeconds())
-            .withRemainingQuotaBytes(quota.remainingQuotaBytes)
-            .withArchiveBytesRead(archiveBytesRead)
-            .withProgressCallback(createExtractionProgressCallback(job.getId(), extractedCount, archiveBytesRead));
+                .withTimeoutSeconds(EnvironmentConfig.getUploadExtractionTimeoutSeconds())
+                .withRemainingQuotaBytes(quota.remainingQuotaBytes)
+                .withArchiveBytesRead(archiveBytesRead)
+                .withProgressCallback(createExtractionProgressCallback(job.getId(), extractedCount, archiveBytesRead));
 
         if (archiveBytesRead != null) {
-            UploadJobQueue.updateProgress(
-                job.getId(), null, null, null, null, null, UploadJob.PHASE_EXTRACTING, 0L);
+            UploadJobQueue.updateProgress(job.getId(), null, null, null, null, null, UploadJob.PHASE_EXTRACTING, 0L);
             job.setPhase(UploadJob.PHASE_EXTRACTING);
         }
 
         log.info(method, "Extracting archive into local scratch for job " + job.getId() + ": " + safeFinalScratchDir);
         try {
-            ArchiveExtractor.extractWithCleanup(safeArchivePath.toString(), safeTempScratchDir, extractedCount, extractionSettings);
+            ArchiveExtractor.extractWithCleanup(
+                    safeArchivePath.toString(), safeTempScratchDir, extractedCount, extractionSettings);
         } catch (IOException e) {
             throw new IOException(buildExtractionFailureMessage(job.getArchivePath(), e), e);
         }
@@ -1126,7 +1144,7 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         }
         Path normalized = extractDir.toPath().toAbsolutePath().normalize();
         return scratchRoot.equals(normalized.getParent())
-            && normalized.getFileName().toString().startsWith(SCRATCH_JOB_PREFIX);
+                && normalized.getFileName().toString().startsWith(SCRATCH_JOB_PREFIX);
     }
 
     private Path validateScratchExtractionDirectory(Path dir, long jobId, boolean temporary) throws IOException {
@@ -1170,10 +1188,10 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
         return createExtractionProgressCallback(jobId, extractedCount, null);
     }
 
-    private Runnable createExtractionProgressCallback(long jobId, AtomicInteger extractedCount,
-                                                      AtomicLong archiveBytesRead) {
+    private Runnable createExtractionProgressCallback(
+            long jobId, AtomicInteger extractedCount, AtomicLong archiveBytesRead) {
         final long minIntervalNanos =
-            java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(EXTRACTION_HEARTBEAT_MIN_INTERVAL_MS);
+                java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(EXTRACTION_HEARTBEAT_MIN_INTERVAL_MS);
         return new Runnable() {
             private int lastPersistedCount = 0;
             private long lastPersistedBytes = 0L;
@@ -1185,14 +1203,11 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
 
                 // The progress row also stamps last_heartbeat (update_upload_job_progress
                 // sets it), so a write here is a heartbeat too and restarts the interval.
-                if (currentCount > 0
-                        && currentCount - lastPersistedCount >= EXTRACTION_PROGRESS_UPDATE_FILE_INTERVAL) {
+                if (currentCount > 0 && currentCount - lastPersistedCount >= EXTRACTION_PROGRESS_UPDATE_FILE_INTERVAL) {
                     if (archiveBytesRead != null) {
                         long currentBytes = archiveBytesRead.get();
                         UploadJobQueue.updateProgress(
-                            jobId, currentCount, null, null, null, null,
-                            UploadJob.PHASE_EXTRACTING, currentBytes
-                        );
+                                jobId, currentCount, null, null, null, null, UploadJob.PHASE_EXTRACTING, currentBytes);
                         lastPersistedBytes = Math.max(lastPersistedBytes, currentBytes);
                     } else {
                         UploadJobQueue.updateProgress(jobId, currentCount, null, null, null, null);
@@ -1207,12 +1222,14 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
                     if (archiveBytesRead != null && archiveBytesRead.get() > lastPersistedBytes) {
                         long currentBytes = archiveBytesRead.get();
                         UploadJobQueue.updateProgress(
-                            jobId,
-                            currentCount > 0 ? currentCount : null,
-                            null, null, null, null,
-                            UploadJob.PHASE_EXTRACTING,
-                            currentBytes
-                        );
+                                jobId,
+                                currentCount > 0 ? currentCount : null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                UploadJob.PHASE_EXTRACTING,
+                                currentBytes);
                         lastPersistedCount = currentCount;
                         lastPersistedBytes = currentBytes;
                     } else {
@@ -1253,14 +1270,13 @@ public class UploadJobWorker implements ServletContextListener, Runnable {
      * lives in this log line, because a pre-flight rejection happens before extraction logs
      * anything and the job row would otherwise be the only record of which artifact was refused.
      */
-    private IOException quotaRejection(UploadJob job, File archiveFile, long requiredBytes,
-                                       long remainingQuotaBytes) {
-        log.info("calculateExtractionQuota", "Rejecting upload job " + job.getId() + " for user "
-            + job.getUserId() + ": needs " + requiredBytes + " bytes, quota has "
-            + remainingQuotaBytes + " bytes remaining. Archive: " + archiveFile.getAbsolutePath());
-        return new IOException(
-            ArchiveExtractor.formatQuotaExceededMessage(requiredBytes, remainingQuotaBytes)
-        );
+    private IOException quotaRejection(UploadJob job, File archiveFile, long requiredBytes, long remainingQuotaBytes) {
+        log.info(
+                "calculateExtractionQuota",
+                "Rejecting upload job " + job.getId() + " for user "
+                        + job.getUserId() + ": needs " + requiredBytes + " bytes, quota has "
+                        + remainingQuotaBytes + " bytes remaining. Archive: " + archiveFile.getAbsolutePath());
+        return new IOException(ArchiveExtractor.formatQuotaExceededMessage(requiredBytes, remainingQuotaBytes));
     }
 
     private UploadExtractionQuota calculateExtractionQuota(UploadJob job, File archiveFile) throws IOException {

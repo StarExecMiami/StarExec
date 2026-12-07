@@ -1,15 +1,14 @@
 package org.starexec.test.junit.util;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpSession;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.starexec.util.CsrfUtil;
-
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
-
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.*;
 
 /**
  * Unit tests for the CsrfUtil utility class.
@@ -77,14 +76,18 @@ public class CsrfUtilTests {
         // Capture the tokens that get set
         final String[] tokens = new String[2];
         doAnswer(inv -> {
-            tokens[0] = (String) inv.getArguments()[1];
-            return null;
-        }).when(session1).setAttribute(eq(CsrfUtil.CSRF_TOKEN_ATTR), anyString());
+                    tokens[0] = (String) inv.getArguments()[1];
+                    return null;
+                })
+                .when(session1)
+                .setAttribute(eq(CsrfUtil.CSRF_TOKEN_ATTR), anyString());
 
         doAnswer(inv -> {
-            tokens[1] = (String) inv.getArguments()[1];
-            return null;
-        }).when(session2).setAttribute(eq(CsrfUtil.CSRF_TOKEN_ATTR), anyString());
+                    tokens[1] = (String) inv.getArguments()[1];
+                    return null;
+                })
+                .when(session2)
+                .setAttribute(eq(CsrfUtil.CSRF_TOKEN_ATTR), anyString());
 
         CsrfUtil.getOrCreateToken(request1);
         CsrfUtil.getOrCreateToken(request2);

@@ -42,11 +42,9 @@ public class RESTServicesClusterLoadsTests {
         HttpServletRequest request = mock(HttpServletRequest.class);
         Queue inactive = queue(900_001, "all.q", R.QUEUE_STATUS_INACTIVE);
 
-        try (
-            MockedStatic<SessionUtil> sessionMock = Mockito.mockStatic(SessionUtil.class);
-            MockedStatic<Queues> queuesMock = Mockito.mockStatic(Queues.class);
-            MockedStatic<GeneralSecurity> secMock = Mockito.mockStatic(GeneralSecurity.class)
-        ) {
+        try (MockedStatic<SessionUtil> sessionMock = Mockito.mockStatic(SessionUtil.class);
+                MockedStatic<Queues> queuesMock = Mockito.mockStatic(Queues.class);
+                MockedStatic<GeneralSecurity> secMock = Mockito.mockStatic(GeneralSecurity.class)) {
             sessionMock.when(() -> SessionUtil.getUserId(request)).thenReturn(7);
             queuesMock.when(() -> Queues.get(900_001)).thenReturn(inactive);
             secMock.when(() -> GeneralSecurity.hasAdminReadPrivileges(7)).thenReturn(true);
@@ -65,20 +63,17 @@ public class RESTServicesClusterLoadsTests {
         HttpServletRequest request = mock(HttpServletRequest.class);
         Queue inactive = queue(900_002, "dead.q", R.QUEUE_STATUS_INACTIVE);
 
-        try (
-            MockedStatic<SessionUtil> sessionMock = Mockito.mockStatic(SessionUtil.class);
-            MockedStatic<Queues> queuesMock = Mockito.mockStatic(Queues.class);
-            MockedStatic<GeneralSecurity> secMock = Mockito.mockStatic(GeneralSecurity.class)
-        ) {
+        try (MockedStatic<SessionUtil> sessionMock = Mockito.mockStatic(SessionUtil.class);
+                MockedStatic<Queues> queuesMock = Mockito.mockStatic(Queues.class);
+                MockedStatic<GeneralSecurity> secMock = Mockito.mockStatic(GeneralSecurity.class)) {
             sessionMock.when(() -> SessionUtil.getUserId(request)).thenReturn(42);
             queuesMock.when(() -> Queues.get(900_002)).thenReturn(inactive);
             secMock.when(() -> GeneralSecurity.hasAdminReadPrivileges(42)).thenReturn(false);
 
-            WebApplicationException ex = assertThrows(
-                WebApplicationException.class,
-                () -> services.getLoadsForQueue(900_002, request)
-            );
-            assertEquals(Response.Status.NOT_FOUND.getStatusCode(), ex.getResponse().getStatus());
+            WebApplicationException ex =
+                    assertThrows(WebApplicationException.class, () -> services.getLoadsForQueue(900_002, request));
+            assertEquals(
+                    Response.Status.NOT_FOUND.getStatusCode(), ex.getResponse().getStatus());
         }
     }
 
@@ -87,24 +82,22 @@ public class RESTServicesClusterLoadsTests {
         JobManager.clearLoadBalanceMonitors();
         HttpServletRequest request = mock(HttpServletRequest.class);
 
-        try (
-            MockedStatic<SessionUtil> sessionMock = Mockito.mockStatic(SessionUtil.class);
-            MockedStatic<Queues> queuesMock = Mockito.mockStatic(Queues.class)
-        ) {
+        try (MockedStatic<SessionUtil> sessionMock = Mockito.mockStatic(SessionUtil.class);
+                MockedStatic<Queues> queuesMock = Mockito.mockStatic(Queues.class)) {
             sessionMock.when(() -> SessionUtil.getUserId(request)).thenReturn(R.PUBLIC_USER_ID);
-            WebApplicationException publicEx = assertThrows(
-                WebApplicationException.class,
-                () -> services.getLoadsForQueue(14235, request)
-            );
-            assertEquals(Response.Status.NOT_FOUND.getStatusCode(), publicEx.getResponse().getStatus());
+            WebApplicationException publicEx =
+                    assertThrows(WebApplicationException.class, () -> services.getLoadsForQueue(14235, request));
+            assertEquals(
+                    Response.Status.NOT_FOUND.getStatusCode(),
+                    publicEx.getResponse().getStatus());
 
             sessionMock.when(() -> SessionUtil.getUserId(request)).thenReturn(42);
             queuesMock.when(() -> Queues.get(999_999)).thenReturn(null);
-            WebApplicationException missingEx = assertThrows(
-                WebApplicationException.class,
-                () -> services.getLoadsForQueue(999_999, request)
-            );
-            assertEquals(Response.Status.NOT_FOUND.getStatusCode(), missingEx.getResponse().getStatus());
+            WebApplicationException missingEx =
+                    assertThrows(WebApplicationException.class, () -> services.getLoadsForQueue(999_999, request));
+            assertEquals(
+                    Response.Status.NOT_FOUND.getStatusCode(),
+                    missingEx.getResponse().getStatus());
             assertNull(JobManager.getLoadRepresentationForQueue(999_999));
         }
     }
@@ -115,10 +108,8 @@ public class RESTServicesClusterLoadsTests {
         HttpServletRequest request = mock(HttpServletRequest.class);
         Queue active = queue(900_003, "kubernetes.q", R.QUEUE_STATUS_ACTIVE);
 
-        try (
-            MockedStatic<SessionUtil> sessionMock = Mockito.mockStatic(SessionUtil.class);
-            MockedStatic<Queues> queuesMock = Mockito.mockStatic(Queues.class)
-        ) {
+        try (MockedStatic<SessionUtil> sessionMock = Mockito.mockStatic(SessionUtil.class);
+                MockedStatic<Queues> queuesMock = Mockito.mockStatic(Queues.class)) {
             sessionMock.when(() -> SessionUtil.getUserId(request)).thenReturn(42);
             queuesMock.when(() -> Queues.get(900_003)).thenReturn(active);
 

@@ -1,5 +1,13 @@
 package org.starexec.test.junit.servlets;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+
+import java.lang.reflect.Method;
+import java.util.HashMap;
+import javax.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -11,15 +19,6 @@ import org.starexec.servlets.UploadBenchmark;
 import org.starexec.util.PartWrapper;
 import org.starexec.util.SessionUtil;
 import org.starexec.util.Validator;
-
-import javax.servlet.http.HttpServletRequest;
-import java.lang.reflect.Method;
-import java.util.HashMap;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyInt;
 
 /**
  * An upload with dependencies reads from a second space, the dependency root: includes resolve
@@ -58,17 +57,19 @@ public class UploadBenchmarkDependencyRootTest {
     }
 
     /** Runs request validation for an uploader who may add benchmarks to the target space. */
-    private static ValidatorStatusCode validate(HashMap<String, Object> form, boolean rootVisible,
-                                                MockedStatic<Permissions> permissions) throws Exception {
+    private static ValidatorStatusCode validate(
+            HashMap<String, Object> form, boolean rootVisible, MockedStatic<Permissions> permissions) throws Exception {
         HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
         Permission perm = Mockito.mock(Permission.class);
         Mockito.when(perm.canAddBenchmark()).thenReturn(true);
         try (MockedStatic<SessionUtil> session = Mockito.mockStatic(SessionUtil.class)) {
             session.when(() -> SessionUtil.getPermission(request, TARGET_SPACE)).thenReturn(perm);
             session.when(() -> SessionUtil.getUserId(request)).thenReturn(UPLOADER);
-            permissions.when(() -> Permissions.canUserSeeSpace(DEP_ROOT, UPLOADER)).thenReturn(rootVisible);
-            Method m = UploadBenchmark.class.getDeclaredMethod(
-                "isRequestValid", HashMap.class, HttpServletRequest.class);
+            permissions
+                    .when(() -> Permissions.canUserSeeSpace(DEP_ROOT, UPLOADER))
+                    .thenReturn(rootVisible);
+            Method m =
+                    UploadBenchmark.class.getDeclaredMethod("isRequestValid", HashMap.class, HttpServletRequest.class);
             m.setAccessible(true);
             return (ValidatorStatusCode) m.invoke(new UploadBenchmark(), form, request);
         }
@@ -87,7 +88,8 @@ public class UploadBenchmarkDependencyRootTest {
     @Test
     public void aDependencyRootTheUploaderCanSeeIsAccepted() throws Exception {
         try (MockedStatic<Permissions> permissions = Mockito.mockStatic(Permissions.class)) {
-            assertTrue(validate(form("true", String.valueOf(DEP_ROOT)), true, permissions).isSuccess());
+            assertTrue(validate(form("true", String.valueOf(DEP_ROOT)), true, permissions)
+                    .isSuccess());
         }
     }
 
@@ -95,7 +97,8 @@ public class UploadBenchmarkDependencyRootTest {
     @Test
     public void withoutDependenciesTheRootIsNotChecked() throws Exception {
         try (MockedStatic<Permissions> permissions = Mockito.mockStatic(Permissions.class)) {
-            assertTrue(validate(form("false", String.valueOf(DEP_ROOT)), false, permissions).isSuccess());
+            assertTrue(validate(form("false", String.valueOf(DEP_ROOT)), false, permissions)
+                    .isSuccess());
             permissions.verify(() -> Permissions.canUserSeeSpace(anyInt(), anyInt()), Mockito.never());
         }
     }

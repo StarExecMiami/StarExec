@@ -1,34 +1,29 @@
 package org.starexec.test.junit.app;
 
-import org.junit.jupiter.api.Test;
-import org.starexec.app.Starexec;
-import org.starexec.servlets.EmailExecutorContextListener;
-import org.starexec.servlets.UploadJobWorker;
-
-import javax.servlet.annotation.WebListener;
-import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilderFactory;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
-
-import java.io.File;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import javax.servlet.annotation.WebListener;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.junit.jupiter.api.Test;
+import org.starexec.app.Starexec;
+import org.starexec.servlets.EmailExecutorContextListener;
+import org.starexec.servlets.UploadJobWorker;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
 public class StartupConfigurationTests {
     private static final List<String> EXPECTED_LISTENERS = Arrays.asList(
-        Starexec.class.getName(),
-        EmailExecutorContextListener.class.getName(),
-        UploadJobWorker.class.getName()
-    );
+            Starexec.class.getName(), EmailExecutorContextListener.class.getName(), UploadJobWorker.class.getName());
 
     @Test
     public void webXmlDeclaresStartupListenersInOrder() throws Exception {
@@ -37,31 +32,30 @@ public class StartupConfigurationTests {
 
         List<String> listenerClasses = readListenerClasses(webXml);
         assertTrue(
-            listenerClasses.size() >= EXPECTED_LISTENERS.size(),
-            "web.xml must declare at least the startup listeners in order"
-        );
+                listenerClasses.size() >= EXPECTED_LISTENERS.size(),
+                "web.xml must declare at least the startup listeners in order");
         assertEquals(
-            EXPECTED_LISTENERS,
-            listenerClasses.subList(0, EXPECTED_LISTENERS.size()),
-            "web.xml startup listener order changed"
-        );
+                EXPECTED_LISTENERS,
+                listenerClasses.subList(0, EXPECTED_LISTENERS.size()),
+                "web.xml startup listener order changed");
     }
 
     @Test
     public void startupListenersAreDeclaredOnlyInWebXml() {
-        assertNull(Starexec.class.getAnnotation(WebListener.class),
-            "Starexec must not use @WebListener because web.xml controls ordering");
-        assertNull(EmailExecutorContextListener.class.getAnnotation(WebListener.class),
-            "EmailExecutorContextListener must not be auto-discovered by annotation scanning");
-        assertNull(UploadJobWorker.class.getAnnotation(WebListener.class),
-            "UploadJobWorker must not be auto-discovered by annotation scanning");
+        assertNull(
+                Starexec.class.getAnnotation(WebListener.class),
+                "Starexec must not use @WebListener because web.xml controls ordering");
+        assertNull(
+                EmailExecutorContextListener.class.getAnnotation(WebListener.class),
+                "EmailExecutorContextListener must not be auto-discovered by annotation scanning");
+        assertNull(
+                UploadJobWorker.class.getAnnotation(WebListener.class),
+                "UploadJobWorker must not be auto-discovered by annotation scanning");
     }
 
     private static File resolveWebXml() {
         List<File> candidates = Arrays.asList(
-            new File("src/main/webapp/WEB-INF/web.xml"),
-            new File("starexec-app/src/main/webapp/WEB-INF/web.xml")
-        );
+                new File("src/main/webapp/WEB-INF/web.xml"), new File("starexec-app/src/main/webapp/WEB-INF/web.xml"));
 
         for (File candidate : candidates) {
             if (candidate.exists()) {
