@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - Removed ESAPI, AntiSamy and their configuration files (`ESAPI.properties`, `validation.properties`, `esapi/`). Only three ESAPI encoder calls were in use; this also drops `xercesImpl` and commons-fileupload 1.x from the WAR.
+- Removed the `commons-fileupload2-javax` dependency (a 2.0.0 milestone) and the `starexec.skip.commons.multipart` system property. The upload servlets only used it to recognise a multipart request; the container already parses the body.
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed

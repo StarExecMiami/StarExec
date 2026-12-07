@@ -1,5 +1,5 @@
 {
-  "resolved_at_commit": "ab6fbaea1e7b76f93abc5b64dc0249de3e1320d3",
+  "resolved_at_commit": "41fdf2bd1b78d7c3785ce4253a82529649af66d3",
   "endpoints": {
     "login": {
       "method": "POST",
@@ -180,21 +180,21 @@
       "method": "-",
       "path": "desc,d,dlable,f,sn,upMethod,descMethod,url,runTestJob,settingId,execType",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 68,
+      "line": 69,
       "needle": "private static final String DESC_METHOD = \"descMethod\";"
     },
     "solver_desc_file_branch": {
       "method": "-",
       "path": "descMethod default reads starexec_description.txt",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 386,
+      "line": 370,
       "needle": "File descriptionFile = new File(uniqueDir, R.SOLVER_DESC_PATH);"
     },
     "solver_desc_validate": {
       "method": "-",
       "path": "isValidPrimDescription",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 389,
+      "line": 373,
       "needle": "if (!Validator.isValidPrimDescription(description)) {"
     },
     "solver_desc_path": {
@@ -278,7 +278,7 @@
       "method": "-",
       "path": "f",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadJobXML.java",
-      "line": 43,
+      "line": 40,
       "needle": "private static final String UPLOAD_FILE = \"f\";"
     },
     "job_stats": {
@@ -727,7 +727,7 @@
       "method": "-",
       "path": "space,f",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSpaceXML.java",
-      "line": 41,
+      "line": 38,
       "needle": "private static final String UPLOAD_FILE = \"f\";"
     },
     "closure_add_space": {
@@ -1028,7 +1028,7 @@
       "method": "-",
       "path": "solverId,uploadConfigName,uploadConfigDesc,file",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadConfiguration.java",
-      "line": 46,
+      "line": 43,
       "needle": "private static final String CONFIG_NAME = \"uploadConfigName\";"
     },
     "edit_configuration": {
@@ -1084,7 +1084,7 @@
       "method": "-",
       "path": "upMethod=URL downloads the archive",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 69,
+      "line": 70,
       "needle": "private static final String FILE_URL = \"url\";"
     },
     "copy_bench_to_space": {
@@ -1260,7 +1260,7 @@
       "method": "-",
       "path": "upMethod=URL accepts only http and https addresses",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 522,
+      "line": 510,
       "needle": "if (!Util.isDownloadableUrl(fileName)) {",
       "note": "added by #221 (merged 2026-09-16), after resolved_at_commit"
     },
