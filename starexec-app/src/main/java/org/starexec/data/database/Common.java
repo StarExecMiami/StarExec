@@ -10,6 +10,7 @@ import org.starexec.util.functionalInterfaces.ThrowingBiFunction;
 import org.starexec.util.functionalInterfaces.ThrowingConsumer;
 import org.starexec.util.functionalInterfaces.ThrowingFunction;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import java.sql.*;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -26,10 +27,13 @@ public class Common {
 	// calls this class and this class logs an error then that error will be saved to the database via ErrorLogs (if we
 	// were using StarLogger instead of NonSavingStarLogger). This could cause infinite recursion.
 	private static final NonSavingStarLogger log = NonSavingStarLogger.getLogger(Common.class);
-	private static DataSource dataPool = null;
+	private static volatile DataSource dataPool = null;
 
-	private static int connectionsOpened = 0;
-	private static int connectionsDrift  = 0;
+	// Bookkeeping only: borrowing and returning connections must never wait on a shared lock, or
+	// a thread blocked on an exhausted pool would stop other threads from returning the connection
+	// it is waiting for.
+	private static final AtomicInteger connectionsOpened = new AtomicInteger();
+	private static final AtomicInteger connectionsDrift = new AtomicInteger();
 
 	// args to append to the database URL
 	private static final String POSTGRES_URL_ARGUMENTS = "?sslmode=disable&stringtype=unspecified&currentSchema=starexec,public&ApplicationName=StarExec&socketTimeout=30&connectTimeout=10&tcpKeepAlive=true";
@@ -206,7 +210,7 @@ public class Common {
 		log.info("logConnectionsOpen",
 				"idle=" + dataPool.getIdle()
 				+ "\tactive=" + dataPool.getActive()
-				+ "\tinternal count=" + String.valueOf(connectionsOpened)
+				+ "\tinternal count=" + connectionsOpened.get()
 		);
 	}
 
@@ -605,32 +609,41 @@ public class Common {
 	 * @return a new connection to the database from the connection pool
 	 * @author Tyler Jensen
 	 */
-	protected synchronized static Connection getConnection() throws SQLException {
+	protected static Connection getConnection() throws SQLException {
 		try {
 			Connection c = dataPool.getConnection();
-			++connectionsOpened;
+			connectionsOpened.incrementAndGet();
 			checkConnectionsCount();
 			return c;
 		} catch (SQLException e) {
-			log.error("getConnection", "connectionsOpened: "+connectionsOpened, e);
+			log.error("getConnection", "connectionsOpened: " + connectionsOpened.get(), e);
 			throw e;
 		}
 	}
 
-	private synchronized static void checkConnectionsCount() {
-		if (dataPool == null) {
+	private static void checkConnectionsCount() {
+		DataSource pool = dataPool;
+		if (pool == null) {
 			// No pool initialized (unit tests or early startup). Skip checks.
 			return;
 		}
 
-		if (connectionsOpened-dataPool.getActive() != connectionsDrift) {
+		int opened = connectionsOpened.get();
+		int active = pool.getActive();
+		int drift = opened - active;
+		int previous = connectionsDrift.getAndSet(drift);
+		if (drift != previous) {
 			log.info("logConnectionsOpen",
 			         "Number of active connections reported by dataPool differs from internal count." +
-			         "\n\tconnectionsOpened:    " + connectionsOpened +
-			         "\n\tdataPool.getActive(): " + dataPool.getActive()
+			         "\n\tconnectionsOpened:    " + opened +
+			         "\n\tdataPool.getActive(): " + active
 			);
-			connectionsDrift = connectionsOpened-dataPool.getActive();
 		}
+	}
+
+	/** The hand-maintained count of connections borrowed through getConnection and not yet closed. */
+	static int connectionsOpenedForTests() {
+		return connectionsOpened.get();
 	}
 
 	/**
@@ -655,12 +668,12 @@ public class Common {
 	 * Reports whether the database is currently reachable. Intended for readiness
 	 * probes, which run unattended and on a fixed period.
 	 *
-	 * <p>Deliberately <b>not</b> {@code synchronized}. {@link #getConnection()} holds
-	 * the {@code Common} class monitor for the whole time it blocks inside
-	 * {@code dataPool.getConnection()}, so a probe that took the same monitor would
+	 * <p>Deliberately <b>not</b> {@code synchronized}. A probe that took a shared
+	 * monitor while a borrower blocks inside {@code dataPool.getConnection()} would
 	 * queue behind — and lengthen — the exact stall it exists to report, once per
 	 * probe period, forever. A health check must never be able to deepen the outage
-	 * it is reporting.
+	 * it is reporting. ({@link #getConnection()} and {@link #safeClose(Connection)}
+	 * no longer take the class monitor either, for the same reason.)
 	 *
 	 * <p>Borrowing is itself the round trip: the pool is built with
 	 * {@code testOnBorrow=true} and {@code validationQuery="SELECT 1"}, so a
@@ -1053,11 +1066,11 @@ public class Common {
 	 * and doesn't raise any errors
 	 * @param c The connection to safely close
 	 */
-	protected static synchronized void safeClose(Connection c) {
+	protected static void safeClose(Connection c) {
 		try {
 			if(c != null && !c.isClosed()) {
 				c.close();
-				--connectionsOpened;
+				connectionsOpened.decrementAndGet();
 			}
 		} catch (SQLException e) {
 			// Do nothing
