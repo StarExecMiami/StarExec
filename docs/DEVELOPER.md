@@ -38,7 +38,7 @@ make start
 
 | Tool | Version | Purpose |
 |------|---------|---------|
-| Java JDK | 17+ | Application runtime and compilation |
+| Java JDK | 17+ | Application runtime and compilation. The build compiles with `--release 17`, so a newer JDK works, but it must be a full JDK that ships `lib/ct.sym` |
 | Maven | 3.8+ | Build system |
 | Podman | 4.0+ | Container runtime |
 | Git | 2.0+ | Version control |
