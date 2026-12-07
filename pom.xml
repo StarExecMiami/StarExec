@@ -43,8 +43,8 @@
         <httpcore5.version>5.4.3</httpcore5.version>
         <httpclient5.version>5.6.4</httpclient5.version>
         <docker-java.version>3.7.1</docker-java.version>
-        <junit-jupiter.version>5.10.1</junit-jupiter.version>
-        <junit-platform.version>1.10.1</junit-platform.version>
+        <junit-jupiter.version>5.14.5</junit-jupiter.version>
+        <junit-platform.version>1.14.5</junit-platform.version>
 
         <!-- Application Logging. The log file's location is resolved at runtime from
              STAREXEC_LOG_DIR; see starexec-app/src/main/resources/logback.xml. -->
