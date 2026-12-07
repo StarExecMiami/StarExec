@@ -1,5 +1,5 @@
 {
-  "resolved_at_commit": "28a0ca0bd33ada8b3006018acc9b4d964c658293",
+  "resolved_at_commit": "7efc1f188358b1d19aa07fcc43db0676a68d4afc",
   "endpoints": {
     "login": {
       "method": "POST",
@@ -474,14 +474,14 @@
       "method": "GET",
       "path": "/secure/details/conflictingBenchmarks.jsp",
       "file": "starexec-app/src/main/webapp/js/details/job.js",
-      "line": 2109,
+      "line": 2097,
       "needle": "\"conflictingBenchmarks.jsp?jobId=\","
     },
     "conflicts_link_stage": {
       "method": "-",
       "path": "formatConflicts uses val[STAGE]",
       "file": "starexec-app/src/main/webapp/js/details/job.js",
-      "line": 2212,
+      "line": 2200,
       "needle": "var href = getConflictingLink(val[CONFIG_ID], val[STAGE]);"
     },
     "job_attributes_page": {
