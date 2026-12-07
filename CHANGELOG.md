@@ -9,19 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Java formatter and linter**: Added Spotless (palantir-java-format) and PMD with a small defect-focused rule set in `config/pmd/ruleset.xml`. Both run on demand (`mvn spotless:check`, `mvn spotless:apply`, `mvn pmd:check`, each with `-pl starexec-app`); neither is part of the build. See `docs/DEVELOPER.md`.
+- **E2E JSP render matrix**: New end-to-end capability 45 loads every JSP page as an ordinary user, as the admin and anonymously, and checks that each page renders for the roles allowed to open it and refuses the others. It replaces the page checks of the legacy `GetPageTests` sequence, which ran nowhere in CI, as the safety net for container upgrades.
+- **E2E command-client coverage**: Capability 44 also checks that StarexecCommand refuses a wrong password, lists exactly the benchmarks and solvers of a space, shows a solver, downloads a space and its hierarchy as zip archives, and changes the user's first name. Until now only the legacy `StarexecCommandTests` sequence, which ran nowhere in CI, exercised these commands. Both integration jobs now also run capabilities 43 and 45.
 
 ### Changed
+- **WAR without container APIs**: Jasper and the Eclipse compiler are now `provided`, so the WAR no longer ships the Tomcat servlet, JSP and EL API jars (Tomcat supplies its own); the unused `tomcat-util` and the duplicate `javax.annotation-api` are dropped. `WEB-INF/lib` goes from 126 to 116 jars, and `StarexecCommand.jar` no longer bundles `javax.servlet`, `javax.ws.rs`, Jasper or Tomcat classes. All 98 JSP and tag files still compile with Tomcat 9 JspC.
+- **BenchmarkProcessor annotations**: Removed the unused JAX-RS `@GET`/`@Path` annotations from the `BenchmarkProcessor` servlet's POST handler; the servlet stays mapped in `web.xml`.
 - **Job creation reads each space once**: Building the pairs of a job asked the database for the space of every pair. A job of 80,000 pairs made 80,000 identical lookups before its first pair was stored; it now makes one per space.
 - **Job page counts**: The solver summary no longer counts all of a job's pairs for a debug message that is not written, and the pairs-by-configuration table counts its pairs once per redraw instead of twice when nothing is being searched for.
 - **Ephemeral pod overhead**: A pair's pod no longer lists the solver directory on shared storage unless `STAREXEC_JOBSCRIPT_DEBUG=1`, and no longer cleans its discarded working directory after the final stage, so the worker is released sooner. Private-mount executions are unchanged.
+- **Compiler target**: The build compiles with `--release 17` instead of `-source 17 -target 17`, so a newer local JDK can no longer compile calls to APIs that Java 17 lacks and that would fail at runtime on the Java 17 image.
+- **Test framework**: Upgraded JUnit Jupiter from 5.10.1 to 5.14.5 and the JUnit Platform from 1.10.1 to 1.14.5, the last 5.x line.
+- **Output encoding**: HTML, attribute and JavaScript encoding now use the OWASP Java Encoder instead of ESAPI. Pages render the same text; the page source spells some characters differently (`&#39;` instead of `&#x27;`) and no longer encodes characters that need no encoding, such as spaces and parentheses.
 - **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
 - **DataTables helpers work with DataTables 1.13 and 2.x**: `js/util/datatablesUtility.js` replaces the legacy `fnFilterOnDoneTyping` and `fnProcessingIndicator` API plugins with `filterOnDoneTyping(table)` and `setProcessingIndicator(table, on)`, built on the API both versions share, so pages can move to DataTables 2 one at a time.
 
 ### Removed
+- Removed the `selenium-java` and `htmlunit-driver` test dependencies and the four test helpers that used them; no test called those helpers.
+- Removed ESAPI, AntiSamy and their configuration files (`ESAPI.properties`, `validation.properties`, `esapi/`). Only three ESAPI encoder calls were in use; this also drops `xercesImpl` and commons-fileupload 1.x from the WAR.
+- Removed the `commons-fileupload2-javax` dependency (a 2.0.0 milestone) and the `starexec.skip.commons.multipart` system property. The upload servlets only used it to recognise a multipart request; the container already parses the body.
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed
 - **Table search waits for the user to stop typing**: On the job, job pairs, solver comparison and space permissions pages, typing in a table's search box sent a search for the first letter and then the full text, often twice. The 400 ms wait never applied because DataTables' own `input` handler stayed bound; it now sends one search, for the final text. The solver comparison page did not wait at all: it applied the wait to a table id that does not exist.
+- **Database connection stalls under load**: `Common.getConnection` and `Common.safeClose(Connection)` no longer share a class-wide lock. A request waiting on an exhausted connection pool held that lock and blocked every other request from returning its connection, so borrows stalled for the pool's full wait time and failed. The connection counters are now atomic, and `Common.safeClose(Statement)` no longer takes that lock either.
 - **Pairs with a deleted benchmark**: A pending pair whose benchmark was deleted is marked as a failed submission ("missing solver or benchmark") instead of starting a worker that fails with a run script error.
 
 ### Documentation
