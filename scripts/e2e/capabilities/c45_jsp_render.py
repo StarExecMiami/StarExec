@@ -29,7 +29,7 @@ def _fetch(client, page, query):
     body = r.text
     return {
         "status": r.status_code,
-        "complete": "</html>" in body.lower(),
+        "complete": page in TEXT_PAGES or "</html>" in body.lower(),
         "error_page": ERROR_MARKER in body,
         "login_form": LOGIN_MARKER in body,
     }
@@ -184,10 +184,13 @@ def admin_pages(i):
 
 
 ADMIN_ALSO = [
-    # Pages GetPageTests opened only as the admin.
-    ("secure/edit/community.jsp", "community"),
-    ("secure/edit/processor.jsp", "bench_processor"),
+    # Pages GetPageTests opened only as the admin: (page, id key, query parameter name).
+    ("secure/edit/community.jsp", "community", "cid"),
+    ("secure/edit/processor.jsp", "bench_processor", "id"),
 ]
+
+# Pages that answer StarexecCommand with plain text rather than an HTML document.
+TEXT_PAGES = {"secure/details/solverconfigs.jsp"}
 
 PUBLIC_PAGES = ["public/password_reset.jsp", "public/registration.jsp"]
 
@@ -217,7 +220,7 @@ def all_pages():
         )
     }
     pages = {p for p, _ in user_pages(ids)} | {p for p, _ in admin_pages(ids)}
-    pages |= {p for p, _ in ADMIN_ALSO} | set(PUBLIC_PAGES)
+    pages |= {p for p, _, _ in ADMIN_ALSO} | set(PUBLIC_PAGES)
     return sorted(pages)
 
 
@@ -256,7 +259,7 @@ def run_jsp_render(cap, ctx):
     )
 
     seen = _sweep(
-        admin, admins + [(p, {"id": i[k]}) for p, k in ADMIN_ALSO] + users[:5]
+        admin, admins + [(p, {param: i[k]}) for p, k, param in ADMIN_ALSO] + users[:5]
     )
     bad = _bad(seen, _renders)
     cap.check(
