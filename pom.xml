@@ -32,7 +32,7 @@
         <maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
         <pmd.version>7.30.0</pmd.version>
         <pmd.failOnViolation>false</pmd.failOnViolation>
-        <esapi.version>2.7.0.0</esapi.version>
+        <owasp-encoder.version>1.6.0</owasp-encoder.version>
         <logback.version>1.5.38</logback.version>
         <okhttp.version>5.4.0</okhttp.version>
         <fabric8.version>7.9.0</fabric8.version>

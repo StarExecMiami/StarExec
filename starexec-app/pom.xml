@@ -189,23 +189,11 @@
             <version>1.6.2</version>
         </dependency>
 
-        <!-- ESAPI -->
+        <!-- OWASP Java Encoder: contextual output encoding (GeneralSecurity) -->
         <dependency>
-            <groupId>org.owasp.esapi</groupId>
-            <artifactId>esapi</artifactId>
-            <version>${esapi.version}</version>
-        </dependency>
-        <!-- Exclude slf4j-simple pulled transitively via antisamy to avoid multiple SLF4J bindings -->
-        <dependency>
-            <groupId>org.owasp.antisamy</groupId>
-            <artifactId>antisamy</artifactId>
-            <version>1.7.8</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.slf4j</groupId>
-                    <artifactId>slf4j-simple</artifactId>
-                </exclusion>
-            </exclusions>
+            <groupId>org.owasp.encoder</groupId>
+            <artifactId>encoder</artifactId>
+            <version>${owasp-encoder.version}</version>
         </dependency>
 
         <!-- BCrypt for secure password hashing -->

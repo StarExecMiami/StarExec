@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - Removed the `selenium-java` and `htmlunit-driver` test dependencies and the four test helpers that used them; no test called those helpers.
+- **Output encoding**: HTML, attribute and JavaScript encoding now use the OWASP Java Encoder instead of ESAPI. Pages render the same text; the page source spells some characters differently (`&#39;` instead of `&#x27;`) and no longer encodes characters that need no encoding, such as spaces and parentheses.
+- **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
+
+### Removed
+- Removed ESAPI, AntiSamy and their configuration files (`ESAPI.properties`, `validation.properties`, `esapi/`). Only three ESAPI encoder calls were in use; this also drops `xercesImpl` and commons-fileupload 1.x from the WAR.
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed
