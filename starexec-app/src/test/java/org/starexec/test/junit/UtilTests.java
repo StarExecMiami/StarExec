@@ -6,11 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import jakarta.servlet.http.Cookie;
 import java.awt.*;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
-import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.starexec.util.Util;
 

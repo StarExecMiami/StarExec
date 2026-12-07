@@ -4,10 +4,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.google.gson.JsonObject;
-import java.util.EnumSet;
-import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.util.EnumSet;
+import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.starexec.app.RESTHelpers;
 import org.starexec.constants.R;

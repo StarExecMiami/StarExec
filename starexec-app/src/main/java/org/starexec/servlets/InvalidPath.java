@@ -1,10 +1,10 @@
 package org.starexec.servlets;
 
-import java.io.IOException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 
 /**
  * Very simple servlet that simply blocks access to the files directory. We might decide to move these in the future,

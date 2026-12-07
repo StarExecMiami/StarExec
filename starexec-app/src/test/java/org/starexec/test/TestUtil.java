@@ -1,8 +1,8 @@
 package org.starexec.test;
 
-import java.util.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.util.*;
 import org.mockito.Mockito;
 import org.starexec.constants.DB;
 import org.starexec.data.to.*;

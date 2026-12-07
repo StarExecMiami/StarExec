@@ -1,7 +1,7 @@
 package org.starexec.servlets;
 
-import java.util.Locale;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Locale;
 
 /**
  * Decides whether an upload request carries a multipart body that
