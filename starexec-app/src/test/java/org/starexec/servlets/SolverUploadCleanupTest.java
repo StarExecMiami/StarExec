@@ -100,7 +100,8 @@ public class SolverUploadCleanupTest {
 
 		request = mock(HttpServletRequest.class);
 		response = mock(HttpServletResponse.class);
-		when(request.getHeader("Content-Type")).thenReturn("multipart/form-data; boundary=synthetic");
+		when(request.getMethod()).thenReturn("POST");
+		when(request.getContentType()).thenReturn("multipart/form-data; boundary=synthetic");
 
 		PartWrapper archive = mock(PartWrapper.class);
 		when(archive.getName()).thenReturn("solver.zip");
