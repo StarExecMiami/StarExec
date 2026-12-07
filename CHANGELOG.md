@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed
+- **Edit configuration form**: The edit configuration page shows the configuration's name and description again. It stored the configuration under a request attribute the page never read, so both fields and the page title were empty.
 - **Pairs with a deleted benchmark**: A pending pair whose benchmark was deleted is marked as a failed submission ("missing solver or benchmark") instead of starting a worker that fails with a run script error.
 
 ### Documentation
