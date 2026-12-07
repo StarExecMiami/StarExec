@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Java formatter and linter**: Added Spotless (palantir-java-format) and PMD with a small defect-focused rule set in `config/pmd/ruleset.xml`. Both run on demand (`mvn spotless:check`, `mvn spotless:apply`, `mvn pmd:check`, each with `-pl starexec-app`); neither is part of the build. See `docs/DEVELOPER.md`.
 - **E2E JSP render matrix**: New end-to-end capability 45 loads every JSP page as an ordinary user, as the admin and anonymously, and checks that each page renders for the roles allowed to open it and refuses the others. It replaces the page checks of the legacy `GetPageTests` sequence, which ran nowhere in CI, as the safety net for container upgrades.
+- **E2E command-client coverage**: Capability 44 also checks that StarexecCommand refuses a wrong password, lists exactly the benchmarks and solvers of a space, shows a solver, downloads a space and its hierarchy as zip archives, and changes the user's first name. Until now only the legacy `StarexecCommandTests` sequence, which ran nowhere in CI, exercised these commands. Both integration jobs now also run capabilities 43 and 45.
 
 ### Changed
 - **Job creation reads each space once**: Building the pairs of a job asked the database for the space of every pair. A job of 80,000 pairs made 80,000 identical lookups before its first pair was stored; it now makes one per space.
