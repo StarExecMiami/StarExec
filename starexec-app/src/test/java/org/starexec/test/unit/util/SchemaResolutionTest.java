@@ -236,8 +236,8 @@ public class SchemaResolutionTest {
 	 * The plan's "no network dependency" criterion, measured rather than assumed.
 	 *
 	 * <p>It cannot be assumed, because the JAXP access restrictions this class sets are
-	 * <em>inert</em> here: {@code xerces:xercesImpl:2.12.2} arrives transitively via
-	 * {@code org.owasp.antisamy} and registers itself as the JAXP provider, and neither its
+	 * <em>inert</em> under some providers: {@code xerces:xercesImpl:2.12.2}, when it is on the
+	 * classpath, registers itself as the JAXP provider, and neither its
 	 * {@code SchemaFactory} nor its {@code Validator} recognises {@code accessExternalDTD} or
 	 * {@code accessExternalSchema}. So what stops an outbound request is the design -- a
 	 * fixed, classpath-loaded schema, with the instance document's own location hints never
@@ -314,11 +314,11 @@ public class SchemaResolutionTest {
 	 * The provider must accept the external-access restrictions, and the one the classpath
 	 * would otherwise select does not.
 	 *
-	 * <p>Service-provider lookup finds {@code xerces:xercesImpl:2.12.2}, which arrives
-	 * transitively through {@code org.owasp.antisamy} and rejects both properties on both
-	 * objects -- so under {@code SchemaFactory.newInstance} all four restrictions were inert
-	 * and the code merely logged that. This pins both halves: the classpath provider is still
-	 * the broken one, and the provider actually used accepts the restrictions.
+	 * <p>Service-provider lookup used to find {@code xerces:xercesImpl:2.12.2} (brought in by
+	 * AntiSamy, since removed), which rejects both properties on both objects -- so under
+	 * {@code SchemaFactory.newInstance} all four restrictions were inert and the code merely
+	 * logged that. This pins both halves: if the classpath provider still cannot be restricted it
+	 * is xerces, and the provider actually used accepts the restrictions.
 	 */
 	@Test
 	public void theProviderInUseAcceptsTheExternalAccessRestrictions() throws Exception {

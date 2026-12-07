@@ -240,10 +240,10 @@ public class XMLUtil {
 	 * therefore refuses to validate rather than validating unrestricted.
 	 *
 	 * <p>This is why the factory comes from {@link SchemaFactory#newDefaultInstance()}.
-	 * Service-provider lookup selects {@code xerces:xercesImpl}, which arrives transitively
-	 * through {@code org.owasp.antisamy}, and its 2.12.2 {@code SchemaFactory} and
-	 * {@code Validator} recognise neither property -- so under the previous lookup all four
-	 * calls were measured to be inert.
+	 * Service-provider lookup selects whatever JAXP provider is on the classpath. When
+	 * {@code xerces:xercesImpl} 2.12.2 arrived transitively (through AntiSamy, since removed),
+	 * its {@code SchemaFactory} and {@code Validator} recognised neither property -- so under
+	 * that lookup all four calls were measured to be inert. Any future provider could do the same.
 	 *
 	 * <p>{@code SchemaFactory} and {@code Validator} are configured independently, and
 	 * restricting one leaves the other open.

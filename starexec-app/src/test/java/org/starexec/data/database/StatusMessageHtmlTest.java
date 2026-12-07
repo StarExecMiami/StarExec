@@ -21,11 +21,11 @@ public class StatusMessageHtmlTest {
 		assertTrue(html.contains("role='status'"));
 		assertTrue(html.contains("aria-live='polite'"));
 		assertTrue(html.contains(
-				"<p class='alert__message'>&lt;script&gt;alert&#x28;1&#x29;&lt;&#x2f;script&gt;Maintenance"
+				"<p class='alert__message'>&lt;script&gt;alert(1)&lt;/script&gt;Maintenance"
 						+ "<a class='status-message__link' href='" + GeneralSecurity.getHTMLAttributeSafeString(rawUrl)
 						+ "'>More Information</a></p>"));
 		assertTrue(html.contains("aria-label='Dismiss status notice'"));
-		assertTrue(html.contains("&#x27;x&#x27;"));
+		assertTrue(html.contains("&#39;x&#39;"));
 	}
 
 	@Test
