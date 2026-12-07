@@ -1,53 +1,53 @@
 {
-  "resolved_at_commit": "28a0ca0bd33ada8b3006018acc9b4d964c658293",
+  "resolved_at_commit": "828f60590ba2bc3aebd6b84f4ffb731cf3fb8b1a",
   "endpoints": {
     "login": {
       "method": "POST",
       "path": "/secure/j_security_check",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 381,
+      "line": 380,
       "needle": "<form-login-page>"
     },
     "csrf_command_header": {
       "method": "*",
       "path": "(header StarExecCommand)",
       "file": "starexec-app/src/main/java/org/starexec/app/CsrfFilter.java",
-      "line": 51,
+      "line": 50,
       "needle": "private static final String STAREXEC_COMMAND_HEADER = \"StarExecCommand\";"
     },
     "session_logged_in": {
       "method": "GET",
       "path": "/services/session/logged-in",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3695,
+      "line": 3852,
       "needle": "@Path(\"/session/logged-in\")"
     },
     "users_getid": {
       "method": "GET",
       "path": "/services/users/getid",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 7022,
+      "line": 7214,
       "needle": "@Path(\"/users/getid\")"
     },
     "registration": {
       "method": "POST",
       "path": "/public/registration/manager",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 116,
+      "line": 115,
       "needle": "<url-pattern>/public/registration/manager</url-pattern>"
     },
     "registration_params": {
       "method": "-",
       "path": "cm,pwd,inst,em,fn,ln,msg",
       "file": "starexec-app/src/main/java/org/starexec/servlets/Registration.java",
-      "line": 62,
+      "line": 60,
       "needle": "public static final String USER_COMMUNITY = \"cm\";"
     },
     "verify_email": {
       "method": "GET",
       "path": "/public/verification/email",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 164,
+      "line": 163,
       "needle": "<url-pattern>/public/verification/email</url-pattern>"
     },
     "mail_code_param": {
@@ -68,77 +68,77 @@
       "method": "POST",
       "path": "/secure/upload/pictures",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 281,
+      "line": 280,
       "needle": "<url-pattern>/secure/upload/pictures</url-pattern>"
     },
     "upload_picture_params": {
       "method": "-",
       "path": "f,type,Id",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadPicture.java",
-      "line": 49,
+      "line": 46,
       "needle": "private static final String PICTURE_FILE = \"f\";"
     },
     "upload_picture_original_write": {
       "method": "-",
       "path": "original bytes written",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadPicture.java",
-      "line": 184,
+      "line": 187,
       "needle": "moveReplacing(tempOriginal, archiveFile.toPath());"
     },
     "get_picture": {
       "method": "GET",
       "path": "/secure/get/pictures",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 272,
+      "line": 271,
       "needle": "<url-pattern>/secure/get/pictures</url-pattern>"
     },
     "get_picture_uorg": {
       "method": "-",
       "path": "type=uorg",
       "file": "starexec-app/src/main/java/org/starexec/servlets/GetPicture.java",
-      "line": 72,
+      "line": 70,
       "needle": "} else if (request.getParameter(\"type\").equals(\"uorg\")) {"
     },
     "add_space": {
       "method": "POST",
       "path": "/secure/add/space",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 245,
+      "line": 244,
       "needle": "<url-pattern>/secure/add/space</url-pattern>"
     },
     "add_space_params": {
       "method": "-",
       "path": "parent,name,desc,locked,sticky,add*",
       "file": "starexec-app/src/main/java/org/starexec/servlets/AddSpace.java",
-      "line": 33,
+      "line": 32,
       "needle": "private static final String parentSpace = \"parent\";"
     },
     "space_perm_get": {
       "method": "POST",
       "path": "/services/space/{spaceId}/perm/{userId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3651,
+      "line": 3807,
       "needle": "@Path(\"/space/{spaceId}/perm/{userId}\")"
     },
     "space_perm_edit": {
       "method": "POST",
       "path": "/services/space/{spaceId}/edit/perm/{userId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6674,
+      "line": 6859,
       "needle": "@Path(\"/space/{spaceId}/edit/perm/{userId}\")"
     },
     "space_add_user": {
       "method": "POST",
       "path": "/services/spaces/{spaceId}/add/user",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5062,
+      "line": 5232,
       "needle": "@Path(\"/spaces/{spaceId}/add/user\")"
     },
     "processor_manager": {
       "method": "POST",
       "path": "/secure/processors/manager",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 236,
+      "line": 235,
       "needle": "<url-pattern>/secure/processors/manager</url-pattern>"
     },
     "processor_params": {
@@ -152,28 +152,28 @@
       "method": "POST",
       "path": "/secure/add/profile",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 191,
+      "line": 190,
       "needle": "<url-pattern>/secure/add/profile</url-pattern>"
     },
     "add_profile_params": {
       "method": "-",
       "path": "postp,prep,benchp,name,cpu,wall,dep,mem,userIdOfOwner,benchmarkingFramework",
       "file": "starexec-app/src/main/java/org/starexec/servlets/AddSettingProfile.java",
-      "line": 38,
+      "line": 37,
       "needle": "private static final String POST_PROCESSOR = \"postp\";"
     },
     "set_default_settings": {
       "method": "POST",
       "path": "/services/set/defaultSettings/{id}/{userIdOfOwner}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4212,
+      "line": 4377,
       "needle": "@Path(\"/set/defaultSettings/{id}/{userIdOfOwner}\")"
     },
     "upload_solver": {
       "method": "POST",
       "path": "/secure/upload/solvers",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 263,
+      "line": 262,
       "needle": "<url-pattern>/secure/upload/solvers</url-pattern>"
     },
     "upload_solver_params": {
@@ -208,70 +208,70 @@
       "method": "GET",
       "path": "/services/solvers/{id}/buildoutput",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 2034,
+      "line": 2128,
       "needle": "@Path(\"/solvers/{id}/buildoutput\")"
     },
     "upload_benchmarks": {
       "method": "POST",
       "path": "/secure/upload/benchmarks",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 254,
+      "line": 253,
       "needle": "<url-pattern>/secure/upload/benchmarks</url-pattern>"
     },
     "upload_benchmarks_params": {
       "method": "-",
       "path": "upMethod,benchFile,benchType,download,url,git,localOrURLOrGit,dependency,linked,depRoot",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadBenchmark.java",
-      "line": 54,
+      "line": 51,
       "needle": "private static final String FILE_LOC = \"localOrURLOrGit\";"
     },
     "upload_benchmarks_202": {
       "method": "-",
       "path": "202 Accepted + job id",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadBenchmark.java",
-      "line": 105,
+      "line": 100,
       "needle": "response.setStatus(HttpServletResponse.SC_ACCEPTED);"
     },
     "upload_benchmarks_url_throw": {
       "method": "-",
       "path": "#139 throw",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadBenchmark.java",
-      "line": 198,
+      "line": 186,
       "needle": "throw new IllegalStateException(\"Unsupported benchmark upload source: \" + localOrUrlOrGit);"
     },
     "upload_job_status": {
       "method": "GET",
       "path": "/services/uploads/jobs/{jobId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 547,
+      "line": 561,
       "needle": "@Path(\"/uploads/jobs/{jobId}\")"
     },
     "create_job": {
       "method": "POST",
       "path": "/secure/add/job",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 200,
+      "line": 199,
       "needle": "<url-pattern>/secure/add/job</url-pattern>"
     },
     "create_job_params": {
       "method": "-",
       "path": "sid,name,desc,runChoice,benchChoice,configs,bench,preProcess,postProcess,queue,seed,cpuTimeout,wallclockTimeout,maxMem,pause,benchmarkingFramework,saveOtherOutput",
       "file": "starexec-app/src/main/java/org/starexec/servlets/CreateJob.java",
-      "line": 48,
+      "line": 47,
       "needle": "private static final String clockTimeout = \"wallclockTimeout\";"
     },
     "create_job_redirect": {
       "method": "-",
       "path": "redirect to job.jsp?id=",
       "file": "starexec-app/src/main/java/org/starexec/servlets/CreateJob.java",
-      "line": 470,
+      "line": 483,
       "needle": "response.sendRedirect(Util.docRoot(\"secure/details/job.jsp?id=\" + j.getId()));"
     },
     "upload_job_xml": {
       "method": "POST",
       "path": "/secure/upload/jobXML",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 218,
+      "line": 217,
       "needle": "<url-pattern>/secure/upload/jobXML</url-pattern>"
     },
     "upload_job_xml_params": {
@@ -285,14 +285,14 @@
       "method": "POST",
       "path": "/services/jobs/solvers/pagination/{jobSpaceId}/{shortFormat}/{wallclock}/{stageNum}/{includeUnknown}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3158,
+      "line": 3305,
       "needle": "@Path(\"/jobs/solvers/pagination/{jobSpaceId}/{shortFormat}/{wallclock}/{stageNum}/{includeUnknown}\")"
     },
     "job_stats_row_layout": {
       "method": "-",
       "path": "aaData row layout",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTHelpers.java",
-      "line": 2293,
+      "line": 2382,
       "needle": "entries.add(js.getCorrectOverCompleted());"
     },
     "stats_accumulate": {
@@ -327,7 +327,7 @@
       "method": "POST",
       "path": "/services/jobs/pairs/pagination/{jobSpaceId}/{configId}/{type}/{wallclock}/{stageNumber}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 2390,
+      "line": 2487,
       "needle": "@Path(\"/jobs/pairs/pagination/{jobSpaceId}/{configId}/{type}/{wallclock}/{stageNumber}\")"
     },
     "pairs_by_config_closure": {
@@ -341,49 +341,49 @@
       "method": "-",
       "path": "sEcho,iDisplayStart,iDisplayLength,sSearch,iSortCol_0,sSortDir_0",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTHelpers.java",
-      "line": 57,
+      "line": 55,
       "needle": "private static final String STARTING_RECORD = \"iDisplayStart\";"
     },
     "pair_stdout": {
       "method": "GET",
       "path": "/services/jobs/pairs/{id}/stdout/{stageNumber}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 2131,
+      "line": 2223,
       "needle": "@Path(\"/jobs/pairs/{id}/stdout/{stageNumber}\")"
     },
     "pair_rerun": {
       "method": "POST",
       "path": "/services/jobs/pairs/rerun/{pairid}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 2352,
+      "line": 2448,
       "needle": "@Path(\"/jobs/pairs/rerun/{pairid}\")"
     },
     "rerun_all": {
       "method": "POST",
       "path": "/services/jobs/rerunallpairs/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 2087,
+      "line": 2180,
       "needle": "@Path(\"/jobs/rerunallpairs/{id}\")"
     },
     "pause_job": {
       "method": "POST",
       "path": "/services/pause/job/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6399,
+      "line": 6583,
       "needle": "@Path(\"/pause/job/{id}\")"
     },
     "resume_job": {
       "method": "POST",
       "path": "/services/resume/job/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6424,
+      "line": 6609,
       "needle": "@Path(\"/resume/job/{id}\")"
     },
     "delete_job": {
       "method": "POST",
       "path": "/services/delete/job",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6084,
+      "line": 6265,
       "needle": "@Path(\"/delete/job\")"
     },
     "delete_kills_incomplete": {
@@ -397,77 +397,77 @@
       "method": "GET",
       "path": "/secure/download",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 299,
+      "line": 298,
       "needle": "<url-pattern>/secure/download</url-pattern>"
     },
     "download_job_csv": {
       "method": "-",
       "path": "type=job",
       "file": "starexec-app/src/main/java/org/starexec/servlets/Download.java",
-      "line": 1097,
+      "line": 1116,
       "needle": "} else if (request.getParameter(PARAM_TYPE).equals(R.JOB)) {"
     },
     "download_job_xml": {
       "method": "-",
       "path": "type=jobXML",
       "file": "starexec-app/src/main/java/org/starexec/servlets/Download.java",
-      "line": 1087,
+      "line": 1106,
       "needle": "} else if (request.getParameter(PARAM_TYPE).equals(R.JOB_XML)) {"
     },
     "download_pair_outputs": {
       "method": "-",
       "path": "type=jp_outputs",
       "file": "starexec-app/src/main/java/org/starexec/servlets/Download.java",
-      "line": 1051,
+      "line": 1070,
       "needle": "} else if (request.getParameter(PARAM_TYPE).equals(R.JOB_OUTPUTS)) {"
     },
     "download_pair_output": {
       "method": "-",
       "path": "type=jp_output",
       "file": "starexec-app/src/main/java/org/starexec/servlets/Download.java",
-      "line": 1043,
+      "line": 1062,
       "needle": "} else if (request.getParameter(PARAM_TYPE).equals(R.PAIR_OUTPUT)) {"
     },
     "recycle_benchmark": {
       "method": "POST",
       "path": "/services/recycle/benchmark",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4931,
+      "line": 5101,
       "needle": "@Path(\"/recycle/benchmark\")"
     },
     "restore_benchmark": {
       "method": "POST",
       "path": "/services/restore/benchmark",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5017,
+      "line": 5187,
       "needle": "@Path(\"/restore/benchmark\")"
     },
     "delete_benchmark": {
       "method": "POST",
       "path": "/services/delete/benchmark",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4972,
+      "line": 5142,
       "needle": "@Path(\"/delete/benchmark\")"
     },
     "recycle_solver": {
       "method": "POST",
       "path": "/services/recycle/solver",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5899,
+      "line": 6080,
       "needle": "@Path(\"/recycle/solver\")"
     },
     "restore_solver": {
       "method": "POST",
       "path": "/services/restore/solver",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5538,
+      "line": 5716,
       "needle": "@Path(\"/restore/solver\")"
     },
     "delete_solver": {
       "method": "POST",
       "path": "/services/delete/solver",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5748,
+      "line": 5928,
       "needle": "@Path(\"/delete/solver\")"
     },
     "conflicting_benchmarks_page": {
@@ -502,8 +502,8 @@
       "method": "-",
       "path": "table %.4f (RESTHelpers.getAttributesTable)",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTHelpers.java",
-      "line": 2729,
-      "needle": "countWallclockCpu.getLeft(), String.format(\"%.4f\", countWallclockCpu.getMiddle()),"
+      "line": 2828,
+      "needle": "String.format(\"%.4f\", countWallclockCpu.getMiddle()),"
     },
     "attributes_sum_sql": {
       "method": "-",
@@ -530,56 +530,56 @@
       "method": "POST",
       "path": "/services/edit/user/{userId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4006,
+      "line": 4166,
       "needle": "@Path(\"/edit/user/{userId}\")"
     },
     "edit_user_password": {
       "method": "POST",
       "path": "/services/edit/user/password/{userId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6566,
+      "line": 6751,
       "needle": "@Path(\"/edit/user/password/{userId}\")"
     },
     "session_logout": {
       "method": "POST",
       "path": "/services/session/logout",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3686,
+      "line": 3842,
       "needle": "@Path(\"/session/logout\")"
     },
     "suspend_user": {
       "method": "POST",
       "path": "/services/suspend/user/{userId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 7685,
+      "line": 7885,
       "needle": "@Path(\"/suspend/user/{userId}\")"
     },
     "reinstate_user": {
       "method": "POST",
       "path": "/services/reinstate/user/{userId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 7707,
+      "line": 7907,
       "needle": "@Path(\"/reinstate/user/{userId}\")"
     },
     "website_add": {
       "method": "POST",
       "path": "/services/website/add/{type}/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3842,
+      "line": 3999,
       "needle": "@Path(\"/website/add/{type}/{id}\")"
     },
     "website_delete": {
       "method": "POST",
       "path": "/services/websites/delete/{websiteId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3880,
+      "line": 4038,
       "needle": "@Path(\"/websites/delete/{websiteId}\")"
     },
     "password_reset": {
       "method": "POST",
       "path": "/public/reset_password",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 173,
+      "line": 172,
       "needle": "<url-pattern>/public/reset_password</url-pattern>"
     },
     "password_reset_page": {
@@ -593,14 +593,14 @@
       "method": "GET",
       "path": "reset=<code>",
       "file": "starexec-app/src/main/java/org/starexec/servlets/PasswordReset.java",
-      "line": 32,
+      "line": 29,
       "needle": "public static final String PASS_RESET = \"reset\";"
     },
     "password_reset_csrf": {
       "method": "-",
       "path": "csrfToken required",
       "file": "starexec-app/src/main/java/org/starexec/servlets/PasswordReset.java",
-      "line": 77,
+      "line": 74,
       "needle": "if (!CsrfUtil.validateToken(request)) {"
     },
     "mail_change_email_param": {
@@ -614,7 +614,7 @@
       "method": "-",
       "path": "admin caller updates email directly",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4050,
+      "line": 4214,
       "needle": "if (adminDirectChange) {"
     },
     "user_name_pattern": {
@@ -635,21 +635,21 @@
       "method": "-",
       "path": "missing file -> Pic0.jpg of the primitive type",
       "file": "starexec-app/src/main/java/org/starexec/servlets/GetPicture.java",
-      "line": 136,
+      "line": 134,
       "needle": "// If the desired file exists, then the file will return it, or else return the default file Pic0.jpg"
     },
     "get_picture_types": {
       "method": "-",
       "path": "uthn,uorg,sthn,sorg,bthn,borg,corg",
       "file": "starexec-app/src/main/java/org/starexec/servlets/GetPicture.java",
-      "line": 217,
-      "needle": "request.getParameter(\"type\").equals(\"sthn\") || request.getParameter(\"type\").equals(\"sorg\") ||"
+      "line": 216,
+      "needle": "|| request.getParameter(\"type\").equals(\"sthn\")"
     },
     "upload_picture_thumbnail": {
       "method": "-",
       "path": "<id>_thn.jpg scaled 320x320",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadPicture.java",
-      "line": 182,
+      "line": 185,
       "needle": "scale(tempOriginal.toString(), 320, 320, tempThumb.toString());"
     },
     "picture_path": {
@@ -671,35 +671,35 @@
       "method": "POST",
       "path": "/services/edit/space/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4525,
+      "line": 4691,
       "needle": "@Path(\"/edit/space/{id}\")"
     },
     "space_change_public": {
       "method": "POST",
       "path": "/services/space/changePublic/{id}/{hierarchy}/{makePublic}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 7272,
+      "line": 7464,
       "needle": "@Path(\"/space/changePublic/{id}/{hierarchy}/{makePublic}\")"
     },
     "space_is_public": {
       "method": "POST",
       "path": "/services/space/isSpacePublic/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 7301,
+      "line": 7493,
       "needle": "@Path(\"/space/isSpacePublic/{id}\")"
     },
     "move_space": {
       "method": "POST",
       "path": "/services/move/space",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6890,
+      "line": 7078,
       "needle": "@Path(\"/move/space\")"
     },
     "copy_space": {
       "method": "POST",
       "path": "/services/spaces/{spaceId}/copySpace",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6940,
+      "line": 7130,
       "needle": "@Path(\"/spaces/{spaceId}/copySpace\")"
     },
     "copy_primitives_option": {
@@ -713,14 +713,14 @@
       "method": "-",
       "path": "type=spaceXML&id&includeattrs",
       "file": "starexec-app/src/main/java/org/starexec/servlets/Download.java",
-      "line": 1058,
+      "line": 1077,
       "needle": "} else if (request.getParameter(PARAM_TYPE).equals(R.SPACE_XML)) {"
     },
     "upload_space_xml": {
       "method": "POST",
       "path": "/secure/upload/space",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 290,
+      "line": 289,
       "needle": "<url-pattern>/secure/upload/space</url-pattern>"
     },
     "upload_space_xml_params": {
@@ -748,14 +748,14 @@
       "method": "POST",
       "path": "/services/makeLeader/{spaceId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6762,
+      "line": 6947,
       "needle": "@Path(\"/makeLeader/{spaceId}\")"
     },
     "make_leader_quota": {
       "method": "-",
       "path": "promotion sets CL_DEFAULT_DISK_QUOTA / CL_PAIR_QUOTA",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6832,
+      "line": 7017,
       "needle": "if (!Users.setDiskQuota(userId, R.CL_DEFAULT_DISK_QUOTA)) {"
     },
     "cl_quota": {
@@ -769,7 +769,7 @@
       "method": "POST",
       "path": "/services/demoteLeader/{spaceId}/{userId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6856,
+      "line": 7041,
       "needle": "@Path(\"/demoteLeader/{spaceId}/{userId}\")"
     },
     "demote_leader_rule": {
@@ -783,14 +783,14 @@
       "method": "POST",
       "path": "/services/remove/user/{spaceId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5383,
+      "line": 5561,
       "needle": "@Path(\"/remove/user/{spaceId}\")"
     },
     "leave_space": {
       "method": "POST",
       "path": "/services/leave/space/{spaceId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4822,
+      "line": 4992,
       "needle": "@Path(\"/leave/space/{spaceId}\")"
     },
     "leave_hierarchy_sql": {
@@ -804,7 +804,7 @@
       "method": "POST",
       "path": "/secure/add/to_community/request",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 182,
+      "line": 181,
       "needle": "<url-pattern>/secure/add/to_community/request</url-pattern>"
     },
     "community_request_verdict": {
@@ -818,28 +818,28 @@
       "method": "GET",
       "path": "/services/community/pending/requests/",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 7320,
+      "line": 7510,
       "needle": "@Path(\"/community/pending/requests/\")"
     },
     "delete_profile": {
       "method": "POST",
       "path": "/services/delete/defaultSettings/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4238,
+      "line": 4406,
       "needle": "@Path(\"/delete/defaultSettings/{id}\")"
     },
     "clear_default_profile": {
       "method": "POST",
       "path": "/services/clear/defaultSettings/{userIdOfOwner}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4274,
+      "line": 4443,
       "needle": "@Path(\"/clear/defaultSettings/{userIdOfOwner}\")"
     },
     "edit_community_defaults": {
       "method": "POST",
       "path": "/services/edit/defaultSettings/{attr}/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4347,
+      "line": 4513,
       "needle": "@Path(\"/edit/defaultSettings/{attr}/{id}\")"
     },
     "users_default_profile_fk": {
@@ -874,14 +874,14 @@
       "method": "POST",
       "path": "/services/edit/processor/{procId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4737,
+      "line": 4907,
       "needle": "@Path(\"/edit/processor/{procId}\")"
     },
     "delete_processor": {
       "method": "POST",
       "path": "/services/delete/processor",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4622,
+      "line": 4792,
       "needle": "@Path(\"/delete/processor\")"
     },
     "delete_processor_sql": {
@@ -902,7 +902,7 @@
       "method": "POST",
       "path": "/secure/process/benchmarks",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 98,
+      "line": 97,
       "needle": "<url-pattern>/secure/process/benchmarks</url-pattern>"
     },
     "process_benchmarks_params": {
@@ -923,7 +923,7 @@
       "method": "POST",
       "path": "/services/postprocess/job/{jobId}/{procId}/{stageNumber}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4594,
+      "line": 4761,
       "needle": "@Path(\"/postprocess/job/{jobId}/{procId}/{stageNumber}\")"
     },
     "postprocess_job_sql": {
@@ -965,35 +965,35 @@
       "method": "-",
       "path": "jobs/pairs/rerun uses the manual Jobs.rerunPair, not rerunPairAutomatic",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 2365,
+      "line": 2461,
       "needle": "boolean success = Jobs.rerunPair(pairId);"
     },
     "upload_bench_convert": {
       "method": "-",
       "path": "upMethod=convert builds a space per directory",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadBenchmark.java",
-      "line": 456,
-      "needle": "\t * @param uploadMethod \"convert\" or \"dump\", depending on whether to make a hierarchy or just put all benchmarks in"
+      "line": 448,
+      "needle": "* @param uploadMethod \"convert\" or \"dump\", depending on whether to make a hierarchy or just put all benchmarks in"
     },
     "edit_benchmark": {
       "method": "POST",
       "path": "/services/edit/benchmark/{benchId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6477,
+      "line": 6663,
       "needle": "@Path(\"/edit/benchmark/{benchId}\")"
     },
     "benchmark_contents": {
       "method": "GET",
       "path": "/services/benchmarks/{id}/contents",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 1938,
+      "line": 2033,
       "needle": "@Path(\"/benchmarks/{id}/contents\")"
     },
     "download_bench": {
       "method": "-",
       "path": "type=bench",
       "file": "starexec-app/src/main/java/org/starexec/servlets/Download.java",
-      "line": 1018,
+      "line": 1037,
       "needle": "} else if (request.getParameter(PARAM_TYPE).equals(R.BENCHMARK)) {"
     },
     "bench_dependency_fk": {
@@ -1014,14 +1014,14 @@
       "method": "-",
       "path": "upMethod=dump puts every benchmark in one space",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadBenchmark.java",
-      "line": 535,
+      "line": 544,
       "needle": "} else if (uploadMethod.equals(\"dump\")) {"
     },
     "upload_configuration": {
       "method": "POST",
       "path": "/secure/upload/configurations",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 308,
+      "line": 307,
       "needle": "<url-pattern>/secure/upload/configurations</url-pattern>"
     },
     "upload_configuration_params": {
@@ -1035,50 +1035,50 @@
       "method": "POST",
       "path": "/services/edit/configuration/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6713,
+      "line": 6898,
       "needle": "@Path(\"/edit/configuration/{id}\")"
     },
     "delete_configuration": {
       "method": "POST",
       "path": "/services/delete/configuration",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5939,
+      "line": 6120,
       "needle": "@Path(\"/delete/configuration\")"
     },
     "rebuild_solver": {
       "method": "POST",
       "path": "/secure/solver/rebuild",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 155,
+      "line": 154,
       "needle": "<url-pattern>/secure/solver/rebuild</url-pattern>"
     },
     "copy_solver_to_space": {
       "method": "POST",
       "path": "/services/spaces/{spaceId}/add/solver",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5152,
+      "line": 5322,
       "needle": "@Path(\"/spaces/{spaceId}/add/solver\")"
     },
     "copy_solver_copies": {
       "method": "-",
       "path": "copy=true duplicates the solver",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5197,
+      "line": 5369,
       "needle": "List<Integer> copied = Solvers.copySolvers(oldSolvers, requestUserId, spaceId);"
     },
     "remove_solver_from_space": {
       "method": "POST",
       "path": "/services/remove/solver/{spaceId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5445,
+      "line": 5623,
       "needle": "@Path(\"/remove/solver/{spaceId}\")"
     },
     "download_solver": {
       "method": "-",
       "path": "type=solver",
       "file": "starexec-app/src/main/java/org/starexec/servlets/Download.java",
-      "line": 992,
-      "needle": "\t\t\tif (paramType.equals(R.SOLVER)) {"
+      "line": 1011,
+      "needle": "if (paramType.equals(R.SOLVER)) {"
     },
     "upload_solver_url": {
       "method": "-",
@@ -1091,63 +1091,63 @@
       "method": "POST",
       "path": "/services/spaces/{spaceId}/add/benchmark",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5249,
+      "line": 5421,
       "needle": "@Path(\"/spaces/{spaceId}/add/benchmark\")"
     },
     "associate_job_with_space": {
       "method": "POST",
       "path": "/services/spaces/{spaceId}/add/job",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5338,
+      "line": 5515,
       "needle": "@Path(\"/spaces/{spaceId}/add/job\")"
     },
     "remove_bench_from_space": {
       "method": "POST",
       "path": "/services/remove/benchmark/{spaceId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 4851,
+      "line": 5021,
       "needle": "@Path(\"/remove/benchmark/{spaceId}\")"
     },
     "remove_job_from_space": {
       "method": "POST",
       "path": "/services/remove/job/{spaceId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5983,
+      "line": 6164,
       "needle": "@Path(\"/remove/job/{spaceId}\")"
     },
     "remove_subspace": {
       "method": "POST",
       "path": "/services/remove/subspace",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6264,
+      "line": 6449,
       "needle": "@Path(\"/remove/subspace\")"
     },
     "remove_subspace_recycle": {
       "method": "-",
       "path": "recyclePrims=true recycles the hierarchy's solvers and benchmarks",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6288,
-      "needle": "final boolean recycleAllAllowed = Util.paramExists(\"recyclePrims\", request) &&"
+      "line": 6473,
+      "needle": "final boolean recycleAllAllowed ="
     },
     "link_all_orphaned": {
       "method": "POST",
       "path": "/services/linkAllOrphaned/{userId}/{spaceId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5788,
+      "line": 5968,
       "needle": "@Path(\"/linkAllOrphaned/{userId}/{spaceId}\")"
     },
     "add_job_pairs": {
       "method": "POST",
       "path": "/secure/add/jobPairs",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 209,
+      "line": 208,
       "needle": "<url-pattern>/secure/add/jobPairs</url-pattern>"
     },
     "add_job_pairs_params": {
       "method": "-",
       "path": "jobId,addToAll,addToPaired,configs",
       "file": "starexec-app/src/main/java/org/starexec/servlets/AddJobPairs.java",
-      "line": 98,
+      "line": 97,
       "needle": "String addToAllParam = \"addToAll\";"
     },
     "add_job_pairs_requires_pause": {
@@ -1161,49 +1161,49 @@
       "method": "POST",
       "path": "/services/jobs/addJobPairs/confirmation",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3176,
+      "line": 3326,
       "needle": "@Path(\"/jobs/addJobPairs/confirmation\")"
     },
     "edit_job_name": {
       "method": "POST",
       "path": "/services/job/edit/name/{jobId}/{newName}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3482,
+      "line": 3636,
       "needle": "@Path(\"/job/edit/name/{jobId}/{newName}\")"
     },
     "edit_job_description": {
       "method": "POST",
       "path": "/services/job/edit/description/{jobId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3519,
+      "line": 3673,
       "needle": "@Path(\"/job/edit/description/{jobId}\")"
     },
     "job_high_priority": {
       "method": "POST",
       "path": "/services/jobs/setHighPriority/{jobId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 2838,
+      "line": 2956,
       "needle": "@Path(\"/jobs/setHighPriority/{jobId}\")"
     },
     "job_low_priority": {
       "method": "POST",
       "path": "/services/jobs/setLowPriority/{jobId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 2856,
+      "line": 2974,
       "needle": "@Path(\"/jobs/setLowPriority/{jobId}\")"
     },
     "anonymous_link": {
       "method": "POST",
       "path": "/services/anonymousLink/{primitiveType}/{primitiveId}/{primitivesToAnonymizeName}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3376,
+      "line": 3528,
       "needle": "@Path(\"/anonymousLink/{primitiveType}/{primitiveId}/{primitivesToAnonymizeName}\")"
     },
     "job_matrix": {
       "method": "GET",
       "path": "/services/matrix/finished/{jobSpaceId}/{stageId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 2420,
+      "line": 2521,
       "needle": "@Path(\"/matrix/finished/{jobSpaceId}/{stageId}\")"
     },
     "job_space_closure_insert": {
@@ -1224,7 +1224,7 @@
       "method": "POST",
       "path": "/services/delete/user/{userId}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5660,
+      "line": 5840,
       "needle": "@Path(\"/delete/user/{userId}\")"
     },
     "delete_user_cascades": {
@@ -1252,7 +1252,7 @@
       "method": "POST",
       "path": "/services/delete/picture/{type}/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 5587,
+      "line": 5765,
       "needle": "@Path(\"/delete/picture/{type}/{id}\")",
       "note": "added by feat/delete-profile-picture (8843d686b); absent before it, so C28.4 probes at runtime"
     },
@@ -1268,7 +1268,7 @@
       "method": "-",
       "path": "message for an address that is not http or https",
       "file": "starexec-app/src/main/java/org/starexec/util/Util.java",
-      "line": 2120,
+      "line": 1859,
       "needle": "\"Archive URLs must be valid http or https URLs\";",
       "note": "added by #221 (merged 2026-09-16), after resolved_at_commit"
     },
@@ -1276,7 +1276,7 @@
       "method": "-",
       "path": "email verification mails the join request to the community's leaders",
       "file": "starexec-app/src/main/java/org/starexec/servlets/Verify.java",
-      "line": 204,
+      "line": 202,
       "needle": "Mail.sendCommunityRequest(newUser, comReq);",
       "note": "so a leader must exist before the registrant verifies (c01.run_registration)"
     },
@@ -1473,7 +1473,7 @@
       "method": "GET",
       "path": "/secure/details/jobMatrixView.jsp",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 87,
+      "line": 86,
       "needle": "<url-pattern>/secure/details/jobMatrixView.jsp</url-pattern>"
     },
     "jsp_secure_details_jobPanelView": {
@@ -1662,21 +1662,21 @@
       "method": "GET",
       "path": "/secure/details/fakewebpage.jsp",
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
-      "line": 354,
+      "line": 353,
       "needle": "<error-code>404</error-code>"
     },
     "space_primitives_page": {
       "method": "POST",
       "path": "/services/space/{id}/{primType}/pagination/",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 3609,
+      "line": 3765,
       "needle": "@Path(\"/space/{id}/{primType}/pagination/\")"
     },
     "primitive_details_json": {
       "method": "GET",
       "path": "/services/details/{type}/{id}",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 8032,
+      "line": 8247,
       "needle": "@Path(\"/details/{type}/{id}\")"
     }
   }
