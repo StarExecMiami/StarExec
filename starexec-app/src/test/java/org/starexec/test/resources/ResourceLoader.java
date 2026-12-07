@@ -1,11 +1,6 @@
 package org.starexec.test.resources;
 
 import org.apache.commons.io.FileUtils;
-import org.openqa.selenium.By;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
-import org.openqa.selenium.firefox.FirefoxDriver;
-import org.openqa.selenium.htmlunit.HtmlUnitDriver;
 import org.starexec.constants.DB;
 import org.starexec.constants.R;
 import org.starexec.data.database.*;
@@ -38,7 +33,6 @@ import java.net.URLDecoder;
 import java.nio.file.Paths;
 import java.sql.SQLException;
 import java.util.*;
-import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -737,51 +731,6 @@ public class ResourceLoader implements AutoCloseable, IResourceLoader {
 		}
 		return null;
 
-	}
-
-	/**
-	 * Returns a WebDriver for selenium testing. The driver we be logged into the
-	 * website
-	 * upon return
-	 * 
-	 * @param email    The email address of the user to log in
-	 * @param password The password of the user to log in
-	 * @return
-	 */
-	public WebDriver getWebDriver(String email, String password, boolean visible) {
-		WebDriver driver = null;
-		if (visible) {
-			driver = new FirefoxDriver();
-
-		} else {
-			driver = new HtmlUnitDriver(false);
-			HtmlUnitDriver test = (HtmlUnitDriver) driver;
-
-		}
-
-		driver.get(Util.url("secure/index.jsp"));
-		WebElement userName = driver.findElement(By.name("j_username"));
-		userName.sendKeys(email);
-		driver.findElement(By.name("j_password")).sendKeys(password);
-		driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(5));
-		userName.submit();
-
-		return driver;
-	}
-
-	public WebDriver getFirefoxDriver(String email, String password) {
-		return getWebDriver(email, password, true);
-	}
-
-	/**
-	 * Retrieves an HTMLUnit WebDriver. This is the same as calling getWe
-	 * 
-	 * @param email
-	 * @param password
-	 * @return
-	 */
-	public WebDriver getWebDriver(String email, String password) {
-		return getWebDriver(email, password, false);
 	}
 
 	/**

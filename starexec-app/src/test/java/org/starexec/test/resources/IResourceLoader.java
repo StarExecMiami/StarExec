@@ -12,7 +12,6 @@ import org.starexec.data.to.Solver;
 import org.starexec.data.to.Space;
 import org.starexec.data.to.User;
 import org.starexec.data.to.enums.ProcessorType;
-import org.openqa.selenium.WebDriver;
 
 import java.io.File;
 import java.io.IOException;
@@ -99,13 +98,6 @@ public interface IResourceLoader extends AutoCloseable {
 
         // Requests
         CommunityRequest loadCommunityRequestIntoDatabase(int userId, int commId);
-
-        // WebDriver
-        WebDriver getWebDriver(String email, String password, boolean visible);
-
-        WebDriver getWebDriver(String email, String password);
-
-        WebDriver getFirefoxDriver(String email, String password);
 
         // Utils
         void writeFakeJobPairOutput(JobPair pair);

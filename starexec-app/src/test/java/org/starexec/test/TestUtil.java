@@ -1,8 +1,6 @@
 package org.starexec.test;
 
 import org.mockito.Mockito;
-import org.openqa.selenium.By;
-import org.openqa.selenium.WebDriver;
 import org.starexec.constants.DB;
 import org.starexec.data.to.*;
 import org.starexec.data.to.Status.StatusCode;
@@ -78,16 +76,6 @@ public class TestUtil {
 			sb.append(te.toString()).append("\n");
 		}
 		return sb.toString();
-	}
-
-	/**
-	 * Given a webdriver on a page, check if that page is one of our red error pages
-	 * 
-	 * @param driver
-	 * @return True if the driver is on an error page and false otherwise
-	 */
-	public static boolean isOnErrorPage(WebDriver driver) {
-		return !driver.findElements(By.className("starexecErrorPage")).isEmpty();
 	}
 
 	public static Processor getFakeProcessor(ProcessorType type) {

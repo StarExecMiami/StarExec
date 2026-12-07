@@ -258,12 +258,6 @@
             <version>4.2.0</version>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>org.seleniumhq.selenium</groupId>
-            <artifactId>htmlunit-driver</artifactId>
-            <version>4.7.2</version>
-            <scope>test</scope>
-        </dependency>
 
         <!-- JAX-RS for REST services -->
         <dependency>
@@ -344,14 +338,6 @@
             <groupId>com.github.docker-java</groupId>
             <artifactId>docker-java-transport-httpclient5</artifactId>
             <version>${docker-java.version}</version>
-        </dependency>
-
-        <!-- Selenium for test framework ResourceLoader -->
-        <dependency>
-            <groupId>org.seleniumhq.selenium</groupId>
-            <artifactId>selenium-java</artifactId>
-            <version>4.15.0</version>
-            <scope>test</scope>
         </dependency>
 
     </dependencies>
