@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
 
 ### Removed
+- Removed the `commons-fileupload2-javax` dependency (a 2.0.0 milestone) and the `starexec.skip.commons.multipart` system property. The upload servlets only used it to recognise a multipart request; the container already parses the body.
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed
