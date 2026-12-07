@@ -38,7 +38,7 @@
 		<section aria-labelledby="error-heading">
 			<div role="alert" class="error-details">
 				<p><c:out value="(http ${pageContext.errorData.statusCode} - ${errorDesc})"/></p>
-				<p><c:out value="${requestScope['javax.servlet.error.message']}"/></p>
+				<p><c:out value="${requestScope['jakarta.servlet.error.message']}"/></p>
 			</div>
 			<div id="actions" class="starexecErrorPage">
 				<a href="#" onclick="history.go(-1);return false;" class="btn btn-primary">try again</a>
