@@ -1,13 +1,12 @@
 package org.starexec.data.security;
 
-import org.owasp.esapi.ESAPI;
+import org.owasp.encoder.Encode;
 import org.starexec.constants.R;
 import org.starexec.data.database.Users;
 import org.starexec.logger.StarLogger;
 
 import org.starexec.util.Hash;
 import org.starexec.util.PasswordHasher;
-import org.starexec.util.Util;
 import org.starexec.util.SystemTestStatus;
 import org.starexec.util.Validator;
 
@@ -17,8 +16,6 @@ import java.sql.SQLException;
 public class GeneralSecurity {
 
 	private static final StarLogger log = StarLogger.getLogger(GeneralSecurity.class);
-	// private static final org.owasp.esapi.Logger esapiLogger =
-	// ESAPI.getLogger(GeneralSecurity.class.toString());
 
 	/**
 	 * Checks to see if the given user has permission to execute tests without
@@ -72,34 +69,24 @@ public class GeneralSecurity {
 	 * function specifically for attributes
 	 *
 	 * @param str The string to change
-	 * @return The formatted string
+	 * @return The formatted string, or null when str is null
 	 */
 	public static String getHTMLSafeString(String str) {
-		return ESAPI.encoder().encodeForHTML(str);
+		// Encode.forHtml turns null into the text "null"; callers rely on null staying null.
+		return str == null ? null : Encode.forHtml(str);
 	}
 
 	/**
-	 * a test method to make sure ESAPI is working correctly
-	 */
-	public static void test() {
-		try {
-			String str = getHTMLSafeString("test");
-			log.info("ESAPI test passed: " + str);
-		} catch (Exception e) {
-			log.error("Caught exception checking that ESAPI is working: " + Util.getStackTrace(e));
-			return;
-		}
-	}
-
-	/**
-	 * Formats a string so it is safe to insert in to an HTML attribute
+	 * Formats a string so it is safe to insert in to a quoted HTML attribute. The value
+	 * must be enclosed in single or double quotes: spaces and {@code >} are not encoded,
+	 * so an unquoted attribute is not safe.
 	 *
 	 * @param str The string to format
-	 * @return The formatted string
+	 * @return The formatted string, or null when str is null
 	 */
 
 	public static String getHTMLAttributeSafeString(String str) {
-		return ESAPI.encoder().encodeForHTMLAttribute(str);
+		return str == null ? null : Encode.forHtmlAttribute(str);
 	}
 
 	/**
@@ -109,11 +96,11 @@ public class GeneralSecurity {
 	 * secure for that condition.
 	 *
 	 * @param str
-	 * @return The formatted string
+	 * @return The formatted string, or null when str is null
 	 */
 
 	public static String getJavascriptSafeString(String str) {
-		return ESAPI.encoder().encodeForJavaScript(str);
+		return str == null ? null : Encode.forJavaScript(str);
 	}
 
 	public static ValidatorStatusCode canUserUpdatePassword(
