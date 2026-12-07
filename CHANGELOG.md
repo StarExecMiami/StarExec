@@ -15,11 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Job page counts**: The solver summary no longer counts all of a job's pairs for a debug message that is not written, and the pairs-by-configuration table counts its pairs once per redraw instead of twice when nothing is being searched for.
 - **Ephemeral pod overhead**: A pair's pod no longer lists the solver directory on shared storage unless `STAREXEC_JOBSCRIPT_DEBUG=1`, and no longer cleans its discarded working directory after the final stage, so the worker is released sooner. Private-mount executions are unchanged.
 - **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
+- **DataTables helpers work with DataTables 1.13 and 2.x**: `js/util/datatablesUtility.js` replaces the legacy `fnFilterOnDoneTyping` and `fnProcessingIndicator` API plugins with `filterOnDoneTyping(table)` and `setProcessingIndicator(table, on)`, built on the API both versions share, so pages can move to DataTables 2 one at a time.
 
 ### Removed
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed
+- **Table search waits for the user to stop typing**: On the job, job pairs, solver comparison and space permissions pages, typing in a table's search box sent a search for the first letter and then the full text, often twice. The 400 ms wait never applied because DataTables' own `input` handler stayed bound; it now sends one search, for the final text. The solver comparison page did not wait at all: it applied the wait to a table id that does not exist.
 - **Pairs with a deleted benchmark**: A pending pair whose benchmark was deleted is marked as a failed submission ("missing solver or benchmark") instead of starting a worker that fails with a run script error.
 
 ### Documentation
