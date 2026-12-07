@@ -31,89 +31,91 @@ import org.junit.jupiter.api.Test;
  * maxWait expired.
  */
 class CommonConnectionConcurrencyTest {
-	private Field poolField;
-	private Object previousPool;
-	private int countBefore;
+    private Field poolField;
+    private Object previousPool;
+    private int countBefore;
 
-	@BeforeEach
-	void rememberPool() throws Exception {
-		poolField = Common.class.getDeclaredField("dataPool");
-		poolField.setAccessible(true);
-		previousPool = poolField.get(null);
-		countBefore = Common.connectionsOpenedForTests();
-	}
+    @BeforeEach
+    void rememberPool() throws Exception {
+        poolField = Common.class.getDeclaredField("dataPool");
+        poolField.setAccessible(true);
+        previousPool = poolField.get(null);
+        countBefore = Common.connectionsOpenedForTests();
+    }
 
-	@AfterEach
-	void restorePool() throws Exception {
-		poolField.set(null, previousPool);
-	}
+    @AfterEach
+    void restorePool() throws Exception {
+        poolField.set(null, previousPool);
+    }
 
-	@Test
-	void aBorrowerBlockedOnAnExhaustedPoolDoesNotStopAnotherThreadReturningAConnection() throws Exception {
-		CountDownLatch borrowerInsidePool = new CountDownLatch(1);
-		CountDownLatch connectionReturned = new CountDownLatch(1);
-		Connection handedOut = mock(Connection.class);
-		DataSource pool = mock(DataSource.class);
-		when(pool.getConnection()).thenAnswer(inv -> {
-			borrowerInsidePool.countDown();
-			// An exhausted pool: wait until some other thread returns a connection.
-			if (!connectionReturned.await(10, TimeUnit.SECONDS)) {
-				throw new java.sql.SQLException("timed out waiting for a returned connection");
-			}
-			return handedOut;
-		});
-		poolField.set(null, pool);
+    @Test
+    void aBorrowerBlockedOnAnExhaustedPoolDoesNotStopAnotherThreadReturningAConnection() throws Exception {
+        CountDownLatch borrowerInsidePool = new CountDownLatch(1);
+        CountDownLatch connectionReturned = new CountDownLatch(1);
+        Connection handedOut = mock(Connection.class);
+        DataSource pool = mock(DataSource.class);
+        when(pool.getConnection()).thenAnswer(inv -> {
+            borrowerInsidePool.countDown();
+            // An exhausted pool: wait until some other thread returns a connection.
+            if (!connectionReturned.await(10, TimeUnit.SECONDS)) {
+                throw new java.sql.SQLException("timed out waiting for a returned connection");
+            }
+            return handedOut;
+        });
+        poolField.set(null, pool);
 
-		Connection held = mock(Connection.class);
-		doAnswer(inv -> {
-			connectionReturned.countDown();
-			return null;
-		}).when(held).close();
+        Connection held = mock(Connection.class);
+        doAnswer(inv -> {
+                    connectionReturned.countDown();
+                    return null;
+                })
+                .when(held)
+                .close();
 
-		ExecutorService executor = Executors.newSingleThreadExecutor();
-		try {
-			Future<Connection> borrowed = executor.submit(Common::getConnection);
-			assertTrue(borrowerInsidePool.await(5, TimeUnit.SECONDS), "the borrower never reached the pool");
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<Connection> borrowed = executor.submit(Common::getConnection);
+            assertTrue(borrowerInsidePool.await(5, TimeUnit.SECONDS), "the borrower never reached the pool");
 
-			assertTimeoutPreemptively(
-					Duration.ofSeconds(3),
-					() -> Common.safeClose(held),
-					"returning a connection waited on the blocked borrower");
-			assertEquals(handedOut, borrowed.get(5, TimeUnit.SECONDS));
-			Common.safeClose(handedOut);
-		} finally {
-			executor.shutdownNow();
-		}
-	}
+            assertTimeoutPreemptively(
+                    Duration.ofSeconds(3),
+                    () -> Common.safeClose(held),
+                    "returning a connection waited on the blocked borrower");
+            assertEquals(handedOut, borrowed.get(5, TimeUnit.SECONDS));
+            Common.safeClose(handedOut);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
 
-	@Test
-	void theOpenConnectionCountStaysBalancedUnderConcurrentUse() throws Exception {
-		DataSource pool = mock(DataSource.class);
-		when(pool.getConnection()).thenAnswer(inv -> mock(Connection.class));
-		poolField.set(null, pool);
+    @Test
+    void theOpenConnectionCountStaysBalancedUnderConcurrentUse() throws Exception {
+        DataSource pool = mock(DataSource.class);
+        when(pool.getConnection()).thenAnswer(inv -> mock(Connection.class));
+        poolField.set(null, pool);
 
-		int threads = 8;
-		int rounds = 500;
-		CountDownLatch start = new CountDownLatch(1);
-		ExecutorService executor = Executors.newFixedThreadPool(threads);
-		try {
-			List<Future<?>> work = new ArrayList<>();
-			for (int t = 0; t < threads; t++) {
-				work.add(executor.submit(() -> {
-					start.await();
-					for (int i = 0; i < rounds; i++) {
-						Common.safeClose(Common.getConnection());
-					}
-					return null;
-				}));
-			}
-			start.countDown();
-			for (Future<?> f : work) {
-				f.get(30, TimeUnit.SECONDS);
-			}
-		} finally {
-			executor.shutdownNow();
-		}
-		assertEquals(countBefore, Common.connectionsOpenedForTests());
-	}
+        int threads = 8;
+        int rounds = 500;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        try {
+            List<Future<?>> work = new ArrayList<>();
+            for (int t = 0; t < threads; t++) {
+                work.add(executor.submit(() -> {
+                    start.await();
+                    for (int i = 0; i < rounds; i++) {
+                        Common.safeClose(Common.getConnection());
+                    }
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> f : work) {
+                f.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+        assertEquals(countBefore, Common.connectionsOpenedForTests());
+    }
 }
