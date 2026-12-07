@@ -33,6 +33,7 @@ public class Common {
     // it is waiting for.
     private static final AtomicInteger connectionsOpened = new AtomicInteger();
     private static final AtomicInteger connectionsDrift = new AtomicInteger();
+    private static final AtomicInteger connectionsDriftObserved = new AtomicInteger();
 
     // args to append to the database URL
     private static final String POSTGRES_URL_ARGUMENTS =
@@ -651,8 +652,11 @@ public class Common {
         int opened = connectionsOpened.get();
         int active = pool.getActive();
         int drift = opened - active;
-        int previous = connectionsDrift.getAndSet(drift);
-        if (drift != previous) {
+        // The two counts are read without a common lock, so a borrow or return in progress
+        // makes the drift flicker. Report a new drift only once two consecutive observations
+        // agree on it, so a real leak is still logged without a line on every busy call.
+        int previouslyObserved = connectionsDriftObserved.getAndSet(drift);
+        if (drift == previouslyObserved && connectionsDrift.getAndSet(drift) != drift) {
             log.info(
                     "logConnectionsOpen",
                     "Number of active connections reported by dataPool differs from internal count."
@@ -1063,7 +1067,7 @@ public class Common {
         }
     }
 
-    protected static synchronized void safeClose(Statement statement) {
+    protected static void safeClose(Statement statement) {
         try {
             if (statement != null && !statement.isClosed()) {
                 statement.close();
@@ -1104,9 +1108,14 @@ public class Common {
      */
     protected static void safeClose(Connection c) {
         try {
-            if (c != null && !c.isClosed()) {
-                c.close();
-                connectionsOpened.decrementAndGet();
+            if (c != null) {
+                // Per connection, so two threads closing the same connection decrement once.
+                synchronized (c) {
+                    if (!c.isClosed()) {
+                        c.close();
+                        connectionsOpened.decrementAndGet();
+                    }
+                }
             }
         } catch (SQLException e) {
             // Do nothing

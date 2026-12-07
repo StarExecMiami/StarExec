@@ -17,6 +17,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.tomcat.jdbc.pool.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +48,9 @@ class CommonConnectionConcurrencyTest {
     @AfterEach
     void restorePool() throws Exception {
         poolField.set(null, previousPool);
+        Field opened = Common.class.getDeclaredField("connectionsOpened");
+        opened.setAccessible(true);
+        ((AtomicInteger) opened.get(null)).set(countBefore);
     }
 
     @Test
@@ -112,6 +117,45 @@ class CommonConnectionConcurrencyTest {
             start.countDown();
             for (Future<?> f : work) {
                 f.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+        assertEquals(countBefore, Common.connectionsOpenedForTests());
+    }
+
+    @Test
+    void twoThreadsClosingTheSameConnectionCountItOnce() throws Exception {
+        DataSource pool = mock(DataSource.class);
+        Connection shared = mock(Connection.class);
+        AtomicBoolean closed = new AtomicBoolean();
+        when(shared.isClosed()).thenAnswer(inv -> closed.get());
+        doAnswer(inv -> {
+                    // A slow close leaves both callers time to see the connection still open.
+                    Thread.sleep(200);
+                    closed.set(true);
+                    return null;
+                })
+                .when(shared)
+                .close();
+        when(pool.getConnection()).thenReturn(shared);
+        poolField.set(null, pool);
+
+        Connection c = Common.getConnection();
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<?>> closers = new ArrayList<>();
+            for (int t = 0; t < 2; t++) {
+                closers.add(executor.submit(() -> {
+                    start.await();
+                    Common.safeClose(c);
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> f : closers) {
+                f.get(5, TimeUnit.SECONDS);
             }
         } finally {
             executor.shutdownNow();
