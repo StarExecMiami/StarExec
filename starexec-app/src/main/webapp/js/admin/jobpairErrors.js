@@ -60,18 +60,15 @@ jQuery(function($) {
 		columns: [
 			{
 				title: "Node",
-				data: "node",
 				className: "dt-left",
 			},
 			{
 				title: "JobPair",
-				data: "jobPair",
 				width: "120px",
 				className: "dt-right",
 			},
 			{
 				title: "Time",
-				data: "time",
 				width: "120px",
 				className: "dt-right",
 			},

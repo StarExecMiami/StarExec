@@ -63,18 +63,15 @@ jQuery(function($) {
 		columns: [
 			{
 				title: "Event",
-				data: "event",
 				className: "dt-left",
 			},
 			{
 				title: "Users",
-				data: "users",
 				width: "120px",
 				className: "dt-right",
 			},
 			{
 				title: "Count",
-				data: "count",
 				width: "120px",
 				className: "dt-right",
 			},
