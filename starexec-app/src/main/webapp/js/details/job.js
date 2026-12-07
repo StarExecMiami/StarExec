@@ -410,8 +410,8 @@ function reloadTables(id) {
 			resetAllChartsToLoading();
 
 			//tell the tables to display a "loading" indicator
-			summaryTable.fnProcessingIndicator(true);
-			pairTable.fnProcessingIndicator(true);
+			setProcessingIndicator(summaryTable, true);
+			setProcessingIndicator(pairTable, true);
 
 			refreshStats(id);
 
@@ -1915,9 +1915,6 @@ function handleSpacesData(spaces) {
 //  Initializes the DataTable objects
 //
 function initDataTables() {
-	if (!isLocalJobPage) {
-		extendDataTableFunctions();
-	}
 	//summary table
 
 	var $pairTbl = $('#pairTbl'),
@@ -2003,7 +2000,7 @@ function initDataTables() {
 
 	// Change the filter so that it only queries the server when the user stops typing
 	if (!isLocalJobPage) {
-		$pairTbl.dataTable().fnFilterOnDoneTyping();
+		filterOnDoneTyping($pairTbl);
 	}
 }
 
@@ -2040,15 +2037,6 @@ function getIDStringForJSON(id) {
 	}
 	str += id;
 	return str; 
-}
-
-//
-//Adds fnProcessingIndicator and fnFilterOnDoneTyping to dataTables api
-//
-function extendDataTableFunctions() {
-	// Allows manually turning on and off of the processing indicator (used for jobs table)
-	addProcessingIndicator();
-	addFilterOnDoneTyping();
 }
 
 function getPairTableInitializer() {
@@ -2432,7 +2420,7 @@ function fnPaginationHandler(sSource, aoData, fnCallback) {
 		function(nextDataTablePage) {
 			var s = parseReturnCode(nextDataTablePage);
 			if (s) {
-				pairTable.fnProcessingIndicator(false);
+				setProcessingIndicator(pairTable, false);
 				fnCallback(nextDataTablePage);
 				$("#errorField").hide();
 				if (pairTable.api().page.info().recordsTotal == 0) {
