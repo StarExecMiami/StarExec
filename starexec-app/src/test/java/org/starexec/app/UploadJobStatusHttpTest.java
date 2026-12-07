@@ -4,13 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.util.Optional;
 import jakarta.servlet.http.HttpServletRequest;
-import org.jboss.resteasy.core.Dispatcher;
+import java.util.Optional;
+import org.jboss.resteasy.core.ResteasyContext;
 import org.jboss.resteasy.mock.MockDispatcherFactory;
 import org.jboss.resteasy.mock.MockHttpRequest;
 import org.jboss.resteasy.mock.MockHttpResponse;
-import org.jboss.resteasy.spi.ResteasyProviderFactory;
+import org.jboss.resteasy.spi.Dispatcher;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -55,11 +55,11 @@ public class UploadJobStatusHttpTest {
             Dispatcher dispatcher = MockDispatcherFactory.createDispatcher();
             dispatcher.getRegistry().addSingletonResource(new RESTServices(), "/services");
             MockHttpResponse response = new MockHttpResponse();
-            ResteasyProviderFactory.pushContext(HttpServletRequest.class, servletRequest);
+            ResteasyContext.pushContext(HttpServletRequest.class, servletRequest);
             try {
                 dispatcher.invoke(MockHttpRequest.get("/services/uploads/jobs/14"), response);
             } finally {
-                ResteasyProviderFactory.clearContextData();
+                ResteasyContext.clearContextData();
             }
             session.verify(() -> SessionUtil.getUserId(Mockito.any(HttpServletRequest.class)));
             queue.verify(() -> UploadJobQueue.getJob(14L), Mockito.times(userId == 3 ? 2 : 1));

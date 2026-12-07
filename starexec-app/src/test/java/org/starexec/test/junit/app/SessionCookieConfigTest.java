@@ -10,6 +10,9 @@ import static org.mockito.Mockito.when;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.SessionCookieConfig;
 import jakarta.servlet.http.Cookie;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import org.apache.tomcat.util.http.Rfc6265CookieProcessor;
 import org.junit.jupiter.api.Test;
 import org.starexec.app.Starexec;
@@ -103,6 +106,23 @@ public class SessionCookieConfigTest {
     }
 
     private static final class StubSessionCookieConfig implements SessionCookieConfig {
+        private final Map<String, String> attributes = new HashMap<>();
+
+        @Override
+        public void setAttribute(String name, String value) {
+            attributes.put(name, value);
+        }
+
+        @Override
+        public String getAttribute(String name) {
+            return attributes.get(name);
+        }
+
+        @Override
+        public Map<String, String> getAttributes() {
+            return Collections.unmodifiableMap(attributes);
+        }
+
         private String name;
         private String domain;
         private String path;
