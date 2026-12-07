@@ -1,13 +1,13 @@
 // Common classes
 
-@import "colors";
+@use "colors";
 
 .round {
 	@extend %rounded-corners;
 }
 
 .font-accent {
-	color: $text-accent-color;
+	color: colors.$text-accent-color;
 }
 
 ul.horizontal {

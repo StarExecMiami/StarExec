@@ -5,7 +5,7 @@
 // =============================================================================
 
 @use "../global/mixins" as m;
-@import "../global/colors";
+@use "../global/colors";
 
 fieldset {
 	width: 100%;
@@ -51,7 +51,7 @@ input[type="text"], textarea, select {
 }
 
 textarea#description.error {
-	border: 1px solid $accent-red;
+	border: 1px solid colors.$accent-red;
 	vertical-align: middle;
 	padding: 5px;
 }
