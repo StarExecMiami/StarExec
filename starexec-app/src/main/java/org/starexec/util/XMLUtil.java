@@ -367,8 +367,8 @@ public class XMLUtil {
         }
 
         // The JDK's own implementation, not whichever provider happens to be on the classpath.
-        // Service-provider lookup finds Xerces 2.12.2 here, which silently ignores both
-        // restrictions below.
+        // Service-provider lookup could pick up a classpath provider that silently ignores both
+        // restrictions below, as Xerces 2.12.2 did while AntiSamy brought it in.
         SchemaFactory schemaFactory = SchemaFactory.newDefaultInstance();
 
         try {
