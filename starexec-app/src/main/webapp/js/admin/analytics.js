@@ -56,7 +56,7 @@ jQuery(function($) {
 	/**
 	 * DataTable configuration
 	 */
-	const resultsTableConfig = new window.star.DataTableConfig({
+	const resultsTableConfig = new window.star.DataTable2Config({
 		paging: false,
 		searching: false,
 		info: false,

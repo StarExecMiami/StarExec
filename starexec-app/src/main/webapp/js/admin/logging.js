@@ -2,7 +2,7 @@
 
 jQuery(function($) {
 	var $levelTable = $('#tableLevels');
-	$levelTable.dataTable(new window.star.DataTableConfig({
+	$levelTable.dataTable(new window.star.DataTable2Config({
 		"bSort": false,
 		"bPaginate": true
 	}));
