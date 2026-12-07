@@ -267,7 +267,7 @@ docker compose up --build  # Docker Compose
 
 # Manual WAR deployment: build with
 #   mvn -pl starexec-app clean package -DskipTests
-# then deploy starexec-app/target/starexec.war to a Tomcat 9 container.
+# then deploy starexec-app/target/starexec.war to a Tomcat 10.1 container (Jakarta EE 10; Tomcat 9 cannot run it).
 ```
 
 ---
