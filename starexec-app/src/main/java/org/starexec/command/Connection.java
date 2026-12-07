@@ -2651,24 +2651,26 @@ public class Connection {
     public String getBenchmarkUploadStatus(Integer statusId) {
         // The id pushbenchmarks returns is an upload job's on a server that processes uploads in the
         // background, so ask for that first. Such a server answers the route even for a job this
-        // user cannot see, with 200 and "not available" (RESTException.NOT_FOUND); only an older
-        // server, which has no such route, answers 404. Fall back to its upload statuses on a 404
-        // alone: they are numbered separately from upload jobs, so asking them about this id on a
-        // newer server could describe an unrelated upload.
+        // user cannot see, with "not available" (RESTException.NOT_FOUND): HTTP 404 today, HTTP 200
+        // before that exception used 404. Only an older server, which has no such route, answers
+        // 404 with anything else. Fall back to its upload statuses in that case alone: they are
+        // numbered separately from upload jobs, so asking them about this id on a newer server
+        // could describe an unrelated upload.
         HttpResponse response = null;
         try {
             HttpGet get = new HttpGet(baseURL + C.URL_GET_UPLOAD_JOB_STATUS.replace("{jobId}", statusId.toString()));
             get = (HttpGet) setHeaders(get);
             response = executeGetOrPost(get);
             int code = response.getStatusLine().getStatusCode();
-            if (code != HttpServletResponse.SC_NOT_FOUND) {
-                String body = response.getEntity() == null ? "" : EntityUtils.toString(response.getEntity());
+            String body = response.getEntity() == null ? "" : EntityUtils.toString(response.getEntity());
+            boolean notAvailable = "not available".equals(body.trim());
+            if (code != HttpServletResponse.SC_NOT_FOUND || notAvailable) {
                 JsonObject job = code == HttpServletResponse.SC_OK ? parseObject(body) : null;
                 if (job != null && job.has("status")) {
                     return describeUploadJob(job);
                 }
                 setLastError(
-                        code == HttpServletResponse.SC_OK && "not available".equals(body.trim())
+                        notAvailable
                                 ? "No upload job " + statusId + " is visible to you"
                                 : "Unexpected answer (HTTP " + code + ") about upload job " + statusId);
                 return null;

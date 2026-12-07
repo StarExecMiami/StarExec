@@ -140,9 +140,22 @@ public class StarexecCommandUploadTest {
     @Test
     public void anUploadJobThisUserCannotSeeIsNotLookedUpElsewhere() {
         // This server's answer for a job that does not exist or is not the user's
-        // (RESTException.NOT_FOUND): HTTP 200, "not available". Older upload statuses are numbered
+        // (RESTException.NOT_FOUND): HTTP 404, "not available". Older upload statuses are numbered
         // separately, so falling back would describe an unrelated upload with the same number.
+        jobStatus = 404;
         jobBody = "not available";
+        assertNotVisibleAndNotLookedUpElsewhere();
+    }
+
+    @Test
+    public void aServerThatAnswersNotAvailableWith200IsUnderstoodToo() {
+        // Servers before RESTException used HTTP 404 sent the same body with HTTP 200.
+        jobStatus = 200;
+        jobBody = "not available";
+        assertNotVisibleAndNotLookedUpElsewhere();
+    }
+
+    private void assertNotVisibleAndNotLookedUpElsewhere() {
         Connection con = new Connection("u", "p", base);
         assertNull(con.getBenchmarkUploadStatus(17));
         assertEquals("No upload job 17 is visible to you", con.getLastError());
@@ -154,6 +167,16 @@ public class StarexecCommandUploadTest {
         // An older server has no upload jobs: its id is an upload status id.
         jobStatus = 404;
         jobBody = "";
+        assertEquals(
+                "benchmarks: 3 / 0 / 3 | spaces: 1 / 1 upload complete",
+                new Connection("u", "p", base).getBenchmarkUploadStatus(17));
+    }
+
+    @Test
+    public void aMissingRouteFallsBackEvenWhenTheServerExplainsIt() {
+        // A container without the upload job route answers 404 with its own text, not "not available".
+        jobStatus = 404;
+        jobBody = "RESTEASY003210: Could not find resource for full path: /starexec/services/uploads/jobs/17";
         assertEquals(
                 "benchmarks: 3 / 0 / 3 | spaces: 1 / 1 upload complete",
                 new Connection("u", "p", base).getBenchmarkUploadStatus(17));
