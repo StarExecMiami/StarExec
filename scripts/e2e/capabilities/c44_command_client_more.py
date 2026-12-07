@@ -220,7 +220,7 @@ def _listings_downloads_and_settings(cap, ctx, uid, personal, work):
 
     space_zip = os.path.join(work, "space-only.zip")
     tree_zip = os.path.join(work, "space-tree.zip")
-    new_name = "C44first"
+    new_name = "Cfourfirst"
     chunks, _ = _session(
         ctx,
         uid,
