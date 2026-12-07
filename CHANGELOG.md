@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **WAR without container APIs**: Jasper and the Eclipse compiler are now `provided`, so the WAR no longer ships the Tomcat servlet, JSP and EL API jars (Tomcat supplies its own); the unused `tomcat-util` and the duplicate `javax.annotation-api` are dropped. `WEB-INF/lib` goes from 126 to 116 jars, and `StarexecCommand.jar` no longer bundles `javax.servlet`, `javax.ws.rs`, Jasper or Tomcat classes. All 98 JSP and tag files still compile with Tomcat 9 JspC.
+- **BenchmarkProcessor annotations**: Removed the unused JAX-RS `@GET`/`@Path` annotations from the `BenchmarkProcessor` servlet's POST handler; the servlet stays mapped in `web.xml`.
 - **Job creation reads each space once**: Building the pairs of a job asked the database for the space of every pair. A job of 80,000 pairs made 80,000 identical lookups before its first pair was stored; it now makes one per space.
 - **Job page counts**: The solver summary no longer counts all of a job's pairs for a debug message that is not written, and the pairs-by-configuration table counts its pairs once per redraw instead of twice when nothing is being searched for.
 - **Ephemeral pod overhead**: A pair's pod no longer lists the solver directory on shared storage unless `STAREXEC_JOBSCRIPT_DEBUG=1`, and no longer cleans its discarded working directory after the final stage, so the worker is released sooner. Private-mount executions are unchanged.
