@@ -1,7 +1,6 @@
 package org.starexec.servlets;
 
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.fileupload2.javax.JavaxServletFileUpload;
 import org.starexec.backend.storage.PrivateUploadStage;
 import org.starexec.constants.R;
 import org.starexec.data.database.Permissions;
@@ -45,7 +44,7 @@ public class UploadSpaceXML extends HttpServlet {
 		int userId = SessionUtil.getUserId(request);
 		try {
 			// If we're dealing with an upload request...
-			if (JavaxServletFileUpload.isMultipartContent(request)) {
+			if (MultipartRequests.isMultipart(request)) {
 				HashMap<String, Object> form = Util.parseMultipartRequest(request);
 
 				ValidatorStatusCode status = this.isValidRequest(form);

@@ -2,7 +2,6 @@ package org.starexec.servlets;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.fileupload2.javax.JavaxServletFileUpload;
 import org.starexec.constants.R;
 import org.starexec.data.database.Communities;
 import org.starexec.data.database.Reports;
@@ -83,22 +82,7 @@ public class UploadSolver extends HttpServlet {
 				return;
 			}
 
-			final String rawCt = request.getHeader("Content-Type");
-			boolean headerHeuristic = rawCt != null && rawCt.toLowerCase().startsWith("multipart/form-data");
-			boolean skipCommons = Boolean.parseBoolean(System.getProperty("starexec.skip.commons.multipart","true"));
-			Boolean commonsResult = null;
-			if (!skipCommons) {
-				try {
-					commonsResult = JavaxServletFileUpload.isMultipartContent(request);
-				} catch (Throwable ex) {
-					log.warn("Exception inside JavaxServletFileUpload.isMultipartContent", ex);
-				}
-			}
-			boolean isMultipart = headerHeuristic || Boolean.TRUE.equals(commonsResult);
-			if (commonsResult != null && commonsResult != headerHeuristic) {
-				log.warn("Mismatch commonsResult=" + commonsResult + " headerHeuristic=" + headerHeuristic);
-			}
-			if (isMultipart) {
+			if (MultipartRequests.isMultipart(request)) {
 				HashMap<String, Object> form = null;
 				try {
 					form = Util.parseMultipartRequest(request);

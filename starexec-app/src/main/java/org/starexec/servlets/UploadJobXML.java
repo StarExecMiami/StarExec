@@ -1,7 +1,6 @@
 package org.starexec.servlets;
 
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.fileupload2.javax.JavaxServletFileUpload;
 import org.starexec.backend.storage.PrivateUploadStage;
 import org.starexec.constants.R;
 import org.starexec.data.database.Permissions;
@@ -50,7 +49,7 @@ public class UploadJobXML extends HttpServlet {
 		int userId = SessionUtil.getUserId(request);
 		try {
 			// If we're dealing with an upload request...
-			if (JavaxServletFileUpload.isMultipartContent(request)) {
+			if (MultipartRequests.isMultipart(request)) {
 				log.info(method, "Got request to upload job xml from user with id=" + userId);
 
 				log.info(method, "Parsing job xml upload request.");
