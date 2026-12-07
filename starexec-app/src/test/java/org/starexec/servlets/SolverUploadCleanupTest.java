@@ -24,6 +24,7 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.apache.commons.io.FileUtils;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.starexec.constants.R;
 import org.starexec.data.database.ErrorLogs;
@@ -226,6 +228,22 @@ public class SolverUploadCleanupTest {
         assertEquals(1, extractions.get(), "the files were copied before the description was read");
         assertEquals(0, inserts.get());
         assertArrayEquals(new File[0], solverDirectories());
+    }
+
+    /** The refusal's status cookie gets the attributes every application cookie carries. */
+    @Test
+    public void aRefusedFormSetsItsStatusCookieWithTheSharedAttributes() throws Exception {
+        form.put("sn", "bad/name");
+
+        post();
+
+        ArgumentCaptor<Cookie> cookie = ArgumentCaptor.forClass(Cookie.class);
+        verify(response).addCookie(cookie.capture());
+        assertEquals(R.STATUS_MESSAGE_COOKIE, cookie.getValue().getName());
+        assertTrue(cookie.getValue().isHttpOnly(), "HttpOnly");
+        assertEquals("/" + R.STAREXEC_APPNAME, cookie.getValue().getPath());
+        assertEquals(R.SECURE_COOKIES, cookie.getValue().getSecure());
+        assertEquals(0, inserts.get());
     }
 
     @Test
