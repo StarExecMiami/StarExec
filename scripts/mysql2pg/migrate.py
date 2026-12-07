@@ -201,6 +201,25 @@ def connect_mysql(source_tz: str):
     return conn
 
 
+def configure_pg_session(conn) -> None:
+    """Apply session-level PostgreSQL settings outside a transaction so rollbacks never revert them."""
+    prev_autocommit = conn.autocommit
+    if not prev_autocommit:
+        conn.commit()
+    try:
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            # Session-level async commit cuts bulk COPY WAL fsync stalls without altering target config.
+            cur.execute("SET SESSION synchronous_commit = off")
+            # Disable parallel workers to prevent dynamic shared memory exhaustion
+            # ("could not resize shared memory segment") during VACUUM and large scans
+            # inside Kubernetes/Podman containers with the default 64 MiB /dev/shm.
+            cur.execute("SET SESSION max_parallel_maintenance_workers = 0")
+            cur.execute("SET SESSION max_parallel_workers_per_gather = 0")
+    finally:
+        conn.autocommit = prev_autocommit
+
+
 def connect_postgres():
     import psycopg2  # Lazy import so unit tests run without DB drivers
 
@@ -216,9 +235,7 @@ def connect_postgres():
             dbname=os.environ.get("PGDATABASE", "starexec"),
         )
     conn.autocommit = True
-    with conn.cursor() as cur:
-        # Session-level async commit cuts bulk COPY WAL fsync stalls without altering target config.
-        cur.execute("SET SESSION synchronous_commit = off")
+    configure_pg_session(conn)
     conn.autocommit = False
     return conn
 
