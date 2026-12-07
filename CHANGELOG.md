@@ -18,14 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ephemeral pod overhead**: A pair's pod no longer lists the solver directory on shared storage unless `STAREXEC_JOBSCRIPT_DEBUG=1`, and no longer cleans its discarded working directory after the final stage, so the worker is released sooner. Private-mount executions are unchanged.
 - **Compiler target**: The build compiles with `--release 17` instead of `-source 17 -target 17`, so a newer local JDK can no longer compile calls to APIs that Java 17 lacks and that would fail at runtime on the Java 17 image.
 - **Test framework**: Upgraded JUnit Jupiter from 5.10.1 to 5.14.5 and the JUnit Platform from 1.10.1 to 1.14.5, the last 5.x line.
-- **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
-
-### Removed
-- Removed the `selenium-java` and `htmlunit-driver` test dependencies and the four test helpers that used them; no test called those helpers.
 - **Output encoding**: HTML, attribute and JavaScript encoding now use the OWASP Java Encoder instead of ESAPI. Pages render the same text; the page source spells some characters differently (`&#39;` instead of `&#x27;`) and no longer encodes characters that need no encoding, such as spaces and parentheses.
 - **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
 
 ### Removed
+- Removed the `selenium-java` and `htmlunit-driver` test dependencies and the four test helpers that used them; no test called those helpers.
 - Removed ESAPI, AntiSamy and their configuration files (`ESAPI.properties`, `validation.properties`, `esapi/`). Only three ESAPI encoder calls were in use; this also drops `xercesImpl` and commons-fileupload 1.x from the WAR.
 - Removed the `commons-fileupload2-javax` dependency (a 2.0.0 milestone) and the `starexec.skip.commons.multipart` system property. The upload servlets only used it to recognise a multipart request; the container already parses the body.
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
