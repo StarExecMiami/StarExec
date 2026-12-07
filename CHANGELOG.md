@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed
+- **`viewuploadstatus` for an upload job you cannot see**: The command client reports "No upload job N is visible to you" again. Since the server answers a missing upload job with HTTP 404, the client had taken that for an older server and printed another upload's status, or a permission error.
+- **E2E capability 41 with the offline fixture**: Checks 41.2 and 41.3 take the expected benchmark count from the fixture instead of assuming five.
 - **Pairs with a deleted benchmark**: A pending pair whose benchmark was deleted is marked as a failed submission ("missing solver or benchmark") instead of starting a worker that fails with a run script error.
 
 ### Documentation
