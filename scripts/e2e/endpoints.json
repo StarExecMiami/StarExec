@@ -1664,6 +1664,20 @@
       "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
       "line": 354,
       "needle": "<error-code>404</error-code>"
+    },
+    "space_primitives_page": {
+      "method": "POST",
+      "path": "/services/space/{id}/{primType}/pagination/",
+      "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
+      "line": 3609,
+      "needle": "@Path(\"/space/{id}/{primType}/pagination/\")"
+    },
+    "primitive_details_json": {
+      "method": "GET",
+      "path": "/services/details/{type}/{id}",
+      "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
+      "line": 8032,
+      "needle": "@Path(\"/details/{type}/{id}\")"
     }
   }
 }
