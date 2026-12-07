@@ -2,8 +2,8 @@ package org.starexec.servlets;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
-import javax.servlet.ServletContextEvent;
-import javax.servlet.ServletContextListener;
+import jakarta.servlet.ServletContextEvent;
+import jakarta.servlet.ServletContextListener;
 import org.starexec.app.RESTServices;
 import org.starexec.logger.StarLogger;
 

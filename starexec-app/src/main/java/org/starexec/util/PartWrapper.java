@@ -5,7 +5,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
-import javax.servlet.http.Part;
+import jakarta.servlet.http.Part;
 import org.apache.commons.io.IOUtils;
 
 public class PartWrapper {

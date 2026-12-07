@@ -7,7 +7,7 @@ import static org.mockito.Mockito.mock;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;

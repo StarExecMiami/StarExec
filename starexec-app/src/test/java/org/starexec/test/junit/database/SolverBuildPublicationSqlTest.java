@@ -27,10 +27,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipInputStream;
-import javax.servlet.ServletOutputStream;
-import javax.servlet.WriteListener;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.WriteListener;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -634,7 +634,7 @@ class SolverBuildPublicationSqlTest {
             else Files.createLink(file, outside);
         }
         Files.setPosixFilePermissions(logs, PosixFilePermissions.fromString("r-xr-xr-x"));
-        assertThrows(javax.ws.rs.WebApplicationException.class, () -> readRestBuildLog(user));
+        assertThrows(jakarta.ws.rs.WebApplicationException.class, () -> readRestBuildLog(user));
         unchangedSource();
     }
 
@@ -657,7 +657,7 @@ class SolverBuildPublicationSqlTest {
             execute(connection, "UPDATE starexec.solvers SET deleted=true WHERE id=?", solver);
         if (condition.equals("pointer"))
             execute(connection, "UPDATE starexec.solvers SET build_output_artifact_id=NULL WHERE id=?", solver);
-        var refused = assertThrows(javax.ws.rs.WebApplicationException.class, () -> readRestBuildLog(user));
+        var refused = assertThrows(jakarta.ws.rs.WebApplicationException.class, () -> readRestBuildLog(user));
         assertEquals("not available", refused.getResponse().getEntity());
         unchangedSource();
     }
@@ -671,7 +671,7 @@ class SolverBuildPublicationSqlTest {
         else Files.delete(log);
         assertTrue(recordFailure());
         if (empty) assertEquals("", readRestBuildLog(user));
-        else assertThrows(javax.ws.rs.WebApplicationException.class, () -> readRestBuildLog(user));
+        else assertThrows(jakarta.ws.rs.WebApplicationException.class, () -> readRestBuildLog(user));
         assertEquals("original source", Files.readString(source.resolve("starexec_build")));
     }
 

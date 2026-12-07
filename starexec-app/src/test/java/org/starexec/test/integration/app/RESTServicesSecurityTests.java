@@ -7,8 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import javax.servlet.http.HttpServletResponse;
-import javax.ws.rs.core.Response;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.ws.rs.core.Response;
 import org.junit.jupiter.api.Assertions;
 import org.mockito.Mockito;
 import org.starexec.app.RESTServices;
@@ -482,13 +482,13 @@ public class RESTServicesSecurityTests extends TestSequence {
         }
     }
 
-    private javax.servlet.http.HttpServletRequest getMockRequestWithBody(int userId, Object body) {
+    private jakarta.servlet.http.HttpServletRequest getMockRequestWithBody(int userId, Object body) {
         try {
-            javax.servlet.http.HttpServletRequest request = TestUtil.getMockHttpRequest(userId);
+            jakarta.servlet.http.HttpServletRequest request = TestUtil.getMockHttpRequest(userId);
             String json = new Gson().toJson(body);
             java.io.InputStream bais =
                     new java.io.ByteArrayInputStream(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            javax.servlet.ServletInputStream sis = new javax.servlet.ServletInputStream() {
+            jakarta.servlet.ServletInputStream sis = new jakarta.servlet.ServletInputStream() {
                 @Override
                 public int read() throws java.io.IOException {
                     return bais.read();
@@ -505,7 +505,7 @@ public class RESTServicesSecurityTests extends TestSequence {
                 }
 
                 @Override
-                public void setReadListener(javax.servlet.ReadListener readListener) {}
+                public void setReadListener(jakarta.servlet.ReadListener readListener) {}
             };
             org.mockito.Mockito.when(request.getInputStream()).thenReturn(sis);
             return request;

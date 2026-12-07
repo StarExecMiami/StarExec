@@ -7,7 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 
 import java.lang.reflect.Method;
 import java.util.HashMap;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;

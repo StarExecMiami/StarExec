@@ -2,7 +2,7 @@ package org.starexec.test.junit.util.matrixView;
 
 import static org.junit.jupiter.api.Assertions.fail;
 
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;

@@ -3,9 +3,9 @@ package org.starexec.app;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import javax.servlet.*;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.*;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.starexec.logger.StarLogger;
 import org.starexec.util.CsrfUtil;
 
@@ -129,7 +129,7 @@ public class CsrfFilter implements Filter {
     }
 
     private String getSessionToken(HttpServletRequest request) {
-        javax.servlet.http.HttpSession session = request.getSession(false);
+        jakarta.servlet.http.HttpSession session = request.getSession(false);
         if (session == null) return null;
         return (String) session.getAttribute(CsrfUtil.CSRF_TOKEN_ATTR);
     }

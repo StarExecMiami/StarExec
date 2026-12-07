@@ -18,8 +18,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import javax.imageio.ImageIO;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
@@ -66,7 +66,7 @@ public class UploadPictureTest {
             session.when(() -> SessionUtil.getUserId(request)).thenReturn(5);
             util.when(() -> Util.parseMultipartRequest(request)).thenReturn(form);
             util.when(() -> Util.createEncodedCookie(any(), any()))
-                    .thenAnswer(inv -> new javax.servlet.http.Cookie(inv.getArgument(0), "msg"));
+                    .thenAnswer(inv -> new jakarta.servlet.http.Cookie(inv.getArgument(0), "msg"));
             util.when(() -> Util.docRoot(any())).thenAnswer(inv -> "/" + inv.getArgument(0));
             picSec.when(() -> PictureSecurity.canChangePicture("user", 5, 5)).thenReturn(true);
             picFiles.when(() -> PictureFiles.original("user", 5)).thenReturn(originalPath.toFile());

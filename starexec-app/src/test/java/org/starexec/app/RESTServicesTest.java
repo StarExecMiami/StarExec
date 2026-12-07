@@ -18,8 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
-import javax.servlet.http.HttpServletRequest;
-import javax.ws.rs.Path;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.Path;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -813,7 +813,7 @@ public class RESTServicesTest {
         HttpServletRequest req = Mockito.mock(HttpServletRequest.class);
         byte[] body =
                 "{\"attribute\":\"pairquota\",\"value\":\"250\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        Mockito.when(req.getInputStream()).thenReturn(new javax.servlet.ServletInputStream() {
+        Mockito.when(req.getInputStream()).thenReturn(new jakarta.servlet.ServletInputStream() {
             private int idx = 0;
 
             @Override
@@ -827,7 +827,7 @@ public class RESTServicesTest {
             }
 
             @Override
-            public void setReadListener(javax.servlet.ReadListener readListener) {}
+            public void setReadListener(jakarta.servlet.ReadListener readListener) {}
 
             @Override
             public int read() {

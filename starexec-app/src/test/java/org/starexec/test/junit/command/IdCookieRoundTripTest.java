@@ -3,7 +3,7 @@ package org.starexec.test.junit.command;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import javax.servlet.http.Cookie;
+import jakarta.servlet.http.Cookie;
 import org.apache.http.Header;
 import org.apache.http.message.BasicHeader;
 import org.apache.tomcat.util.http.Rfc6265CookieProcessor;
