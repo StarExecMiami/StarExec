@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Database connection stalls under load**: `Common.getConnection` and `Common.safeClose(Connection)` no longer share a class-wide lock. A request waiting on an exhausted connection pool held that lock and blocked every other request from returning its connection, so borrows stalled for the pool's full wait time and failed. The connection counters are now atomic, and `Common.safeClose(Statement)` no longer takes that lock either.
+- **Upload hardening**: A configuration upload now checks that the resolved file is directly inside the solver's `bin` directory before writing it, instead of relying only on the name pattern. The solver upload's validation status cookie now carries the HttpOnly flag, the application path and the Secure setting, like every other application cookie.
 - **Pairs with a deleted benchmark**: A pending pair whose benchmark was deleted is marked as a failed submission ("missing solver or benchmark") instead of starting a worker that fails with a run script error.
 
 ### Documentation
