@@ -1,5 +1,5 @@
 {
-  "resolved_at_commit": "41fdf2bd1b78d7c3785ce4253a82529649af66d3",
+  "resolved_at_commit": "28a0ca0bd33ada8b3006018acc9b4d964c658293",
   "endpoints": {
     "login": {
       "method": "POST",
@@ -909,7 +909,7 @@
       "method": "-",
       "path": "pid,sid,hier,clear",
       "file": "starexec-app/src/main/java/org/starexec/servlets/BenchmarkProcessor.java",
-      "line": 40,
+      "line": 36,
       "needle": "private static final String CLEAR_OLD = \"clear\";"
     },
     "process_benchmarks_status": {
