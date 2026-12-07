@@ -14,9 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Job creation reads each space once**: Building the pairs of a job asked the database for the space of every pair. A job of 80,000 pairs made 80,000 identical lookups before its first pair was stored; it now makes one per space.
 - **Job page counts**: The solver summary no longer counts all of a job's pairs for a debug message that is not written, and the pairs-by-configuration table counts its pairs once per redraw instead of twice when nothing is being searched for.
 - **Ephemeral pod overhead**: A pair's pod no longer lists the solver directory on shared storage unless `STAREXEC_JOBSCRIPT_DEBUG=1`, and no longer cleans its discarded working directory after the final stage, so the worker is released sooner. Private-mount executions are unchanged.
+- **Output encoding**: HTML, attribute and JavaScript encoding now use the OWASP Java Encoder instead of ESAPI. Pages render the same text; the page source spells some characters differently (`&#39;` instead of `&#x27;`) and no longer encodes characters that need no encoding, such as spaces and parentheses.
 - **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
 
 ### Removed
+- Removed ESAPI, AntiSamy and their configuration files (`ESAPI.properties`, `validation.properties`, `esapi/`). Only three ESAPI encoder calls were in use; this also drops `xercesImpl` and commons-fileupload 1.x from the WAR.
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed
