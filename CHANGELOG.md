@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed the unused `commons-jxpath` dependency and the Travis CI configuration, which built a branch that no longer exists.
 
 ### Fixed
+- **Database connection stalls under load**: `Common.getConnection` and `Common.safeClose(Connection)` no longer share a class-wide lock. A request waiting on an exhausted connection pool held that lock and blocked every other request from returning its connection, so borrows stalled for the pool's full wait time and failed. The connection counters are now atomic.
 - **Pairs with a deleted benchmark**: A pending pair whose benchmark was deleted is marked as a failed submission ("missing solver or benchmark") instead of starting a worker that fails with a run script error.
 
 ### Documentation
