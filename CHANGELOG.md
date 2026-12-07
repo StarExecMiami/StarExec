@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Job creation reads each space once**: Building the pairs of a job asked the database for the space of every pair. A job of 80,000 pairs made 80,000 identical lookups before its first pair was stored; it now makes one per space.
 - **Job page counts**: The solver summary no longer counts all of a job's pairs for a debug message that is not written, and the pairs-by-configuration table counts its pairs once per redraw instead of twice when nothing is being searched for.
 - **Ephemeral pod overhead**: A pair's pod no longer lists the solver directory on shared storage unless `STAREXEC_JOBSCRIPT_DEBUG=1`, and no longer cleans its discarded working directory after the final stage, so the worker is released sooner. Private-mount executions are unchanged.
+- **Test framework**: Upgraded JUnit Jupiter from 5.10.1 to 5.14.5 and the JUnit Platform from 1.10.1 to 1.14.5, the last 5.x line.
 - **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
 
 ### Removed
