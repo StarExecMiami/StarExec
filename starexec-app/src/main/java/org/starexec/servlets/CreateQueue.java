@@ -126,6 +126,10 @@ public class CreateQueue extends HttpServlet {
         try {
             int userId = SessionUtil.getUserId(request);
             String queueName = request.getParameter(name);
+            // doPost stores the name with a ".q" suffix, so the stored name must be valid.
+            if (queueName == null || !Validator.isValidQueueName(queueName + ".q")) {
+                return new ValidatorStatusCode(false, "The queue name is not valid");
+            }
             if (!Validator.isValidPosInteger(request.getParameter(maxCpuTimeout))
                     || !Validator.isValidPosInteger(request.getParameter(maxWallTimeout))) {
                 return new ValidatorStatusCode(false, "Timeouts need to be valid integers");

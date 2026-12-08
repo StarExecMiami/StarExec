@@ -64,7 +64,7 @@ public class OARBackend implements Backend {
     @Override
     public boolean killPair(int execId) {
         try {
-            Util.executeCommand("oardel " + execId);
+            Util.executeCommand(new String[] {"oardel", String.valueOf(execId)});
             return true;
         } catch (Exception e) {
             return false;
@@ -98,7 +98,7 @@ public class OARBackend implements Backend {
     @Override
     public String[] getWorkerNodes() {
         try {
-            String nodes = Util.executeCommand("oarnodes -l");
+            String nodes = Util.executeCommand(new String[] {"oarnodes", "-l"});
             return nodes.split(System.getProperty("line.separator"));
         } catch (Exception e) {
             log.error(e.getMessage(), e);
@@ -109,7 +109,7 @@ public class OARBackend implements Backend {
     @Override
     public String[] getQueues() {
         try {
-            String queues = Util.executeCommand("oarnotify -l");
+            String queues = Util.executeCommand(new String[] {"oarnotify", "-l"});
             String[] lines = queues.split(System.getProperty("line.separator"));
             List<String> names = new ArrayList<>();
             for (int i = 0; i < lines.length; i += 4) {
@@ -127,7 +127,7 @@ public class OARBackend implements Backend {
     @Override
     public Map<String, String> getNodeQueueAssociations() {
         try {
-            String json = Util.executeCommand("oarnodes -J");
+            String json = Util.executeCommand(new String[] {"oarnodes", "-J"});
             JsonObject object = JsonParser.parseString(json).getAsJsonObject();
             HashMap<String, String> nodesToQueues = new HashMap<>();
             for (Entry<String, JsonElement> s : object.entrySet()) {
@@ -162,7 +162,7 @@ public class OARBackend implements Backend {
             Util.executeCommand(new String[] {
                 "oarnodesetting", "--sql", "queue='" + queueName + "'", "-p", "queue=null",
             });
-            Util.executeCommand("oarnotify --remove_queue " + queueName);
+            Util.executeCommand(new String[] {"oarnotify", "--remove_queue", queueName});
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
@@ -171,7 +171,9 @@ public class OARBackend implements Backend {
     @Override
     public boolean createQueue(String newQueueName, String[] nodeNames, String[] sourceQueueNames) {
         try {
-            Util.executeCommand("oarnotify --add_queue " + newQueueName + ",1,oar_sched_gantt_with_timesharing");
+            Util.executeCommand(new String[] {
+                "oarnotify", "--add_queue", newQueueName + ",1,oar_sched_gantt_with_timesharing",
+            });
             moveNodes(newQueueName, nodeNames, sourceQueueNames);
             return true;
         } catch (Exception e) {
@@ -212,7 +214,7 @@ public class OARBackend implements Backend {
     @Override
     public Set<Integer> getActiveExecutionIds() throws IOException {
         try {
-            String json = Util.executeCommand("oarstat -J");
+            String json = Util.executeCommand(new String[] {"oarstat", "-J"});
             JsonObject object = JsonParser.parseString(json).getAsJsonObject();
             Set<Integer> ids = new HashSet<>();
             for (Entry<String, JsonElement> s : object.entrySet()) {
