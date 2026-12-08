@@ -708,7 +708,7 @@ public class Download extends HttpServlet {
         // If the user can actually see the job the pair is apart of
         log.debug("confirmed user can download job = " + jobId);
         log.debug("since: " + since);
-        Boolean jobCopiesBackIncrementally = Jobs.doesJobCopyBackIncrementally(jobId);
+        boolean jobCopiesBackIncrementally = Jobs.doesJobCopyBackIncrementally(jobId);
         final String baseName = "Job" + String.valueOf(jobId) + "_output";
 
         // if we only want the new job pairs
@@ -1063,7 +1063,7 @@ public class Download extends HttpServlet {
                 success = handleBenchmark(b, response);
             } else if (request.getParameter(PARAM_TYPE).equals(R.PAIR_OUTPUT)) {
                 log.debug(methodName, "Handling " + R.PAIR_OUTPUT);
-                Boolean longPath = Boolean.parseBoolean(request.getParameter("longpath"));
+                boolean longPath = Boolean.parseBoolean(request.getParameter("longpath"));
                 log.debug("Long path value = " + longPath);
                 int id = Integer.parseInt(request.getParameter(PARAM_ID));
                 shortName = "Pair_" + id;
@@ -1117,11 +1117,11 @@ public class Download extends HttpServlet {
                 // this next condition is for the CSV file
             } else if (request.getParameter(PARAM_TYPE).equals(R.JOB)) {
                 log.debug(methodName, "Handling " + R.JOB);
-                Integer jobId = Integer.parseInt(request.getParameter(PARAM_ID));
+                int jobId = Integer.parseInt(request.getParameter(PARAM_ID));
 
                 final String getCompletedParam = "getcompleted";
                 String getCompleted = request.getParameter(getCompletedParam);
-                Boolean complete = false;
+                boolean complete = false;
                 if (getCompleted != null) {
                     log.debug(methodName, getCompleted + " was present.");
                     complete = Boolean.parseBoolean(getCompleted);
@@ -1129,7 +1129,7 @@ public class Download extends HttpServlet {
 
                 final String returnIdsParam = "returnids";
                 String returnids = request.getParameter(returnIdsParam);
-                Boolean ids = false;
+                boolean ids = false;
                 if (returnids != null) {
                     log.debug(methodName, returnIdsParam + " was present.");
                     ids = Boolean.parseBoolean(returnids);
@@ -1195,7 +1195,7 @@ public class Download extends HttpServlet {
                     shortName = "Processor";
                     response.addHeader("Content-Disposition", "attachment; filename=" + shortName + ".zip");
 
-                    final Integer id = Integer.parseInt(request.getParameter(PARAM_ID));
+                    final int id = Integer.parseInt(request.getParameter(PARAM_ID));
                     final ProcessorType type = ProcessorType.valueOf(
                             request.getParameter("procClass").toUpperCase());
                     log.debug(methodName, "download request is for " + type.toString());

@@ -2398,7 +2398,7 @@ public class RESTServices {
         }
         User requester = SessionUtil.getUser(request);
         Permission perm = Permissions.get(userid, spaceId);
-        Integer parentId = Spaces.getParentSpace(spaceId);
+        int parentId = Spaces.getParentSpace(spaceId);
         boolean isCommunity = parentId == 1;
 
         return limitGson.toJson(new RESTHelpers.PermissionDetails(perm, requester, isCommunity));
@@ -6689,7 +6689,7 @@ public class RESTServices {
 
         String processorString = "";
         Benchmark b = Benchmarks.get(benchId);
-        final Integer benchType = type;
+        final int benchType = type;
         // means we need to reprocess this benchmark
         if (b.getType() == null || b.getType().getId() != type) {
             log.debug("executing new processor on benchmark");

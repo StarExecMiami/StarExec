@@ -157,7 +157,7 @@ public class CreateJob extends HttpServlet {
     public static ValidatorStatusCode isValid(
             int userId, int queueId, Integer cpuLimit, Integer wallclockLimit, Integer preProcId, Integer postProcId) {
         List<Queue> userQueues = Queues.getUserQueues(userId);
-        Boolean queueFound = false;
+        boolean queueFound = false;
         for (Queue queue : userQueues) {
             if (queue.getId() == queueId) {
                 queueFound = true;
@@ -620,7 +620,7 @@ public class CreateJob extends HttpServlet {
                 return new ValidatorStatusCode(false, "The given queue ID needs to be a valid integer");
             }
             // Make sure the queue is a valid selection and user has access to it
-            Integer queueId = Integer.parseInt(request.getParameter(workerQueue));
+            int queueId = Integer.parseInt(request.getParameter(workerQueue));
             // Ensure the job description is valid. It is optional (docs/API_GUIDE.md): StarexecCommand sends an
             // empty one by default, and an absent or blank one is stored the same way.
             if (Util.paramExists(description, request)

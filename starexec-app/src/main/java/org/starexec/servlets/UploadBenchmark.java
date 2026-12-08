@@ -91,7 +91,7 @@ public class UploadBenchmark extends HttpServlet {
             // If the request is valid to act on...
             if (status.isSuccess()) {
                 Integer spaceId = Integer.parseInt((String) form.get(SPACE_ID));
-                Integer userId = SessionUtil.getUserId(request);
+                int userId = SessionUtil.getUserId(request);
 
                 // Use new async pattern: save file and enqueue job
                 long jobId = handleUploadRequestAsync(form, userId, spaceId);
