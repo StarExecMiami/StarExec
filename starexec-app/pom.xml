@@ -76,11 +76,6 @@
             <version>1.5</version>
         </dependency>
         <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-fileupload2-javax</artifactId>
-            <version>2.0.0-M5</version>
-        </dependency>
-        <dependency>
             <groupId>commons-io</groupId>
             <artifactId>commons-io</artifactId>
             <version>2.21.0</version>
@@ -189,23 +184,11 @@
             <version>1.6.2</version>
         </dependency>
 
-        <!-- ESAPI -->
+        <!-- OWASP Java Encoder: contextual output encoding (GeneralSecurity) -->
         <dependency>
-            <groupId>org.owasp.esapi</groupId>
-            <artifactId>esapi</artifactId>
-            <version>${esapi.version}</version>
-        </dependency>
-        <!-- Exclude slf4j-simple pulled transitively via antisamy to avoid multiple SLF4J bindings -->
-        <dependency>
-            <groupId>org.owasp.antisamy</groupId>
-            <artifactId>antisamy</artifactId>
-            <version>1.7.8</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.slf4j</groupId>
-                    <artifactId>slf4j-simple</artifactId>
-                </exclusion>
-            </exclusions>
+            <groupId>org.owasp.encoder</groupId>
+            <artifactId>encoder</artifactId>
+            <version>${owasp-encoder.version}</version>
         </dependency>
 
         <!-- BCrypt for secure password hashing -->
@@ -258,12 +241,6 @@
             <version>4.2.0</version>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>org.seleniumhq.selenium</groupId>
-            <artifactId>htmlunit-driver</artifactId>
-            <version>4.7.2</version>
-            <scope>test</scope>
-        </dependency>
 
         <!-- JAX-RS for REST services -->
         <dependency>
@@ -294,20 +271,6 @@
             <version>${tomcat.version}</version>
         </dependency>
 
-        <!-- File upload -->
-        <dependency>
-            <groupId>org.apache.tomcat</groupId>
-            <artifactId>tomcat-util</artifactId>
-            <version>${tomcat.version}</version>
-        </dependency>
-
-        <!-- PostConstruct annotation -->
-        <dependency>
-            <groupId>javax.annotation</groupId>
-            <artifactId>javax.annotation-api</artifactId>
-            <version>1.3.2</version>
-        </dependency>
-
         <!-- Catalina connector for Tomcat -->
         <dependency>
             <groupId>org.apache.tomcat</groupId>
@@ -316,17 +279,20 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Jasper for JSP compilation (included in WAR so JSPs can be compiled at runtime) -->
+        <!-- Jasper and the Eclipse compiler ship with Tomcat (lib/jasper.jar, lib/ecj-*.jar), which
+             compiles the JSPs at runtime. Provided: a copy in the WAR would also bring the Tomcat
+             servlet, JSP and EL API jars into WEB-INF/lib. -->
         <dependency>
             <groupId>org.apache.tomcat</groupId>
             <artifactId>tomcat-jasper</artifactId>
             <version>${tomcat.version}</version>
+            <scope>provided</scope>
         </dependency>
-        <!-- Eclipse compiler for JSP/annotation compilation -->
         <dependency>
             <groupId>org.eclipse.jdt</groupId>
             <artifactId>ecj</artifactId>
             <version>3.26.0</version>
+            <scope>provided</scope>
         </dependency>
 
         <!-- Dependencia para el cliente Docker/Podman -->
@@ -344,14 +310,6 @@
             <groupId>com.github.docker-java</groupId>
             <artifactId>docker-java-transport-httpclient5</artifactId>
             <version>${docker-java.version}</version>
-        </dependency>
-
-        <!-- Selenium for test framework ResourceLoader -->
-        <dependency>
-            <groupId>org.seleniumhq.selenium</groupId>
-            <artifactId>selenium-java</artifactId>
-            <version>4.15.0</version>
-            <scope>test</scope>
         </dependency>
 
     </dependencies>
@@ -588,8 +546,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.11.0</version>
                 <configuration>
-                    <source>${maven.compiler.source}</source>
-                    <target>${maven.compiler.target}</target>
+                    <release>${maven.compiler.release}</release>
                 </configuration>
             </plugin>
             <plugin>
@@ -633,6 +590,13 @@
                                         <exclude>META-INF/*.SF</exclude>
                                         <exclude>META-INF/*.DSA</exclude>
                                         <exclude>META-INF/*.RSA</exclude>
+                                        <!-- Container APIs: the command-line client runs outside any
+                                             servlet container and only uses compile-time constants
+                                             from javax.servlet. -->
+                                        <exclude>javax/servlet/**</exclude>
+                                        <exclude>javax/ws/rs/**</exclude>
+                                        <exclude>org/apache/jasper/**</exclude>
+                                        <exclude>org/apache/tomcat/**</exclude>
                                     </excludes>
                                 </filter>
                             </filters>
