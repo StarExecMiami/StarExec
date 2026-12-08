@@ -1,0 +1,42 @@
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 http://maven.apache.org/xsd/assembly-2.2.0.xsd">
+    <!-- StarexecCommand.jar: the command-line client as a runnable jar. It is built from the
+         compiled classes and the unpacked runtime dependencies, not from the WAR, so the
+         classes sit at the jar root where `java -jar` looks for them. -->
+    <id>starexeccommand-jar</id>
+    <formats>
+        <format>jar</format>
+    </formats>
+    <includeBaseDirectory>false</includeBaseDirectory>
+
+    <fileSets>
+        <fileSet>
+            <directory>${project.build.outputDirectory}</directory>
+            <outputDirectory>/</outputDirectory>
+        </fileSet>
+    </fileSets>
+
+    <dependencySets>
+        <dependencySet>
+            <outputDirectory>/</outputDirectory>
+            <useProjectArtifact>false</useProjectArtifact>
+            <unpack>true</unpack>
+            <scope>runtime</scope>
+            <unpackOptions>
+                <excludes>
+                    <!-- Signatures of the unpacked jars no longer match the merged jar. -->
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <!-- Container APIs: the command-line client runs outside any servlet
+                         container and only uses compile-time constants from javax.servlet. -->
+                    <exclude>javax/servlet/**</exclude>
+                    <exclude>javax/ws/rs/**</exclude>
+                    <exclude>org/apache/jasper/**</exclude>
+                    <exclude>org/apache/tomcat/**</exclude>
+                </excludes>
+            </unpackOptions>
+        </dependencySet>
+    </dependencySets>
+</assembly>
