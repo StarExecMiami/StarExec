@@ -1279,6 +1279,405 @@
       "line": 204,
       "needle": "Mail.sendCommunityRequest(newUser, comReq);",
       "note": "so a leader must exist before the registrant verifies (c01.run_registration)"
+    },
+    "jsp_public_password_reset": {
+      "method": "GET",
+      "path": "/public/password_reset.jsp",
+      "file": "starexec-app/src/main/webapp/public/password_reset.jsp",
+      "line": 1,
+      "needle": "<%@page import=\"org.starexec.constants.DB, org.starexec.util.CsrfUtil\" %>"
+    },
+    "jsp_public_registration": {
+      "method": "GET",
+      "path": "/public/registration.jsp",
+      "file": "starexec-app/src/main/webapp/public/registration.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_batchJob": {
+      "method": "GET",
+      "path": "/secure/add/batchJob.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/batchJob.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_batchSpace": {
+      "method": "GET",
+      "path": "/secure/add/batchSpace.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/batchSpace.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_benchmarks": {
+      "method": "GET",
+      "path": "/secure/add/benchmarks.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/benchmarks.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_configuration": {
+      "method": "GET",
+      "path": "/secure/add/configuration.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/configuration.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_job": {
+      "method": "GET",
+      "path": "/secure/add/job.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/job.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_jobPairs": {
+      "method": "GET",
+      "path": "/secure/add/jobPairs.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/jobPairs.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_picture": {
+      "method": "GET",
+      "path": "/secure/add/picture.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/picture.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_quickJob": {
+      "method": "GET",
+      "path": "/secure/add/quickJob.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/quickJob.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_solver": {
+      "method": "GET",
+      "path": "/secure/add/solver.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/solver.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_add_space": {
+      "method": "GET",
+      "path": "/secure/add/space.jsp",
+      "file": "starexec-app/src/main/webapp/secure/add/space.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_admin_addUser": {
+      "method": "GET",
+      "path": "/secure/admin/addUser.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/addUser.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_admin_assocCommunity": {
+      "method": "GET",
+      "path": "/secure/admin/assocCommunity.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/assocCommunity.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_admin_cluster": {
+      "method": "GET",
+      "path": "/secure/admin/cluster.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/cluster.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\" %>"
+    },
+    "jsp_secure_admin_community": {
+      "method": "GET",
+      "path": "/secure/admin/community.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/community.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_admin_job": {
+      "method": "GET",
+      "path": "/secure/admin/job.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/job.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_admin_logging": {
+      "method": "GET",
+      "path": "/secure/admin/logging.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/logging.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\" %>"
+    },
+    "jsp_secure_admin_moveNodes": {
+      "method": "GET",
+      "path": "/secure/admin/moveNodes.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/moveNodes.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_admin_permissions": {
+      "method": "GET",
+      "path": "/secure/admin/permissions.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/permissions.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_admin_queue": {
+      "method": "GET",
+      "path": "/secure/admin/queue.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/queue.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_admin_starexec": {
+      "method": "GET",
+      "path": "/secure/admin/starexec.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/starexec.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_admin_user": {
+      "method": "GET",
+      "path": "/secure/admin/user.jsp",
+      "file": "starexec-app/src/main/webapp/secure/admin/user.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\" %>"
+    },
+    "jsp_secure_details_benchmark": {
+      "method": "GET",
+      "path": "/secure/details/benchmark.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/benchmark.jsp",
+      "line": 1,
+      "needle": "<%@page import=\"org.starexec.constants.R, org.starexec.data.to.enums.Primitive\" %>"
+    },
+    "jsp_secure_details_configuration": {
+      "method": "GET",
+      "path": "/secure/details/configuration.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/configuration.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_job": {
+      "method": "GET",
+      "path": "/secure/details/job.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/job.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_jobAttributes": {
+      "method": "GET",
+      "path": "/secure/details/jobAttributes.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/jobAttributes.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_jobMatrixView": {
+      "method": "GET",
+      "path": "/secure/details/jobMatrixView.jsp",
+      "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
+      "line": 87,
+      "needle": "<url-pattern>/secure/details/jobMatrixView.jsp</url-pattern>"
+    },
+    "jsp_secure_details_jobPanelView": {
+      "method": "GET",
+      "path": "/secure/details/jobPanelView.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/jobPanelView.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_pair": {
+      "method": "GET",
+      "path": "/secure/details/pair.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/pair.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_pairsInSpace": {
+      "method": "GET",
+      "path": "/secure/details/pairsInSpace.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/pairsInSpace.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_recycleBin": {
+      "method": "GET",
+      "path": "/secure/details/recycleBin.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/recycleBin.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_solver": {
+      "method": "GET",
+      "path": "/secure/details/solver.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/solver.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_solverComparison": {
+      "method": "GET",
+      "path": "/secure/details/solverComparison.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/solverComparison.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_solverconfigs": {
+      "method": "GET",
+      "path": "/secure/details/solverconfigs.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/solverconfigs.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_uploadStatus": {
+      "method": "GET",
+      "path": "/secure/details/uploadStatus.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/uploadStatus.jsp",
+      "line": 1,
+      "needle": "<%@page import=\"org.starexec.data.database.Uploads\" %>"
+    },
+    "jsp_secure_details_user": {
+      "method": "GET",
+      "path": "/secure/details/user.jsp",
+      "file": "starexec-app/src/main/webapp/secure/details/user.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_account": {
+      "method": "GET",
+      "path": "/secure/edit/account.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/account.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_benchmark": {
+      "method": "GET",
+      "path": "/secure/edit/benchmark.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/benchmark.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_community": {
+      "method": "GET",
+      "path": "/secure/edit/community.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/community.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_configuration": {
+      "method": "GET",
+      "path": "/secure/edit/configuration.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/configuration.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_defaultPrimitive": {
+      "method": "GET",
+      "path": "/secure/edit/defaultPrimitive.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/defaultPrimitive.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_processBenchmarks": {
+      "method": "GET",
+      "path": "/secure/edit/processBenchmarks.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/processBenchmarks.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_processor": {
+      "method": "GET",
+      "path": "/secure/edit/processor.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/processor.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_resubmitPairs": {
+      "method": "GET",
+      "path": "/secure/edit/resubmitPairs.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/resubmitPairs.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_solver": {
+      "method": "GET",
+      "path": "/secure/edit/solver.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/solver.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_space": {
+      "method": "GET",
+      "path": "/secure/edit/space.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/space.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_edit_spacePermissions": {
+      "method": "GET",
+      "path": "/secure/edit/spacePermissions.jsp",
+      "file": "starexec-app/src/main/webapp/secure/edit/spacePermissions.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_explore_cluster": {
+      "method": "GET",
+      "path": "/secure/explore/cluster.jsp",
+      "file": "starexec-app/src/main/webapp/secure/explore/cluster.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\" %>"
+    },
+    "jsp_secure_explore_communities": {
+      "method": "GET",
+      "path": "/secure/explore/communities.jsp",
+      "file": "starexec-app/src/main/webapp/secure/explore/communities.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_explore_reports": {
+      "method": "GET",
+      "path": "/secure/explore/reports.jsp",
+      "file": "starexec-app/src/main/webapp/secure/explore/reports.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_explore_spaces": {
+      "method": "GET",
+      "path": "/secure/explore/spaces.jsp",
+      "file": "starexec-app/src/main/webapp/secure/explore/spaces.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_explore_statistics": {
+      "method": "GET",
+      "path": "/secure/explore/statistics.jsp",
+      "file": "starexec-app/src/main/webapp/secure/explore/statistics.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\" %>"
+    },
+    "jsp_secure_help": {
+      "method": "GET",
+      "path": "/secure/help.jsp",
+      "file": "starexec-app/src/main/webapp/secure/help.jsp",
+      "line": 1,
+      "needle": "<%@page contentType=\"text/html\" pageEncoding=\"UTF-8\""
+    },
+    "jsp_secure_details_fakewebpage": {
+      "method": "GET",
+      "path": "/secure/details/fakewebpage.jsp",
+      "file": "starexec-app/src/main/webapp/WEB-INF/web.xml",
+      "line": 354,
+      "needle": "<error-code>404</error-code>"
+    },
+    "space_primitives_page": {
+      "method": "POST",
+      "path": "/services/space/{id}/{primType}/pagination/",
+      "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
+      "line": 3609,
+      "needle": "@Path(\"/space/{id}/{primType}/pagination/\")"
+    },
+    "primitive_details_json": {
+      "method": "GET",
+      "path": "/services/details/{type}/{id}",
+      "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
+      "line": 8032,
+      "needle": "@Path(\"/details/{type}/{id}\")"
     }
   }
 }
