@@ -19,7 +19,7 @@
 	}
 %>
 <star:template title="Admin"
-               js="admin/starexec, lib/jquery.dataTables.min, common/heatcolor"
+               js="admin/starexec, common/heatcolor"
                css="common/table, details/shared, explore/common, admin/admin">
 	<div id="actionPanel">
 		<fieldset>
