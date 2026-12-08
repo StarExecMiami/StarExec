@@ -1,5 +1,5 @@
 {
-  "resolved_at_commit": "6fc0e6887c91c8ce054f4a2b6600df9f7b8c6454",
+  "resolved_at_commit": "3a5f07b21fbf78f071530b7bd9d69bae2a85873a",
   "endpoints": {
     "login": {
       "method": "POST",
