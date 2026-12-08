@@ -1,14 +1,5 @@
 package org.starexec.app;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.starexec.util.CsrfUtil;
-
-import javax.servlet.FilterChain;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
-
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -16,6 +7,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.starexec.util.CsrfUtil;
 
 public class CsrfFilterCoverageTest {
 
@@ -54,7 +53,7 @@ public class CsrfFilterCoverageTest {
 
     @Test
     public void formAndJsonServicePostsRequireCsrf() throws Exception {
-        for (String type : new String[]{"application/x-www-form-urlencoded", "application/json"}) {
+        for (String type : new String[] {"application/x-www-form-urlencoded", "application/json"}) {
             setUp();
             when(request.getContentType()).thenReturn(type);
             refused();
@@ -63,7 +62,7 @@ public class CsrfFilterCoverageTest {
 
     @Test
     public void everyStateChangingMethodRequiresCsrf() throws Exception {
-        for (String method : new String[]{"POST", "PUT", "PATCH", "DELETE"}) {
+        for (String method : new String[] {"POST", "PUT", "PATCH", "DELETE"}) {
             setUp();
             when(request.getMethod()).thenReturn(method);
             refused();
@@ -98,7 +97,7 @@ public class CsrfFilterCoverageTest {
 
     @Test
     public void safeMethodsRemainAvailableWithoutCsrf() throws Exception {
-        for (String method : new String[]{"GET", "HEAD", "OPTIONS"}) {
+        for (String method : new String[] {"GET", "HEAD", "OPTIONS"}) {
             setUp();
             when(request.getMethod()).thenReturn(method);
             allowed();
@@ -119,8 +118,10 @@ public class CsrfFilterCoverageTest {
 
     @Test
     public void servletMappingDeterminesProtectionAfterContainerNormalization() throws Exception {
-        for (String uri : new String[]{"/starexec/services;segment/jobs/notifications/subscribe",
-                "/starexec/%73ervices/jobs/notifications/subscribe"}) {
+        for (String uri : new String[] {
+            "/starexec/services;segment/jobs/notifications/subscribe",
+            "/starexec/%73ervices/jobs/notifications/subscribe"
+        }) {
             setUp();
             when(request.getRequestURI()).thenReturn(uri);
             refused();
@@ -142,7 +143,7 @@ public class CsrfFilterCoverageTest {
 
     @Test
     public void secureServletsAndRegistrationRemainProtected() throws Exception {
-        for (String path : new String[]{"/secure/add/job", "/public/registration/manager"}) {
+        for (String path : new String[] {"/secure/add/job", "/public/registration/manager"}) {
             setUp();
             when(request.getServletPath()).thenReturn(path);
             when(request.getRequestURI()).thenReturn("/starexec" + path);
@@ -152,7 +153,7 @@ public class CsrfFilterCoverageTest {
 
     @Test
     public void unrelatedPublicAndContainerLoginEndpointsAreUnchanged() throws Exception {
-        for (String path : new String[]{"/public/health/live", "/j_security_check"}) {
+        for (String path : new String[] {"/public/health/live", "/j_security_check"}) {
             setUp();
             when(request.getServletPath()).thenReturn(path);
             when(request.getRequestURI()).thenReturn("/starexec" + path);

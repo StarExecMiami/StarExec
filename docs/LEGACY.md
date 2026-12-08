@@ -111,7 +111,7 @@ mvn clean package
 | Component | Legacy Version | Modern Version | Notes |
 |-----------|---------------|----------------|-------|
 | Java | 7, 8 | 17+ | Upgraded for security/features |
-| Tomcat | 7.0.64 | Tomcat 9.0.124 (WAR) | Deployed as a WAR on Tomcat 9 |
+| Tomcat | 7.0.64 | Tomcat 10.1.62 (WAR) | Deployed as a WAR on Tomcat 10.1; `javax.*` container APIs moved to `jakarta.*` |
 | MySQL | 5.6, 5.7 | PostgreSQL 15+ | Database engine changed |
 | Sass | Ruby Sass | Dart Sass | Ruby Sass deprecated |
 | jQuery | 1.x, 2.x | 3.8.0 | Upgraded (jQuery UI 1.14.2) |
@@ -187,7 +187,7 @@ tomcat.manager.url=http://localhost:8080/manager
 | `db.user` | `STAREXEC_DB_USER` | Direct mapping |
 | `db.password` | `STAREXEC_DB_PASSWORD` | Now supports file reference |
 | `sge.queue` | `STAREXEC_BACKEND_TYPE` | Backend abstracted |
-| `tomcat.home` | N/A | Tomcat 9 (WAR deployment) |
+| `tomcat.home` | N/A | Tomcat 10.1 (WAR deployment) |
 
 ---
 

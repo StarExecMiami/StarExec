@@ -1,12 +1,11 @@
 package org.starexec.servlets;
 
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.starexec.data.database.Common;
 import org.starexec.logger.StarLogger;
-
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import java.io.IOException;
 
 /**
  * Liveness and readiness endpoints for container orchestrators.
@@ -36,46 +35,44 @@ import java.io.IOException;
  * text. The status code carries the signal; the body is a human courtesy.
  */
 public class HealthCheck extends HttpServlet {
-	private static final long serialVersionUID = 1L;
-	private static final StarLogger log = StarLogger.getLogger(HealthCheck.class);
+    private static final long serialVersionUID = 1L;
+    private static final StarLogger log = StarLogger.getLogger(HealthCheck.class);
 
-	/**
-	 * Caps the readiness check below any sane probe timeout. The pool's own
-	 * {@code maxWait} is 10s, which is longer than the probe budget, so the
-	 * validation is bounded here rather than inherited from the pool.
-	 */
-	private static final int DB_PROBE_TIMEOUT_SECONDS = 2;
+    /**
+     * Caps the readiness check below any sane probe timeout. The pool's own
+     * {@code maxWait} is 10s, which is longer than the probe budget, so the
+     * validation is bounded here rather than inherited from the pool.
+     */
+    private static final int DB_PROBE_TIMEOUT_SECONDS = 2;
 
-	@Override
-	protected void doGet(HttpServletRequest request, HttpServletResponse response)
-			throws IOException {
-		final String path = request.getPathInfo() == null ? "" : request.getPathInfo();
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        final String path = request.getPathInfo() == null ? "" : request.getPathInfo();
 
-		response.setContentType("text/plain; charset=UTF-8");
-		// Probes must never be answered from a cache, or the orchestrator is
-		// reading a claim about the past.
-		response.setHeader("Cache-Control", "no-store");
+        response.setContentType("text/plain; charset=UTF-8");
+        // Probes must never be answered from a cache, or the orchestrator is
+        // reading a claim about the past.
+        response.setHeader("Cache-Control", "no-store");
 
-		switch (path) {
-			case "/liveness":
-				respond(response, HttpServletResponse.SC_OK, "alive");
-				break;
-			case "/readiness":
-				if (Common.isDatabaseReachable(DB_PROBE_TIMEOUT_SECONDS)) {
-					respond(response, HttpServletResponse.SC_OK, "ready");
-				} else {
-					log.warn("doGet", "readiness probe failed: database not reachable");
-					respond(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "not ready");
-				}
-				break;
-			default:
-				respond(response, HttpServletResponse.SC_NOT_FOUND, "not found");
-		}
-	}
+        switch (path) {
+            case "/liveness":
+                respond(response, HttpServletResponse.SC_OK, "alive");
+                break;
+            case "/readiness":
+                if (Common.isDatabaseReachable(DB_PROBE_TIMEOUT_SECONDS)) {
+                    respond(response, HttpServletResponse.SC_OK, "ready");
+                } else {
+                    log.warn("doGet", "readiness probe failed: database not reachable");
+                    respond(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "not ready");
+                }
+                break;
+            default:
+                respond(response, HttpServletResponse.SC_NOT_FOUND, "not found");
+        }
+    }
 
-	private static void respond(HttpServletResponse response, int status, String body)
-			throws IOException {
-		response.setStatus(status);
-		response.getWriter().write(body + "\n");
-	}
+    private static void respond(HttpServletResponse response, int status, String body) throws IOException {
+        response.setStatus(status);
+        response.getWriter().write(body + "\n");
+    }
 }

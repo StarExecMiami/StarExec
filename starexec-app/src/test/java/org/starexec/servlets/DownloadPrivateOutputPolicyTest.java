@@ -1,9 +1,20 @@
 package org.starexec.servlets;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.starexec.constants.R;
@@ -15,18 +26,6 @@ import org.starexec.data.to.Job;
 import org.starexec.data.to.JobPair;
 import org.starexec.data.to.User;
 import org.starexec.util.SessionUtil;
-
-import javax.servlet.http.Cookie;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 class DownloadPrivateOutputPolicyTest extends Common {
     private static final String NOT_FOUND = "Output not found.";
@@ -87,8 +86,12 @@ class DownloadPrivateOutputPolicyTest extends Common {
     }
 
     @ParameterizedTest
-    @CsvSource({"since,not-an-integer", "since,2147483648",
-            "lastTimestamp,not-a-long", "lastTimestamp,9223372036854775808"})
+    @CsvSource({
+        "since,not-an-integer",
+        "since,2147483648",
+        "lastTimestamp,not-a-long",
+        "lastTimestamp,9223372036854775808"
+    })
     void malformedIncrementalFiltersAreRejectedBeforeAuthorization(String parameter, String value) throws Exception {
         try (Fixture fixture = new Fixture(R.JOB_OUTPUT, true, true, false)) {
             when(fixture.request.getParameter(parameter)).thenReturn(value);
@@ -132,9 +135,11 @@ class DownloadPrivateOutputPolicyTest extends Common {
     private Failure reject(String type, boolean exists, boolean allowed, boolean sqlFailure, String id, Recheck recheck)
             throws Exception {
         try (Fixture fixture = new Fixture(type, exists, allowed, sqlFailure);
-             MockedStatic<Download> download = mockStatic(Download.class, CALLS_REAL_METHODS)) {
+                MockedStatic<Download> download = mockStatic(Download.class, CALLS_REAL_METHODS)) {
             fixture.recheck = recheck;
-            if (id != null) when(fixture.request.getParameter(type.equals(R.JOB_OUTPUTS) ? "id[]" : "id")).thenReturn(id);
+            if (id != null)
+                when(fixture.request.getParameter(type.equals(R.JOB_OUTPUTS) ? "id[]" : "id"))
+                        .thenReturn(id);
             HttpServletResponse response = mock(HttpServletResponse.class);
             new Download().doGet(fixture.request, response);
             var status = ArgumentCaptor.forClass(Integer.class);
@@ -148,12 +153,19 @@ class DownloadPrivateOutputPolicyTest extends Common {
             if (recheck != Recheck.NONE) verify(response).reset();
             download.verify(Download::newExportDirectory, never());
             fixture.jobs.verify(() -> Jobs.getDirectory(anyInt()), never());
-            return new Failure(status.getValue(), message.getValue(), cookie.getValue().getValue());
+            return new Failure(
+                    status.getValue(), message.getValue(), cookie.getValue().getValue());
         }
     }
 
-    private record Failure(int status, String message, String cookie) { }
-    private enum Recheck { NONE, REVOKED, REMOVED, DATABASE_FAILURE }
+    private record Failure(int status, String message, String cookie) {}
+
+    private enum Recheck {
+        NONE,
+        REVOKED,
+        REMOVED,
+        DATABASE_FAILURE
+    }
 
     static final class Fixture implements AutoCloseable {
         Recheck recheck = Recheck.NONE;
@@ -195,7 +207,8 @@ class DownloadPrivateOutputPolicyTest extends Common {
                 PreparedStatement statement = mock(PreparedStatement.class);
                 ResultSet result = mock(ResultSet.class);
                 boolean target = sql.contains("GetJobById") || sql.contains("GetJobPairById");
-                when(result.next()).thenReturn(!target || exists && (recheck != Recheck.REMOVED || accessReads == 0), false);
+                when(result.next())
+                        .thenReturn(!target || exists && (recheck != Recheck.REMOVED || accessReads == 0), false);
                 when(result.getInt(1)).thenReturn(sql.contains("GetJobPairById") ? 41 : 17);
                 when(result.getLong(1)).thenReturn(granted && visibility ? 1L : 0L);
                 when(result.getBoolean(1)).thenReturn(granted && visibility);

@@ -1,7 +1,18 @@
 package org.starexec.servlets;
 
-import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.File;
+import java.util.HashMap;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.starexec.data.database.Processors;
 import org.starexec.data.to.Permission;
@@ -9,18 +20,6 @@ import org.starexec.util.PartWrapper;
 import org.starexec.util.SessionUtil;
 import org.starexec.util.Util;
 import org.starexec.util.Validator;
-
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import java.io.File;
-import java.util.HashMap;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class ProcessorManagerAuthorizationTest {
     @BeforeAll
@@ -44,14 +43,16 @@ class ProcessorManagerAuthorizationTest {
         form.put("uploadMethod", "local");
         form.put("file", upload);
         try (MockedStatic<Util> util = mockStatic(Util.class);
-             MockedStatic<SessionUtil> session = mockStatic(SessionUtil.class);
-             MockedStatic<Processors> processors = mockStatic(Processors.class)) {
+                MockedStatic<SessionUtil> session = mockStatic(SessionUtil.class);
+                MockedStatic<Processors> processors = mockStatic(Processors.class)) {
             util.when(() -> Util.parseMultipartRequest(request)).thenReturn(form);
             session.when(() -> SessionUtil.getPermission(request, 2)).thenReturn(permission);
             new ProcessorManager().doPost(request, response);
             session.verify(() -> SessionUtil.getPermission(request, 2));
-            verify(response).sendError(HttpServletResponse.SC_FORBIDDEN,
-                    "Only community leaders can add types to their communities");
+            verify(response)
+                    .sendError(
+                            HttpServletResponse.SC_FORBIDDEN,
+                            "Only community leaders can add types to their communities");
             verify(upload, never()).write(any(File.class));
             processors.verifyNoInteractions();
         }

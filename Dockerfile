@@ -219,7 +219,7 @@ RUN if id -u ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi && \
 
 # Set environment variables
 ENV CATALINA_HOME=/opt/tomcat \
-    TOMCAT_VERSION=9.0.124 \
+    TOMCAT_VERSION=10.1.62 \
     JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true -Xms512m -Xmx2048m -XX:+UseG1GC -XX:+UseStringDeduplication" \
     STAREXEC_DATA_DIR=/var/starexec/data \
     STAREXEC_LOG_DIR=/var/log/starexec \
@@ -227,8 +227,8 @@ ENV CATALINA_HOME=/opt/tomcat \
 
 # Download, verify and install Tomcat
 RUN cd /tmp && \
-    curl -fsSL -o tomcat.tar.gz "https://archive.apache.org/dist/tomcat/tomcat-9/v${TOMCAT_VERSION}/bin/apache-tomcat-${TOMCAT_VERSION}.tar.gz" && \
-    curl -fsSL -o tomcat.tar.gz.sha512 "https://archive.apache.org/dist/tomcat/tomcat-9/v${TOMCAT_VERSION}/bin/apache-tomcat-${TOMCAT_VERSION}.tar.gz.sha512" && \
+    curl -fsSL -o tomcat.tar.gz "https://archive.apache.org/dist/tomcat/tomcat-10/v${TOMCAT_VERSION}/bin/apache-tomcat-${TOMCAT_VERSION}.tar.gz" && \
+    curl -fsSL -o tomcat.tar.gz.sha512 "https://archive.apache.org/dist/tomcat/tomcat-10/v${TOMCAT_VERSION}/bin/apache-tomcat-${TOMCAT_VERSION}.tar.gz.sha512" && \
     echo "$(awk '{print $1}' tomcat.tar.gz.sha512)  tomcat.tar.gz" | sha512sum -c - && \
     tar xzf tomcat.tar.gz && \
     mv apache-tomcat-${TOMCAT_VERSION} ${CATALINA_HOME} && \

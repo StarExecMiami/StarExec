@@ -1,7 +1,24 @@
 package org.starexec.test.junit.database;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.core.Response;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.HexFormat;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,24 +37,6 @@ import org.starexec.data.to.Status.StatusCode;
 import org.starexec.data.to.pipelines.JoblineStage;
 import org.starexec.test.util.DatabaseTestSupport;
 import org.starexec.util.SessionUtil;
-
-import javax.servlet.http.HttpServletRequest;
-import javax.ws.rs.core.Response;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.HexFormat;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
 
 /** Real PostgreSQL persistence and REST serialization; job metadata is a controlled fixture. */
 public class ManifestPayloadSqlTest extends Common {
@@ -58,11 +57,20 @@ public class ManifestPayloadSqlTest extends Common {
     @BeforeEach
     public void fixture() throws Exception {
         try (Connection con = Common.getConnection()) {
-            userId = insert(con, "INSERT INTO starexec.users(email,first_name,last_name,institution,created,password,disk_quota,job_pair_quota,disk_size)"
-                    + " VALUES (?,'Manifest','Test','test',now(),'x',10000,100,0) RETURNING id",
+            userId = insert(
+                    con,
+                    "INSERT INTO starexec.users(email,first_name,last_name,institution,created,password,disk_quota,job_pair_quota,disk_size)"
+                            + " VALUES (?,'Manifest','Test','test',now(),'x',10000,100,0) RETURNING id",
                     "manifest-" + UUID.randomUUID() + "@example.invalid");
-            jobId = insert(con, "INSERT INTO starexec.jobs(user_id,name,total_pairs,disk_size) VALUES (?,'manifest-test',1,0) RETURNING id", userId);
-            pairId = insert(con, "INSERT INTO starexec.job_pairs(job_id,status_code,primary_jobpair_data) VALUES (?,?,1) RETURNING id", jobId, COMPLETE);
+            jobId = insert(
+                    con,
+                    "INSERT INTO starexec.jobs(user_id,name,total_pairs,disk_size) VALUES (?,'manifest-test',1,0) RETURNING id",
+                    userId);
+            pairId = insert(
+                    con,
+                    "INSERT INTO starexec.job_pairs(job_id,status_code,primary_jobpair_data) VALUES (?,?,1) RETURNING id",
+                    jobId,
+                    COMPLETE);
         }
         pair = new JobPair();
         pair.setId(pairId);
@@ -128,8 +136,13 @@ public class ManifestPayloadSqlTest extends Common {
         assertFalse(JobPairs.finalizePairManifest(pairId, 1, COMPLETE));
         assertEquals(before, storedRow());
         try (Connection con = Common.getConnection()) {
-            assertThrows(SQLException.class, () -> update(con,
-                    "UPDATE starexec.job_pair_repro_manifests SET manifest_sha256=? WHERE pair_id=?", "0".repeat(64), pairId));
+            assertThrows(
+                    SQLException.class,
+                    () -> update(
+                            con,
+                            "UPDATE starexec.job_pair_repro_manifests SET manifest_sha256=? WHERE pair_id=?",
+                            "0".repeat(64),
+                            pairId));
         }
         assertEquals(before, storedRow());
     }
@@ -155,13 +168,20 @@ public class ManifestPayloadSqlTest extends Common {
         assertTrue(JobPairs.upsertPairManifestCollecting(pairId));
         String original = response(1).get("manifestJson").getAsString();
         try (Connection con = Common.getConnection()) {
-            update(con, "UPDATE starexec.job_pair_repro_manifests SET manifest_json="
-                    + "jsonb_set(manifest_json,'{execution,maxMemory}','9007199254740993'::jsonb) WHERE pair_id=?", pairId);
+            update(
+                    con,
+                    "UPDATE starexec.job_pair_repro_manifests SET manifest_json="
+                            + "jsonb_set(manifest_json,'{execution,maxMemory}','9007199254740993'::jsonb) WHERE pair_id=?",
+                    pairId);
         }
 
         JsonObject result = response(1);
-        assertEquals("9007199254740993", result.getAsJsonObject("manifest")
-                .getAsJsonObject("execution").get("maxMemory").getAsString());
+        assertEquals(
+                "9007199254740993",
+                result.getAsJsonObject("manifest")
+                        .getAsJsonObject("execution")
+                        .get("maxMemory")
+                        .getAsString());
         assertEquals(digest(original), result.get("manifestSha256").getAsString());
         assertFalse(result.get("manifestBytesAvailable").getAsBoolean());
         assertFalse(result.has("manifestJson"));
@@ -175,8 +195,11 @@ public class ManifestPayloadSqlTest extends Common {
         assertTrue(JobPairs.upsertPairManifestCollecting(pairId));
         String original = response(1).get("manifestJson").getAsString();
         try (Connection con = Common.getConnection()) {
-            update(con, "UPDATE starexec.job_pair_repro_manifests SET manifest_json="
-                    + "jsonb_set(manifest_json,'{execution,maxMemory}','9007199254740992.000'::jsonb) WHERE pair_id=?", pairId);
+            update(
+                    con,
+                    "UPDATE starexec.job_pair_repro_manifests SET manifest_json="
+                            + "jsonb_set(manifest_json,'{execution,maxMemory}','9007199254740992.000'::jsonb) WHERE pair_id=?",
+                    pairId);
         }
 
         JsonObject result = response(1);
@@ -208,7 +231,11 @@ public class ManifestPayloadSqlTest extends Common {
     public void rawBytesMatchingTheDigestMustAlsoMatchThePublishedDocument() throws Exception {
         assertTrue(JobPairs.upsertPairManifestCollecting(pairId));
         try (Connection con = Common.getConnection()) {
-            update(con, "UPDATE starexec.job_pair_repro_manifests SET manifest_json=?::jsonb WHERE pair_id=?", legacyPayload(), pairId);
+            update(
+                    con,
+                    "UPDATE starexec.job_pair_repro_manifests SET manifest_json=?::jsonb WHERE pair_id=?",
+                    legacyPayload(),
+                    pairId);
         }
         JsonObject result = response(1);
         assertFalse(result.get("manifestBytesAvailable").getAsBoolean());
@@ -244,8 +271,12 @@ public class ManifestPayloadSqlTest extends Common {
         String replacement = legacyPayload().replace("\"finalized\":true", "\"finalized\":false");
         try (Connection con = Common.getConnection()) {
             // An older binary updates these columns without knowing manifest_payload.
-            update(con, "UPDATE starexec.job_pair_repro_manifests SET manifest_json=?::jsonb,manifest_sha256=? WHERE pair_id=?",
-                    replacement, digest(replacement), pairId);
+            update(
+                    con,
+                    "UPDATE starexec.job_pair_repro_manifests SET manifest_json=?::jsonb,manifest_sha256=? WHERE pair_id=?",
+                    replacement,
+                    digest(replacement),
+                    pairId);
         }
         JsonObject result = response(1);
         assertVerifiable(result);
@@ -266,9 +297,10 @@ public class ManifestPayloadSqlTest extends Common {
         assertTrue(JobPairs.finalizePairManifest(pairId, 1, COMPLETE));
         HttpServletRequest request = mock(HttpServletRequest.class);
         try (MockedStatic<SessionUtil> session = Mockito.mockStatic(SessionUtil.class);
-             MockedStatic<JobSecurity> security = Mockito.mockStatic(JobSecurity.class)) {
+                MockedStatic<JobSecurity> security = Mockito.mockStatic(JobSecurity.class)) {
             session.when(() -> SessionUtil.getUserId(request)).thenReturn(userId);
-            security.when(() -> JobSecurity.canUserSeeJobWithPair(pairId, userId)).thenReturn(new ValidatorStatusCode(false));
+            security.when(() -> JobSecurity.canUserSeeJobWithPair(pairId, userId))
+                    .thenReturn(new ValidatorStatusCode(false));
             Response result = new RESTServices().getPairReproducibilityManifest(pairId, null, request);
             assertEquals(403, result.getStatus());
             assertEquals("not available", result.getEntity());
@@ -279,9 +311,10 @@ public class ManifestPayloadSqlTest extends Common {
     private JsonObject response(Integer attempt) {
         HttpServletRequest request = mock(HttpServletRequest.class);
         try (MockedStatic<SessionUtil> session = Mockito.mockStatic(SessionUtil.class);
-             MockedStatic<JobSecurity> security = Mockito.mockStatic(JobSecurity.class)) {
+                MockedStatic<JobSecurity> security = Mockito.mockStatic(JobSecurity.class)) {
             session.when(() -> SessionUtil.getUserId(request)).thenReturn(userId);
-            security.when(() -> JobSecurity.canUserSeeJobWithPair(pairId, userId)).thenReturn(new ValidatorStatusCode(true));
+            security.when(() -> JobSecurity.canUserSeeJobWithPair(pairId, userId))
+                    .thenReturn(new ValidatorStatusCode(true));
             Response result = new RESTServices().getPairReproducibilityManifest(pairId, attempt, request);
             assertEquals(200, result.getStatus());
             return JsonParser.parseString(result.getEntity().toString()).getAsJsonObject();
@@ -298,8 +331,9 @@ public class ManifestPayloadSqlTest extends Common {
 
     private void assertRetainedPayload(JsonObject result) throws Exception {
         assertVerifiable(result);
-        try (Connection con = Common.getConnection(); PreparedStatement ps = con.prepareStatement(
-                "SELECT manifest_payload FROM starexec.job_pair_repro_manifests WHERE pair_id=? AND attempt_no=1")) {
+        try (Connection con = Common.getConnection();
+                PreparedStatement ps = con.prepareStatement(
+                        "SELECT manifest_payload FROM starexec.job_pair_repro_manifests WHERE pair_id=? AND attempt_no=1")) {
             ps.setInt(1, pairId);
             try (ResultSet rs = ps.executeQuery()) {
                 assertTrue(rs.next());
@@ -318,15 +352,24 @@ public class ManifestPayloadSqlTest extends Common {
 
     private void insertLegacy(String payload, String digest) throws Exception {
         try (Connection con = Common.getConnection()) {
-            update(con, "INSERT INTO starexec.job_pair_repro_manifests(pair_id,attempt_no,state,provenance,schema_version,manifest_json,manifest_sha256,finalized_at)"
-                    + " VALUES (?,1,2,0,?,?::jsonb,?,now())", pairId,
-                    JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt(), payload, digest);
+            update(
+                    con,
+                    "INSERT INTO starexec.job_pair_repro_manifests(pair_id,attempt_no,state,provenance,schema_version,manifest_json,manifest_sha256,finalized_at)"
+                            + " VALUES (?,1,2,0,?,?::jsonb,?,now())",
+                    pairId,
+                    JsonParser.parseString(payload)
+                            .getAsJsonObject()
+                            .get("schemaVersion")
+                            .getAsInt(),
+                    payload,
+                    digest);
         }
     }
 
     private String storedRow() throws Exception {
-        try (Connection con = Common.getConnection(); PreparedStatement ps = con.prepareStatement(
-                "SELECT row_to_json(m)::text FROM starexec.job_pair_repro_manifests m WHERE pair_id=?")) {
+        try (Connection con = Common.getConnection();
+                PreparedStatement ps = con.prepareStatement(
+                        "SELECT row_to_json(m)::text FROM starexec.job_pair_repro_manifests m WHERE pair_id=?")) {
             ps.setInt(1, pairId);
             try (ResultSet rs = ps.executeQuery()) {
                 assertTrue(rs.next());
@@ -336,13 +379,17 @@ public class ManifestPayloadSqlTest extends Common {
     }
 
     private static String digest(String input) throws Exception {
-        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8)));
+        return HexFormat.of()
+                .formatHex(MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static int insert(Connection con, String sql, Object... values) throws Exception {
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) ps.setObject(i + 1, values[i]);
-            try (ResultSet rs = ps.executeQuery()) { assertTrue(rs.next()); return rs.getInt(1); }
+            try (ResultSet rs = ps.executeQuery()) {
+                assertTrue(rs.next());
+                return rs.getInt(1);
+            }
         }
     }
 

@@ -1,14 +1,13 @@
 package org.starexec.app;
 
-import org.starexec.logger.StarLogger;
-import org.starexec.util.CsrfUtil;
-
-import javax.servlet.*;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.*;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import org.starexec.logger.StarLogger;
+import org.starexec.util.CsrfUtil;
 
 /**
  * Servlet filter that enforces CSRF token validation on all state-modifying
@@ -61,17 +60,17 @@ public class CsrfFilter implements Filter {
     }
 
     @Override
-    public void doFilter(ServletRequest servletRequest,
-                         ServletResponse servletResponse,
-                         FilterChain chain)
+    public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain chain)
             throws IOException, ServletException {
 
-        HttpServletRequest  request  = (HttpServletRequest)  servletRequest;
+        HttpServletRequest request = (HttpServletRequest) servletRequest;
         HttpServletResponse response = (HttpServletResponse) servletResponse;
 
         String method = request.getMethod();
-        if ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)
-                || "PATCH".equalsIgnoreCase(method) || "DELETE".equalsIgnoreCase(method)) {
+        if ("POST".equalsIgnoreCase(method)
+                || "PUT".equalsIgnoreCase(method)
+                || "PATCH".equalsIgnoreCase(method)
+                || "DELETE".equalsIgnoreCase(method)) {
             // The container has decoded and mapped this path; the raw URI may
             // contain encoded characters or path parameters before a separator.
             String path = request.getServletPath();
@@ -81,16 +80,16 @@ public class CsrfFilter implements Filter {
 
             boolean isSecure = path != null && (path.equals("/secure") || path.startsWith("/secure/"));
             boolean isService = path != null && (path.equals("/services") || path.startsWith("/services/"));
-            boolean isRegistration = path != null && (path.equals("/public/registration")
-                    || path.startsWith("/public/registration/"));
+            boolean isRegistration =
+                    path != null && (path.equals("/public/registration") || path.startsWith("/public/registration/"));
 
             if (isSecure || isService || isRegistration) {
                 if (!isApiClient(request) && !isTokenValid(request)) {
-                    log.warn("doFilter",
-                            "CSRF token validation failed for " + path
-                                    + " [UA=" + request.getHeader("User-Agent") + "]");
-                    response.sendError(HttpServletResponse.SC_FORBIDDEN,
-                            "Invalid or missing CSRF token");
+                    log.warn(
+                            "doFilter",
+                            "CSRF token validation failed for " + path + " [UA=" + request.getHeader("User-Agent")
+                                    + "]");
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid or missing CSRF token");
                     return;
                 }
             }
@@ -130,7 +129,7 @@ public class CsrfFilter implements Filter {
     }
 
     private String getSessionToken(HttpServletRequest request) {
-        javax.servlet.http.HttpSession session = request.getSession(false);
+        jakarta.servlet.http.HttpSession session = request.getSession(false);
         if (session == null) return null;
         return (String) session.getAttribute(CsrfUtil.CSRF_TOKEN_ATTR);
     }
@@ -138,9 +137,7 @@ public class CsrfFilter implements Filter {
     /** Constant-time string comparison to prevent timing attacks. */
     private boolean constantTimeEquals(String a, String b) {
         try {
-            return MessageDigest.isEqual(
-                    a.getBytes(StandardCharsets.UTF_8),
-                    b.getBytes(StandardCharsets.UTF_8));
+            return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
             return false;
         }

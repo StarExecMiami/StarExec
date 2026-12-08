@@ -1,22 +1,20 @@
 package org.starexec.app;
 
-import javax.servlet.ServletContext;
-import javax.servlet.ServletContextEvent;
-import javax.servlet.ServletContextListener;
-import javax.servlet.SessionCookieConfig;
-
-import org.starexec.backend.Backend;
-import org.starexec.backend.BackendInitializer;
-import org.starexec.constants.R;
-import org.starexec.constants.PaginationQueries;
-import org.starexec.data.database.Common;
-import org.starexec.logger.StarLogger;
-import org.starexec.util.Util;
-
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletContextEvent;
+import jakarta.servlet.ServletContextListener;
+import jakarta.servlet.SessionCookieConfig;
+import java.util.EnumSet;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.EnumSet;
+import org.starexec.backend.Backend;
+import org.starexec.backend.BackendInitializer;
+import org.starexec.constants.PaginationQueries;
+import org.starexec.constants.R;
+import org.starexec.data.database.Common;
+import org.starexec.logger.StarLogger;
+import org.starexec.util.Util;
 
 /**
  * Main application listener for StarExec web application.
@@ -75,8 +73,7 @@ public class Starexec implements ServletContextListener {
             ServletContext context = sce.getServletContext();
             configureSessionCookieConfig(context, R.SECURE_COOKIES);
             context.setAttribute("buildVersion", R.buildVersion);
-            context.setAttribute("buildDate", R.buildDate != null
-                    ? R.buildDate : R.buildDateRaw);
+            context.setAttribute("buildDate", R.buildDate != null ? R.buildDate : R.buildDateRaw);
             context.setAttribute("buildUser", R.buildUser);
             context.setAttribute("starexecRoot", context.getContextPath());
             context.setAttribute("contactEmail", R.CONTACT_EMAIL);
@@ -198,16 +195,11 @@ public class Starexec implements ServletContextListener {
             long period = task.period.get();
             TimeUnit unit = task.unit;
 
-            scheduler.scheduleAtFixedRate(
-                    task.task,
-                    delay,
-                    period,
-                    unit
-            );
+            scheduler.scheduleAtFixedRate(task.task, delay, period, unit);
 
             scheduledCount++;
-            log.info("Scheduled periodic task: " + task.name() +
-                    " (delay=" + delay + unit + ", period=" + period + unit + ")");
+            log.info("Scheduled periodic task: " + task.name() + " (delay=" + delay + unit + ", period=" + period + unit
+                    + ")");
         }
 
         log.info("Scheduled " + scheduledCount + " periodic tasks");
