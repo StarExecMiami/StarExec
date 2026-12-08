@@ -1,5 +1,5 @@
 {
-  "resolved_at_commit": "828f60590ba2bc3aebd6b84f4ffb731cf3fb8b1a",
+  "resolved_at_commit": "6fc0e6887c91c8ce054f4a2b6600df9f7b8c6454",
   "endpoints": {
     "login": {
       "method": "POST",
@@ -180,21 +180,21 @@
       "method": "-",
       "path": "desc,d,dlable,f,sn,upMethod,descMethod,url,runTestJob,settingId,execType",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 69,
+      "line": 67,
       "needle": "private static final String DESC_METHOD = \"descMethod\";"
     },
     "solver_desc_file_branch": {
       "method": "-",
       "path": "descMethod default reads starexec_description.txt",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 370,
+      "line": 368,
       "needle": "File descriptionFile = new File(uniqueDir, R.SOLVER_DESC_PATH);"
     },
     "solver_desc_validate": {
       "method": "-",
       "path": "isValidPrimDescription",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 373,
+      "line": 371,
       "needle": "if (!Validator.isValidPrimDescription(description)) {"
     },
     "solver_desc_path": {
@@ -474,14 +474,14 @@
       "method": "GET",
       "path": "/secure/details/conflictingBenchmarks.jsp",
       "file": "starexec-app/src/main/webapp/js/details/job.js",
-      "line": 2109,
+      "line": 2097,
       "needle": "\"conflictingBenchmarks.jsp?jobId=\","
     },
     "conflicts_link_stage": {
       "method": "-",
       "path": "formatConflicts uses val[STAGE]",
       "file": "starexec-app/src/main/webapp/js/details/job.js",
-      "line": 2212,
+      "line": 2200,
       "needle": "var href = getConflictingLink(val[CONFIG_ID], val[STAGE]);"
     },
     "job_attributes_page": {
@@ -1028,7 +1028,7 @@
       "method": "-",
       "path": "solverId,uploadConfigName,uploadConfigDesc,file",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadConfiguration.java",
-      "line": 43,
+      "line": 45,
       "needle": "private static final String CONFIG_NAME = \"uploadConfigName\";"
     },
     "edit_configuration": {
@@ -1084,7 +1084,7 @@
       "method": "-",
       "path": "upMethod=URL downloads the archive",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 70,
+      "line": 68,
       "needle": "private static final String FILE_URL = \"url\";"
     },
     "copy_bench_to_space": {
@@ -1260,7 +1260,7 @@
       "method": "-",
       "path": "upMethod=URL accepts only http and https addresses",
       "file": "starexec-app/src/main/java/org/starexec/servlets/UploadSolver.java",
-      "line": 510,
+      "line": 508,
       "needle": "if (!Util.isDownloadableUrl(fileName)) {",
       "note": "added by #221 (merged 2026-09-16), after resolved_at_commit"
     },

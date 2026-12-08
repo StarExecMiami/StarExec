@@ -2,7 +2,6 @@ package org.starexec.servlets;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -11,8 +10,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
@@ -55,6 +52,7 @@ import org.xml.sax.SAXException;
 public class UploadSolver extends HttpServlet {
 
     private static final StarLogger log = StarLogger.getLogger(UploadSolver.class);
+    private static final String UNKNOWN_UPLOADER = "Could not find the user uploading this solver";
 
     /** Largest solver archive, whether sent through the form or fetched from a URL. */
     static final long MAX_ARCHIVE_BYTES = 1024L * 1024L * 1024L;
@@ -106,7 +104,7 @@ public class UploadSolver extends HttpServlet {
                 }
                 ValidatorStatusCode status = this.isValidRequest(form, request);
                 if (!status.isSuccess()) {
-                    response.addCookie(new Cookie(R.STATUS_MESSAGE_COOKIE, encodeCookieValue(status.getMessage())));
+                    response.addCookie(Util.createEncodedCookie(R.STATUS_MESSAGE_COOKIE, status.getMessage()));
                     response.sendError(HttpServletResponse.SC_BAD_REQUEST, status.getMessage());
                     return;
                 }
@@ -187,9 +185,9 @@ public class UploadSolver extends HttpServlet {
             }
         } catch (Exception e) {
             log.error("Caught Exception in UploadSolver.doPost", e);
-            String clientMessage = (e instanceof IllegalStateException
-                            && "Could not find the user uploading this solver".equals(e.getMessage()))
-                    ? e.getMessage()
+            // Send a fixed text, never the exception's own message.
+            String clientMessage = (e instanceof IllegalStateException && UNKNOWN_UPLOADER.equals(e.getMessage()))
+                    ? UNKNOWN_UPLOADER
                     : "Failed to upload solver";
             response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, clientMessage);
         }
@@ -289,7 +287,7 @@ public class UploadSolver extends HttpServlet {
             User currentUser = Users.get(userId);
             if (currentUser == null) {
                 // Deleted while the archive was on its way, or unreadable.
-                throw new IllegalStateException("Could not find the user uploading this solver");
+                throw new IllegalStateException(UNKNOWN_UPLOADER);
             }
             long allowedBytes = currentUser.getDiskQuota();
             long usedBytes = currentUser.getDiskUsage();
@@ -559,16 +557,5 @@ public class UploadSolver extends HttpServlet {
             return true;
         }
         return false;
-    }
-
-    private String encodeCookieValue(String v) {
-        if (v == null) {
-            return "";
-        }
-        try {
-            return URLEncoder.encode(v, StandardCharsets.UTF_8.name());
-        } catch (Exception e) {
-            return "";
-        }
     }
 }

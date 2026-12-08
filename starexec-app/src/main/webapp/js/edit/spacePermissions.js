@@ -206,9 +206,6 @@ function getIdOfSelectedSpace() {
  * Initializes the DataTable objects and adds multi-select to them
  */
 function initDataTables() {
-	// Extend the DataTables api and add our custom features
-	addFilterOnDoneTyping();
-
 	// Setup the DataTable objects
 	userTable = $('#usersTable').dataTable(new window.star.DataTableConfig({
 		"bServerSide": true,
@@ -276,8 +273,8 @@ function initDataTables() {
 	});
 
 	// Set the DataTable filters to only query the server when the user finishes typing
-	userTable.fnFilterOnDoneTyping();
-	addUsersTable.fnFilterOnDoneTyping();
+	filterOnDoneTyping(userTable);
+	filterOnDoneTyping(addUsersTable);
 
 	log('all datatables initialized');
 }

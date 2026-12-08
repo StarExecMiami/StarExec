@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import org.starexec.constants.R;
 import org.starexec.data.database.Solvers;
@@ -129,7 +131,12 @@ public class UploadConfiguration extends HttpServlet {
             newConfig.setSolverId(solver.getId());
 
             // Build a path to the appropriate solver bin directory
-            File newConfigFile = new File(Util.getSolverConfigPath(solver.getPath(), newConfig.getName()));
+            Path configPath = configPathInBin(solver.getPath(), newConfig.getName());
+            if (configPath == null) {
+                return new ValidatorStatusCode(
+                        false, "The given name is invalid-- please refer to the help pages to see the proper format");
+            }
+            File newConfigFile = configPath.toFile();
 
             // If a configuration file exists on disk with the same name, append an integer to the file to make it
             // unique
@@ -183,6 +190,32 @@ public class UploadConfiguration extends HttpServlet {
         }
 
         return new ValidatorStatusCode(false, "Internal error adding configuration");
+    }
+
+    /**
+     * Resolves where a configuration named {@code configName} is written: a file directly inside the
+     * solver's bin directory.
+     *
+     * <p>The request validator already refuses names with a path separator or made only of dots, so a
+     * valid name cannot leave that directory. This repeats the check on the resolved path, so the file
+     * write does not depend on that pattern alone.
+     *
+     * @param solverPath the solver's directory
+     * @param configName the configuration's name
+     * @return the normalized absolute path of the configuration file, or null if it would not be a
+     * direct child of the solver's bin directory
+     */
+    static Path configPathInBin(String solverPath, String configName) {
+        String path = Util.getSolverConfigPath(solverPath, configName);
+        if (path == null) {
+            return null;
+        }
+        Path binDir = Paths.get(solverPath + R.SOLVER_BIN_DIR).toAbsolutePath().normalize();
+        Path configPath = Paths.get(path).toAbsolutePath().normalize();
+        if (!configPath.startsWith(binDir) || !binDir.equals(configPath.getParent())) {
+            return null;
+        }
+        return configPath;
     }
 
     /**
