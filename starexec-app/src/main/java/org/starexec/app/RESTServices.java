@@ -700,13 +700,12 @@ public class RESTServices {
             return gson.toJson(new ValidatorStatusCode(false, "Chunk size exceeds the expected range"));
         }
 
-        java.nio.file.Path stagingPath;
         java.nio.file.Path chunksDir;
         java.nio.file.Path finalChunkPath;
         java.nio.file.Path tempChunkPath;
         try {
             UploadArtifactPathGuard pathGuard = new UploadArtifactPathGuard();
-            stagingPath = pathGuard.validateUploadSessionStagingPath(session);
+            pathGuard.validateUploadSessionStagingPath(session);
             chunksDir = pathGuard.validateUploadSessionChunksDirectory(session, session.getStagingPath() + ".chunks");
             finalChunkPath = pathGuard.validateUploadSessionChunkFile(
                     session,

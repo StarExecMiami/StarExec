@@ -174,7 +174,7 @@ public class Verify extends HttpServlet {
      * @author Todd Elvers & Tyler Jensen
      */
     private void handleActivation(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String code = request.getParameter(Mail.EMAIL_CODE).toString();
+        String code = request.getParameter(Mail.EMAIL_CODE);
 
         // IF no code in VERIFY matches, then userId = -1
         // ELSE userId = the id of the user that was just activated
