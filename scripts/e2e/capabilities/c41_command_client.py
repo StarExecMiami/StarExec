@@ -89,6 +89,9 @@ def _upload_jobs(ctx, uid):
 def run_command_client(cap, ctx):
     uid, space, processor = ctx.state.need("owner_user", "space", "bench_processor")
     fixture = need_fixture(ctx, "e2e-axioms.tar")
+    # The archive holds one benchmark per axiom file: one offline, the closure of the chosen
+    # problems in scientific mode. Derive the count from the manifest, as c40 does.
+    expected = len(ctx.fx["axioms"])
     before = _upload_jobs(ctx, uid)
     push = (
         f"pushbenchmarks f={fixture['path']} id={int(space)} bt={int(processor)} hier="
@@ -125,13 +128,13 @@ def run_command_client(cap, ctx):
         "2",
         "pushbenchmarks uploads a local archive",
         "the client prints the new upload's id and no error; the server records exactly one new"
-        " upload job for the owner, it is the id the client printed, and it completes with all"
-        " five benchmarks",
+        " upload job for the owner, it is the id the client printed, and it completes with every"
+        " benchmark in the archive",
         {
             "client": "id=<new upload job>",
             "new_upload_jobs": 1,
             "status": "COMPLETED",
-            "files_processed": 5,
+            "files_processed": expected,
         },
         {
             "client_output": pushed[:400],
@@ -147,7 +150,7 @@ def run_command_client(cap, ctx):
         and after - before == 1
         and returned == job
         and done
-        and state.get("totalFilesProcessed") == 5,
+        and state.get("totalFilesProcessed") == expected,
         ["upload_benchmarks", "upload_job_status"],
     )
 
@@ -155,7 +158,7 @@ def run_command_client(cap, ctx):
     # completed upload job instead: what the client says about an upload the server did make.
     asked = returned or ctx.db.int(
         f"SELECT coalesce(max(id), 0) FROM starexec.upload_jobs WHERE user_id = {int(uid)} "
-        "AND status = 'COMPLETED' AND total_files_processed = 5;"
+        f"AND status = 'COMPLETED' AND total_files_processed = {int(expected)};"
     )
     if not asked:
         cap.blocked(
@@ -172,9 +175,10 @@ def run_command_client(cap, ctx):
         "viewuploadstatus with the id pushbenchmarks returned (or, if it returned none, the owner's"
         " newest completed upload job) prints the upload job's status, its benchmarks processed out"
         " of those found, and no error",
-        {"client_output": "status: COMPLETED | benchmarks: 5 / 5 | ..."},
+        {"client_output": f"status: COMPLETED | benchmarks: {expected} / {expected} | ..."},
         {"asked_about": asked, "client_output": shown[:300]},
-        "ERROR" not in shown and "status: COMPLETED | benchmarks: 5 / 5" in shown,
+        "ERROR" not in shown
+        and f"status: COMPLETED | benchmarks: {expected} / {expected}" in shown,
         ["upload_job_status"],
     )
 

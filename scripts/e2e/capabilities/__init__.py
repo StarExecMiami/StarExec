@@ -37,6 +37,7 @@ from . import (
     c42_multi_item_copy,
     c43_upload_space_permissions,
     c44_command_client_more,
+    c45_jsp_render,
 )
 
 CAPABILITIES = [
@@ -363,6 +364,23 @@ CAPABILITIES = [
         [],
     ),
     (
+        45,
+        "JSP render matrix: user, admin and anonymous access to every page (GetPageTests port)",
+        c45_jsp_render.run_jsp_render,
+        [
+            "owner_user",
+            "space",
+            "community",
+            "benchmarks",
+            "config_e",
+            "solver_e",
+            "job_single",
+            "bench_processor",
+            "settings",
+        ],
+        [],
+    ),
+    (
         22,
         "app log checks: #202 stats save error, container creation (Podman only)",
         c00_deployment.run_container_logs,
@@ -389,7 +407,7 @@ VALID_BUCKETS = ("setup", "parallel", "k8s", "exclusive", "teardown")
 _BUCKET_GROUPS = {
     "setup": (0, 1, 3, 4, 5, 6, 7, 8),
     "teardown": (22,),
-    "parallel": (2, 9, 15, 18, 20, 27, 28, 29, 30, 35, 39, 40, 41, 42, 43, 44),
+    "parallel": (2, 9, 15, 18, 20, 27, 28, 29, 30, 35, 39, 40, 41, 42, 43, 44, 45),
     "k8s": (10, 11, 12, 13, 19, 21, 23, 24, 25, 26, 31, 32, 33, 36, 37, 38),
     # c17 asserts exact users.disk_size deltas on owner_user, so it must run exclusively
     "exclusive": (14, 16, 17, 34),
