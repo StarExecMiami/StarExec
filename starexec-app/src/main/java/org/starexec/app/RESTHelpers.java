@@ -922,7 +922,9 @@ public class RESTHelpers {
             String archiveName = "temp.zip";
             File outputFile = new File(sandbox, archiveName);
             // Zip the temp sandbox into the input sandbox.
-            ArchiveUtil.createAndOutputZip(tempSandbox, new FileOutputStream(outputFile), archiveName, true);
+            try (FileOutputStream zipOutput = new FileOutputStream(outputFile)) {
+                ArchiveUtil.createAndOutputZip(tempSandbox, zipOutput, archiveName, true);
+            }
             return outputFile;
         } finally {
             deleteSandbox(tempSandbox);
