@@ -408,11 +408,11 @@ public class Download extends HttpServlet {
                 }
             }
 
-            response.addCookie(new Cookie("Max-Completion", String.valueOf(maxCompletion)));
-            response.addCookie(
-                    new Cookie("Pairs-Found", String.valueOf(job.getJobPairs().size())));
-            response.addCookie(new Cookie("Older-Pairs", String.valueOf(olderPairs)));
-            response.addCookie(new Cookie("Total-Pairs", String.valueOf(Jobs.getPairCount(jobId))));
+            response.addCookie(counterCookie("Max-Completion", String.valueOf(maxCompletion)));
+            response.addCookie(counterCookie(
+                    "Pairs-Found", String.valueOf(job.getJobPairs().size())));
+            response.addCookie(counterCookie("Older-Pairs", String.valueOf(olderPairs)));
+            response.addCookie(counterCookie("Total-Pairs", String.valueOf(Jobs.getPairCount(jobId))));
         }
         // Handle null props gracefully - use empty map if attributes couldn't be loaded
         if (props == null) {
@@ -746,13 +746,13 @@ public class Download extends HttpServlet {
             log.debug("Pairs-Found: " + String.valueOf(pairsFound));
             log.debug("Total-Pairs : " + String.valueOf(Jobs.getPairCount(jobId)));
             log.debug("Max Completion: " + String.valueOf(maxCompletion));
-            response.addCookie(new Cookie("Older-Pairs", String.valueOf(olderPairs)));
-            response.addCookie(new Cookie("Pairs-Found", String.valueOf(pairsFound)));
-            response.addCookie(new Cookie("Total-Pairs", String.valueOf(Jobs.getPairCount(jobId))));
-            response.addCookie(new Cookie("Max-Completion", String.valueOf(maxCompletion)));
+            response.addCookie(counterCookie("Older-Pairs", String.valueOf(olderPairs)));
+            response.addCookie(counterCookie("Pairs-Found", String.valueOf(pairsFound)));
+            response.addCookie(counterCookie("Total-Pairs", String.valueOf(Jobs.getPairCount(jobId))));
+            response.addCookie(counterCookie("Max-Completion", String.valueOf(maxCompletion)));
             if (jobCopiesBackIncrementally) {
                 log.debug("Running Pairs : " + String.valueOf(runningPairsFound));
-                response.addCookie(new Cookie("Running-Pairs", String.valueOf(runningPairsFound)));
+                response.addCookie(counterCookie("Running-Pairs", String.valueOf(runningPairsFound)));
             }
             log.debug("added the max-completion cookie, starting to write output for job id = " + jobId);
 
@@ -1000,9 +1000,11 @@ public class Download extends HttpServlet {
             // token is used to tell the client when the file has arrived
             if (check != null) {
                 String token = check.toString();
-                log.debug(methodName, "Adding fileDownloadToken cookie: " + token);
+                log.debug(methodName, "Adding fileDownloadToken cookie");
                 Cookie newCookie = new Cookie("fileDownloadToken", token);
                 newCookie.setMaxAge(60);
+                // The page's script polls for this cookie, so it cannot be HttpOnly.
+                newCookie.setSecure(R.SECURE_COOKIES);
                 response.addCookie(newCookie);
             }
 
@@ -1454,5 +1456,13 @@ public class Download extends HttpServlet {
                 }
             }
         }
+    }
+
+    /**
+     * A progress counter read by StarexecCommand from the Set-Cookie header, with the same
+     * Secure, HttpOnly and Path attributes as every other cookie the application sets.
+     */
+    private static Cookie counterCookie(String name, String value) {
+        return Util.withSecurityAttributes(new Cookie(name, value), R.SECURE_COOKIES);
     }
 }

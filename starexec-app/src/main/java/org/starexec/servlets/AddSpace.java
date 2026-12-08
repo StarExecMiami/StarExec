@@ -1,12 +1,9 @@
 package org.starexec.servlets;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import javax.servlet.ServletException;
-import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -66,12 +63,7 @@ public class AddSpace extends HttpServlet {
             ValidatorStatusCode status = isValid(request);
             if (!status.isSuccess()) {
                 // attach the message as a cookie so we don't need to be parsing HTML in StarexecCommand
-                // Encode to satisfy RFC 6265 (no spaces or illegal chars in cookie value)
-                String rawMsg = status.getMessage() == null ? "" : status.getMessage();
-                String encodedMsg = URLEncoder.encode(rawMsg, StandardCharsets.UTF_8.name());
-                Cookie statusCookie = new Cookie(R.STATUS_MESSAGE_COOKIE, encodedMsg);
-                statusCookie.setPath(request.getContextPath().isEmpty() ? "/" : request.getContextPath());
-                response.addCookie(statusCookie);
+                response.addCookie(Util.createEncodedCookie(R.STATUS_MESSAGE_COOKIE, status.getMessage()));
                 response.sendError(HttpServletResponse.SC_BAD_REQUEST, status.getMessage());
                 return;
             }
