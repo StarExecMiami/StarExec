@@ -35,7 +35,7 @@
 						con.getDescription()));
 				String contents = GeneralSecurity.getHTMLSafeString(
 						FileUtils.readFileToString(configFile));
-				request.setAttribute("config-id", con);
+				request.setAttribute("config", con);
 				request.setAttribute("configID", configId);
 				request.setAttribute("solver", solver);
 				request.setAttribute("contents", contents);
