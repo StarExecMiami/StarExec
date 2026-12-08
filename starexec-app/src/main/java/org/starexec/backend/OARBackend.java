@@ -16,9 +16,7 @@ import org.starexec.util.Util;
  */
 public class OARBackend implements Backend {
 
-    private static final StarLogger log = StarLogger.getLogger(
-        OARBackend.class
-    );
+    private static final StarLogger log = StarLogger.getLogger(OARBackend.class);
 
     private static final String JOB_ID_PATTERN = "OAR_JOB_ID=(-?\\d+)";
 
@@ -27,20 +25,17 @@ public class OARBackend implements Backend {
 
     static {
         // Compile the SGE output parsing patterns when this class is loaded
-        jobIdPattern = Pattern.compile(
-            JOB_ID_PATTERN,
-            Pattern.CASE_INSENSITIVE
-        );
+        jobIdPattern = Pattern.compile(JOB_ID_PATTERN, Pattern.CASE_INSENSITIVE);
     }
 
     @Override
     public void initialize(String BACKEND_ROOT) {
-        //no initialization required
+        // no initialization required
     }
 
     @Override
     public void destroyIf() {
-        //no deconstruction required
+        // no deconstruction required
     }
 
     @Override
@@ -49,28 +44,11 @@ public class OARBackend implements Backend {
     }
 
     @Override
-    public int submitScript(
-        int pairId,
-        String scriptPath,
-        String workingDirectoryPath,
-        String logPath
-    ) {
+    public int submitScript(int pairId, String scriptPath, String workingDirectoryPath, String logPath) {
         try {
-            String output = Util.executeCommand(
-                new String[] {
-                    "oarsub",
-                    "-O",
-                    logPath,
-                    "-E",
-                    logPath,
-                    "-d",
-                    workingDirectoryPath,
-                    "-l",
-                    "/cpuset=1",
-                    "-S",
-                    scriptPath,
-                }
-            );
+            String output = Util.executeCommand(new String[] {
+                "oarsub", "-O", logPath, "-E", logPath, "-d", workingDirectoryPath, "-l", "/cpuset=1", "-S", scriptPath,
+            });
             Matcher jobId = jobIdPattern.matcher(output);
             if (jobId.find()) {
                 return Integer.parseInt(jobId.group(1));
@@ -98,9 +76,7 @@ public class OARBackend implements Backend {
         try {
             for (Integer i : this.getActiveExecutionIds()) {
                 if (!killPair(i)) {
-                    log.error(
-                        "ERROR: Unable to kill pair with execution id: " + i
-                    );
+                    log.error("ERROR: Unable to kill pair with execution id: " + i);
                 }
             }
             return true;
@@ -156,13 +132,8 @@ public class OARBackend implements Backend {
             HashMap<String, String> nodesToQueues = new HashMap<>();
             for (Entry<String, JsonElement> s : object.entrySet()) {
                 nodesToQueues.put(
-                    s
-                        .getValue()
-                        .getAsJsonObject()
-                        .get("network_address")
-                        .getAsString(),
-                    s.getValue().getAsJsonObject().get("queue").getAsString()
-                );
+                        s.getValue().getAsJsonObject().get("network_address").getAsString(),
+                        s.getValue().getAsJsonObject().get("queue").getAsString());
             }
             return nodesToQueues;
         } catch (Exception e) {
@@ -174,15 +145,9 @@ public class OARBackend implements Backend {
     @Override
     public boolean clearNodeErrorStates() {
         try {
-            Util.executeCommand(
-                new String[] {
-                    "oarnodesetting",
-                    "--sql",
-                    "state='Suspected'",
-                    "-s",
-                    "Alive",
-                }
-            );
+            Util.executeCommand(new String[] {
+                "oarnodesetting", "--sql", "state='Suspected'", "-s", "Alive",
+            });
             return true;
         } catch (Exception e) {
             log.error(e.getMessage(), e);
@@ -193,16 +158,10 @@ public class OARBackend implements Backend {
     @Override
     public void deleteQueue(String queueName) {
         try {
-            //Unassign all the nodes that were in this queue, making sure they are assigned to nothing.
-            Util.executeCommand(
-                new String[] {
-                    "oarnodesetting",
-                    "--sql",
-                    "queue='" + queueName + "'",
-                    "-p",
-                    "queue=null",
-                }
-            );
+            // Unassign all the nodes that were in this queue, making sure they are assigned to nothing.
+            Util.executeCommand(new String[] {
+                "oarnodesetting", "--sql", "queue='" + queueName + "'", "-p", "queue=null",
+            });
             Util.executeCommand("oarnotify --remove_queue " + queueName);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
@@ -210,17 +169,9 @@ public class OARBackend implements Backend {
     }
 
     @Override
-    public boolean createQueue(
-        String newQueueName,
-        String[] nodeNames,
-        String[] sourceQueueNames
-    ) {
+    public boolean createQueue(String newQueueName, String[] nodeNames, String[] sourceQueueNames) {
         try {
-            Util.executeCommand(
-                "oarnotify --add_queue " +
-                    newQueueName +
-                    ",1,oar_sched_gantt_with_timesharing"
-            );
+            Util.executeCommand("oarnotify --add_queue " + newQueueName + ",1,oar_sched_gantt_with_timesharing");
             moveNodes(newQueueName, nodeNames, sourceQueueNames);
             return true;
         } catch (Exception e) {
@@ -231,20 +182,12 @@ public class OARBackend implements Backend {
     }
 
     public boolean createQueueWithSlots(
-        String newQueueName,
-        String[] nodeNames,
-        String[] sourceQueueNames,
-        Integer slots
-    ) {
+            String newQueueName, String[] nodeNames, String[] sourceQueueNames, Integer slots) {
         return createQueue(newQueueName, nodeNames, sourceQueueNames);
     }
 
     @Override
-    public void moveNodes(
-        String destQueueName,
-        String[] nodeNames,
-        String[] sourceQueueNames
-    ) {
+    public void moveNodes(String destQueueName, String[] nodeNames, String[] sourceQueueNames) {
         for (String nodeName : nodeNames) {
             moveNode(nodeName, destQueueName);
         }
@@ -253,15 +196,9 @@ public class OARBackend implements Backend {
     @Override
     public void moveNode(String nodeName, String queueName) {
         try {
-            Util.executeCommand(
-                new String[] {
-                    "oarnodesetting",
-                    "--sql",
-                    "network_address='" + nodeName + "'",
-                    "-p",
-                    "queue=" + queueName,
-                }
-            );
+            Util.executeCommand(new String[] {
+                "oarnodesetting", "--sql", "network_address='" + nodeName + "'", "-p", "queue=" + queueName,
+            });
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
@@ -279,9 +216,7 @@ public class OARBackend implements Backend {
             JsonObject object = JsonParser.parseString(json).getAsJsonObject();
             Set<Integer> ids = new HashSet<>();
             for (Entry<String, JsonElement> s : object.entrySet()) {
-                ids.add(
-                    s.getValue().getAsJsonObject().get("Job_Id").getAsInt()
-                );
+                ids.add(s.getValue().getAsJsonObject().get("Job_Id").getAsInt());
             }
             return ids;
         } catch (com.google.gson.stream.MalformedJsonException e) {
