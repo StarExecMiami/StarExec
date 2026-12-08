@@ -13,6 +13,7 @@ import javax.servlet.http.HttpServletResponse;
  * @author Eric Burns
  */
 public class InvalidPath extends HttpServlet {
+    @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
@@ -22,6 +23,7 @@ public class InvalidPath extends HttpServlet {
      * @see HttpServlet#doPost(HttpServletRequest request, HttpServletResponse response)
      */
     @SuppressWarnings("JavadocReference")
+    @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);

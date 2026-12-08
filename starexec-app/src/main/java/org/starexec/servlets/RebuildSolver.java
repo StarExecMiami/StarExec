@@ -25,12 +25,14 @@ public class RebuildSolver extends HttpServlet {
     private static final StarLogger log = StarLogger.getLogger(RebuildSolver.class);
     private static final Gson gson = new Gson();
 
+    @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         response.setStatus(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
         response.getWriter().write(gson.toJson(new ValidatorStatusCode(false, "Method not allowed")));
     }
 
+    @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String method = "doPost";

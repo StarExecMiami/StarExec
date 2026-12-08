@@ -35,11 +35,13 @@ public class SaveConfiguration extends HttpServlet {
     private static final String CONFIG_CONTENTS = "saveConfigContents";
     private static final String CONFIG_NAME = "saveConfigName";
 
+    @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Wrong type of request.");
     }
 
+    @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         try {

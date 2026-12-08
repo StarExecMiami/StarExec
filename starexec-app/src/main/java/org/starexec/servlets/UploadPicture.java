@@ -50,11 +50,13 @@ public class UploadPicture extends HttpServlet {
     /**
      * UploadPicture doesn't handle doGet request
      */
+    @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Wrong type of request.");
     }
 
+    @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         int userIdOfCaller = SessionUtil.getUserId(request);
