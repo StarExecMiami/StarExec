@@ -3022,6 +3022,10 @@ public class RESTServices {
                 Communities.updateCommunityMap();
                 communities = Communities.getAll();
             }
+            if (communities == null) {
+                log.warn(methodName, "Could not read the list of communities.");
+                return gson.toJson(ERROR_DATABASE);
+            }
 
             JsonObject info = new JsonObject();
             for (Space c : communities) {
