@@ -68,7 +68,6 @@ function initUI() {
  * Initializes the DataTable objects
  */
 function initDataTables() {
-	addFilterOnDoneTyping();
 	// Job pairs table
 	pairTable = $('#pairTbl').dataTable({
 		"sDom": getDataTablesDom(),
@@ -86,7 +85,7 @@ function initDataTables() {
 		resetSortButtons();
 	});
 	// Change the filter so that it only queries the server when the user stops typing
-	$('#pairTbl').dataTable().fnFilterOnDoneTyping();
+	filterOnDoneTyping(pairTable);
 
 }
 
