@@ -11,8 +11,8 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -63,9 +63,7 @@ public class Util {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     // Immutable and thread-safe, unlike SimpleDateFormat, so every request thread can share it.
     private static final DateTimeFormatter PATH_DATE = DateTimeFormatter.ofPattern(R.PATH_DATE_FORMAT);
-    private static final Pattern UNSAFE_SHELL_META_CHARS = Pattern.compile(
-        "[;|&><`\\r\\n]"
-    );
+    private static final Pattern UNSAFE_SHELL_META_CHARS = Pattern.compile("[;|&><`\\r\\n]");
     private static final Pattern SUBSHELL_PATTERN = Pattern.compile("\\$\\(");
     private static final ExecutorService threadPool = createBoundedExecutor();
     private static final long COMMAND_TIMEOUT_SECONDS = 3600;
@@ -85,23 +83,19 @@ public class Util {
 
             @Override
             public Thread newThread(Runnable r) {
-                Thread thread = new Thread(
-                    r,
-                    "starexec-util-" + counter.getAndIncrement()
-                );
+                Thread thread = new Thread(r, "starexec-util-" + counter.getAndIncrement());
                 thread.setDaemon(true);
                 return thread;
             }
         };
         ThreadPoolExecutor executor = new ThreadPoolExecutor(
-            cores,
-            maxThreads,
-            60L,
-            TimeUnit.SECONDS,
-            new LinkedBlockingQueue<>(queueCapacity),
-            factory,
-            new ThreadPoolExecutor.CallerRunsPolicy()
-        );
+                cores,
+                maxThreads,
+                60L,
+                TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(queueCapacity),
+                factory,
+                new ThreadPoolExecutor.CallerRunsPolicy());
         executor.allowCoreThreadTimeOut(true);
         return executor;
     }
@@ -133,13 +127,8 @@ public class Util {
         return color;
     }
 
-    public static <T extends Enum<T>> boolean isLegalEnumValue(
-        String value,
-        Class<T> clazz
-    ) {
-        return EnumSet.allOf(clazz)
-            .stream()
-            .anyMatch(x -> x.toString().equals(value));
+    public static <T extends Enum<T>> boolean isLegalEnumValue(String value, Class<T> clazz) {
+        return EnumSet.allOf(clazz).stream().anyMatch(x -> x.toString().equals(value));
     }
 
     /**
@@ -152,8 +141,7 @@ public class Util {
      *                  indicates no limit)
      * @return The contents of the file as a String (null if it could not be found)
      */
-    public static Optional<String> readFileLimited(File f, int lineLimit)
-        throws IOException {
+    public static Optional<String> readFileLimited(File f, int lineLimit) throws IOException {
         final String methodName = "readFileLimited";
         log.debug(methodName, "calling readFileLimited");
         try {
@@ -170,12 +158,7 @@ public class Util {
 
                 // Use try-with-resources to ensure the LineIterator is closed without using
                 // deprecated APIs
-                try (
-                    LineIterator lineItr = FileUtils.lineIterator(
-                        f,
-                        java.nio.charset.StandardCharsets.UTF_8.name()
-                    )
-                ) {
+                try (LineIterator lineItr = FileUtils.lineIterator(f, java.nio.charset.StandardCharsets.UTF_8.name())) {
                     // While there are more lines in the file...
                     while (lineItr.hasNext()) {
                         // If we've reached the line limit, break out, we're done.
@@ -195,21 +178,16 @@ public class Util {
                 return Optional.of(sb.toString());
             } else {
                 // If the file doesn't exist...
-                log.warn(
-                    methodName,
-                    "Could not find file to open: " + f.getAbsolutePath()
-                );
+                log.warn(methodName, "Could not find file to open: " + f.getAbsolutePath());
                 return Optional.empty();
             }
         } catch (IOException e) {
             log.error(
-                methodName,
-                "Caught IOException with inputs: " +
-                    "\n\tFile f: " +
-                    f.getAbsolutePath() +
-                    "\n\tint lineLimit: " +
-                    lineLimit
-            );
+                    methodName,
+                    "Caught IOException with inputs: " + "\n\tFile f: "
+                            + f.getAbsolutePath()
+                            + "\n\tint lineLimit: "
+                            + lineLimit);
             throw e;
         }
     }
@@ -348,9 +326,7 @@ public class Util {
         int newPassLength = r.nextInt(15) + 6;
         int set = 0;
         String[] charSets = {
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
-            "0123456789",
-            "`~!@#$%^&*()_+-=",
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", "0123456789", "`~!@#$%^&*()_+-=",
         };
         StringBuilder sb = new StringBuilder();
 
@@ -380,9 +356,7 @@ public class Util {
      * @return A hashmap containing the field name to field value mapping
      * @throws Exception If the request is malformed
      */
-    public static HashMap<String, Object> parseMultipartRequest(
-        HttpServletRequest request
-    ) throws Exception {
+    public static HashMap<String, Object> parseMultipartRequest(HttpServletRequest request) throws Exception {
         long t0 = System.currentTimeMillis();
         log.debug("parseMultipartRequest: begin parsing multipart request");
         HashMap<String, Object> form = new HashMap<>();
@@ -390,20 +364,16 @@ public class Util {
         try {
             log.debug("parseMultipartRequest: calling request.getParts()...");
             parts = request.getParts();
-            log.debug(
-                "parseMultipartRequest: request.getParts() returned " +
-                    (parts == null ? "null" : parts.size() + " parts") +
-                    " in " +
-                    (System.currentTimeMillis() - t0) +
-                    " ms"
-            );
+            log.debug("parseMultipartRequest: request.getParts() returned "
+                    + (parts == null ? "null" : parts.size() + " parts")
+                    + " in "
+                    + (System.currentTimeMillis() - t0)
+                    + " ms");
         } catch (Throwable ex) {
             log.error(
-                "parseMultipartRequest: exception obtaining parts after " +
-                    (System.currentTimeMillis() - t0) +
-                    " ms",
-                ex
-            );
+                    "parseMultipartRequest: exception obtaining parts after " + (System.currentTimeMillis() - t0)
+                            + " ms",
+                    ex);
             throw ex instanceof Exception ? (Exception) ex : new Exception(ex);
         }
         if (parts == null) {
@@ -415,36 +385,27 @@ public class Util {
             long ps = p.getSize();
             String pn = p.getName();
             String ct = p.getContentType();
-            log.debug(
-                "parseMultipartRequest: processing part #" +
-                    idx +
-                    " name=" +
-                    pn +
-                    " size=" +
-                    ps +
-                    " contentType=" +
-                    ct
-            );
+            log.debug("parseMultipartRequest: processing part #" + idx
+                    + " name="
+                    + pn
+                    + " size="
+                    + ps
+                    + " contentType="
+                    + ct);
             idx++;
             PartWrapper wrapper = new PartWrapper(p);
             if (wrapper.isFile()) {
                 form.put(pn, wrapper);
             } else {
                 try (InputStream is = p.getInputStream()) {
-                    form.put(
-                        pn,
-                        new String(is.readAllBytes(), StandardCharsets.UTF_8)
-                    );
+                    form.put(pn, new String(is.readAllBytes(), StandardCharsets.UTF_8));
                 }
             }
         }
-        log.debug(
-            "parseMultipartRequest: completed parsing " +
-                form.size() +
-                " fields in " +
-                (System.currentTimeMillis() - t0) +
-                " ms"
-        );
+        log.debug("parseMultipartRequest: completed parsing " + form.size()
+                + " fields in "
+                + (System.currentTimeMillis() - t0)
+                + " ms");
         return form;
     }
 
@@ -465,9 +426,9 @@ public class Util {
         String os = System.getProperty("os.name").toLowerCase();
         String[] cmd;
         if (os.contains("win")) {
-            cmd = new String[] { "cmd.exe", "/c", command };
+            cmd = new String[] {"cmd.exe", "/c", command};
         } else {
-            cmd = new String[] { "/bin/sh", "-c", command };
+            cmd = new String[] {"/bin/sh", "-c", command};
         }
         return executeCommand(cmd, null, null);
     }
@@ -480,15 +441,14 @@ public class Util {
      *             tokenized overloads that do not invoke a shell.
      */
     @Deprecated(since = "1.0.0", forRemoval = true)
-    public static String executeCommand(String command, String[] env)
-        throws IOException {
+    public static String executeCommand(String command, String[] env) throws IOException {
         ensureShellCommandIsSafe(command);
         String os = System.getProperty("os.name").toLowerCase();
         String[] cmd;
         if (os.contains("win")) {
-            cmd = new String[] { "cmd.exe", "/c", command };
+            cmd = new String[] {"cmd.exe", "/c", command};
         } else {
-            cmd = new String[] { "/bin/sh", "-c", command };
+            cmd = new String[] {"/bin/sh", "-c", command};
         }
         return executeCommand(cmd, env, null);
     }
@@ -510,8 +470,7 @@ public class Util {
      * @param command
      * @throws IOException
      */
-    public static void executeSandboxCommand(String[] command)
-        throws IOException {
+    public static void executeSandboxCommand(String[] command) throws IOException {
         executeSandboxCommand(command, null, null);
     }
 
@@ -545,10 +504,7 @@ public class Util {
                 return sudoAvailable;
             }
 
-            log.debug(
-                "isSudoAvailable",
-                "Testing if sudo is functional on the system."
-            );
+            log.debug("isSudoAvailable", "Testing if sudo is functional on the system.");
 
             // First check if sudo binary exists
             try {
@@ -556,18 +512,12 @@ public class Util {
                 Process whichProcess = whichPb.start();
                 whichProcess.waitFor();
                 if (whichProcess.exitValue() != 0) {
-                    log.info(
-                        "isSudoAvailable",
-                        "sudo binary not found on system - will execute commands directly."
-                    );
+                    log.info("isSudoAvailable", "sudo binary not found on system - will execute commands directly.");
                     sudoAvailable = false;
                     return false;
                 }
             } catch (Exception e) {
-                log.info(
-                    "isSudoAvailable",
-                    "Failed to check for sudo binary: " + e.getMessage()
-                );
+                log.info("isSudoAvailable", "Failed to check for sudo binary: " + e.getMessage());
                 sudoAvailable = false;
                 return false;
             }
@@ -576,25 +526,13 @@ public class Util {
             // The -n flag means non-interactive (don't prompt for password)
             // 'true' is a command that does nothing and exits with code 0
             try {
-                ProcessBuilder testPb = new ProcessBuilder(
-                    "sudo",
-                    "-n",
-                    "-u",
-                    R.SANDBOX_USER_ONE,
-                    "true"
-                );
+                ProcessBuilder testPb = new ProcessBuilder("sudo", "-n", "-u", R.SANDBOX_USER_ONE, "true");
                 testPb.redirectErrorStream(true);
                 Process testProcess = testPb.start();
 
                 // Read any output to prevent blocking
-                try (
-                    BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(
-                            testProcess.getInputStream(),
-                            StandardCharsets.UTF_8
-                        )
-                    )
-                ) {
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(testProcess.getInputStream(), StandardCharsets.UTF_8))) {
                     String line;
                     StringBuilder output = new StringBuilder();
                     while ((line = reader.readLine()) != null) {
@@ -602,48 +540,36 @@ public class Util {
                     }
                     if (output.length() > 0) {
                         log.debug(
-                            "isSudoAvailable",
-                            "sudo test output: " + output.toString().trim()
-                        );
+                                "isSudoAvailable",
+                                "sudo test output: " + output.toString().trim());
                     }
                 }
 
                 boolean finished = testProcess.waitFor(5, TimeUnit.SECONDS);
                 if (!finished) {
                     testProcess.destroyForcibly();
-                    log.info(
-                        "isSudoAvailable",
-                        "sudo test timed out - will execute commands directly."
-                    );
+                    log.info("isSudoAvailable", "sudo test timed out - will execute commands directly.");
                     sudoAvailable = false;
                     return false;
                 }
 
                 int exitCode = testProcess.exitValue();
                 if (exitCode == 0) {
-                    log.info(
-                        "isSudoAvailable",
-                        "sudo is functional - will use sudo for sandbox commands."
-                    );
+                    log.info("isSudoAvailable", "sudo is functional - will use sudo for sandbox commands.");
                     sudoAvailable = true;
                     return true;
                 } else {
                     log.info(
-                        "isSudoAvailable",
-                        "sudo test failed with exit code " +
-                            exitCode +
-                            " (may be due to no_new_privs flag in container) - will execute commands directly."
-                    );
+                            "isSudoAvailable",
+                            "sudo test failed with exit code " + exitCode
+                                    + " (may be due to no_new_privs flag in container) - will execute commands directly.");
                     sudoAvailable = false;
                     return false;
                 }
             } catch (Exception e) {
                 log.info(
-                    "isSudoAvailable",
-                    "sudo functionality test failed: " +
-                        e.getMessage() +
-                        " - will execute commands directly."
-                );
+                        "isSudoAvailable",
+                        "sudo functionality test failed: " + e.getMessage() + " - will execute commands directly.");
                 sudoAvailable = false;
                 return false;
             }
@@ -670,18 +596,12 @@ public class Util {
      * @return The combined stdout and stderr from the command
      * @throws IOException
      */
-    public static String executeSandboxCommand(
-        String[] command,
-        String[] envp,
-        File workingDirectory
-    ) throws IOException {
+    public static String executeSandboxCommand(String[] command, String[] envp, File workingDirectory)
+            throws IOException {
         // Check if sudo is available - if not (e.g., in Docker container), execute
         // command directly
         if (isSudoAvailable()) {
-            log.debug(
-                "sudo is available, executing command with sudo: " +
-                    java.util.Arrays.toString(command)
-            );
+            log.debug("sudo is available, executing command with sudo: " + java.util.Arrays.toString(command));
             String[] newCommand = new String[command.length + 3];
             newCommand[0] = "sudo";
             newCommand[1] = "-u";
@@ -690,10 +610,7 @@ public class Util {
             return executeCommand(newCommand, envp, workingDirectory);
         } else {
             // In containerized environments, execute command directly
-            log.debug(
-                "sudo not available, executing command directly: " +
-                    java.util.Arrays.toString(command)
-            );
+            log.debug("sudo not available, executing command directly: " + java.util.Arrays.toString(command));
             return executeCommand(command, envp, workingDirectory);
         }
     }
@@ -712,11 +629,8 @@ public class Util {
      *                     has no useful way to handle them! Throwing an exception
      *                     to higher levels is the desired behavior.
      */
-    public static Process executeCommandAndReturnProcess(
-        String[] command,
-        String[] envp,
-        File workingDirectory
-    ) throws IOException {
+    public static Process executeCommandAndReturnProcess(String[] command, String[] envp, File workingDirectory)
+            throws IOException {
         ProcessBuilder pb = buildProcess(command);
         if (workingDirectory != null) {
             pb.directory(workingDirectory);
@@ -739,12 +653,7 @@ public class Util {
      *                     has no useful way to handle them! Throwing an exception
      *                     to higher levels is the desired behavior.
      */
-
-    public static String executeCommand(
-        String[] command,
-        String[] envp,
-        File workingDirectory
-    ) throws IOException {
+    public static String executeCommand(String[] command, String[] envp, File workingDirectory) throws IOException {
         ProcessBuilder pb = buildProcess(command);
         if (workingDirectory != null) {
             pb.directory(workingDirectory);
@@ -752,99 +661,61 @@ public class Util {
         applyEnvironmentOverrides(pb, envp);
 
         Process process = pb.start();
-        Future<String> stdoutFuture = threadPool.submit(() ->
-            readStream(process.getInputStream())
-        );
-        Future<String> stderrFuture = threadPool.submit(() ->
-            readStream(process.getErrorStream())
-        );
+        Future<String> stdoutFuture = threadPool.submit(() -> readStream(process.getInputStream()));
+        Future<String> stderrFuture = threadPool.submit(() -> readStream(process.getErrorStream()));
         boolean finished;
         try {
-            finished = process.waitFor(
-                COMMAND_TIMEOUT_SECONDS,
-                TimeUnit.SECONDS
-            );
+            finished = process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             cancelFuture(stdoutFuture);
             cancelFuture(stderrFuture);
-            throw new IOException(
-                "Interrupted while waiting for command completion",
-                e
-            );
+            throw new IOException("Interrupted while waiting for command completion", e);
         }
         if (!finished) {
             process.destroyForcibly();
             cancelFuture(stdoutFuture);
             cancelFuture(stderrFuture);
             throw new IOException(
-                "Command timed out after " +
-                    COMMAND_TIMEOUT_SECONDS +
-                    " seconds: " +
-                    Arrays.toString(command)
-            );
+                    "Command timed out after " + COMMAND_TIMEOUT_SECONDS + " seconds: " + Arrays.toString(command));
         }
 
         String stdout = collectProcessOutput(stdoutFuture, "stdout");
         String stderr = collectProcessOutput(stderrFuture, "stderr");
         int exitCode = process.exitValue();
         if (exitCode != 0) {
-            throw new IOException(
-                "Command failed with exit code " +
-                    exitCode +
-                    ": " +
-                    Arrays.toString(command) +
-                    System.lineSeparator() +
-                    "STDOUT:" +
-                    System.lineSeparator() +
-                    stdout +
-                    System.lineSeparator() +
-                    "STDERR:" +
-                    System.lineSeparator() +
-                    stderr
-            );
+            throw new IOException("Command failed with exit code " + exitCode
+                    + ": "
+                    + Arrays.toString(command)
+                    + System.lineSeparator()
+                    + "STDOUT:"
+                    + System.lineSeparator()
+                    + stdout
+                    + System.lineSeparator()
+                    + "STDERR:"
+                    + System.lineSeparator()
+                    + stderr);
         }
         return stdout;
     }
 
-    private static String collectProcessOutput(
-        Future<String> outputFuture,
-        String streamName
-    ) throws IOException {
+    private static String collectProcessOutput(Future<String> outputFuture, String streamName) throws IOException {
         try {
-            return outputFuture.get(
-                OUTPUT_COLLECTION_TIMEOUT_SECONDS,
-                TimeUnit.SECONDS
-            );
+            return outputFuture.get(OUTPUT_COLLECTION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException(
-                "Interrupted while collecting " + streamName + " output",
-                e
-            );
+            throw new IOException("Interrupted while collecting " + streamName + " output", e);
         } catch (ExecutionException e) {
-            throw new IOException(
-                "Failed to read command " + streamName + " output",
-                e.getCause()
-            );
+            throw new IOException("Failed to read command " + streamName + " output", e.getCause());
         } catch (TimeoutException e) {
-            throw new IOException(
-                "Timed out collecting command " + streamName + " output",
-                e
-            );
+            throw new IOException("Timed out collecting command " + streamName + " output", e);
         }
     }
 
-    private static String readStream(InputStream inputStream)
-        throws IOException {
-        try (
-            InputStream in = inputStream;
-            InputStreamReader isr = new InputStreamReader(
-                in,
-                StandardCharsets.UTF_8
-            );
-            BufferedReader reader = new BufferedReader(isr)
-        ) {
+    private static String readStream(InputStream inputStream) throws IOException {
+        try (InputStream in = inputStream;
+                InputStreamReader isr = new InputStreamReader(in, StandardCharsets.UTF_8);
+                BufferedReader reader = new BufferedReader(isr)) {
             StringBuilder sb = new StringBuilder();
             String line;
             while ((line = reader.readLine()) != null) {
@@ -860,10 +731,7 @@ public class Util {
         }
     }
 
-    private static void applyEnvironmentOverrides(
-        ProcessBuilder pb,
-        String[] envp
-    ) {
+    private static void applyEnvironmentOverrides(ProcessBuilder pb, String[] envp) {
         if (envp == null) {
             return;
         }
@@ -882,19 +750,15 @@ public class Util {
         }
     }
 
-    private static void ensureShellCommandIsSafe(String command)
-        throws IOException {
+    private static void ensureShellCommandIsSafe(String command) throws IOException {
         if (isNullOrEmpty(command)) {
             throw new IOException("Command cannot be null or empty");
         }
-        if (
-            UNSAFE_SHELL_META_CHARS.matcher(command).find() ||
-            SUBSHELL_PATTERN.matcher(command).find()
-        ) {
+        if (UNSAFE_SHELL_META_CHARS.matcher(command).find()
+                || SUBSHELL_PATTERN.matcher(command).find()) {
             log.warn("Rejected unsafe shell command: " + command);
             throw new IOException(
-                "Unsafe shell metacharacters detected in command. Use the tokenized overload instead."
-            );
+                    "Unsafe shell metacharacters detected in command. Use the tokenized overload instead.");
         }
     }
 
@@ -918,11 +782,9 @@ public class Util {
             throw new IllegalArgumentException("Command cannot be empty");
         }
         if (command.length == 1) {
-            throw new IllegalArgumentException(
-                "A single-element command array is not a shell command line. Pass the " +
-                    "program and each argument as separate elements, or use the " +
-                    "deprecated String overload if a shell is required."
-            );
+            throw new IllegalArgumentException("A single-element command array is not a shell command line. Pass the "
+                    + "program and each argument as separate elements, or use the "
+                    + "deprecated String overload if a shell is required.");
         }
         return new ProcessBuilder(command);
     }
@@ -933,10 +795,7 @@ public class Util {
             return false;
         }
         String lowered = message.toLowerCase(Locale.ROOT);
-        return (
-            lowered.contains("operation not permitted") ||
-            lowered.contains("permission denied")
-        );
+        return (lowered.contains("operation not permitted") || lowered.contains("permission denied"));
     }
 
     /**
@@ -968,9 +827,7 @@ public class Util {
             try {
                 reader.close();
             } catch (Exception e) {
-                log.warn(
-                    "Caught exception closing reader while draining streams."
-                );
+                log.warn("Caught exception closing reader while draining streams.");
             }
         }
         return readsomething;
@@ -1004,9 +861,7 @@ public class Util {
      */
     public static List<Integer> toIntegerList(String[] stringList) {
         if (nonNull(stringList)) {
-            return Arrays.stream(stringList)
-                .map(Integer::parseInt)
-                .collect(Collectors.toList());
+            return Arrays.stream(stringList).map(Integer::parseInt).collect(Collectors.toList());
         }
         return new LinkedList<>();
     }
@@ -1026,21 +881,9 @@ public class Util {
         Path original = f.toPath();
         Path parent = original.getParent();
         try {
-            Path temp = Files.createTempFile(
-                parent,
-                f.getName(),
-                ".normalized"
-            );
-            try (
-                BufferedReader reader = Files.newBufferedReader(
-                    original,
-                    StandardCharsets.UTF_8
-                );
-                BufferedWriter writer = Files.newBufferedWriter(
-                    temp,
-                    StandardCharsets.UTF_8
-                )
-            ) {
+            Path temp = Files.createTempFile(parent, f.getName(), ".normalized");
+            try (BufferedReader reader = Files.newBufferedReader(original, StandardCharsets.UTF_8);
+                    BufferedWriter writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     writer.write(line);
@@ -1048,12 +891,7 @@ public class Util {
                 }
             }
             try {
-                Files.move(
-                    temp,
-                    original,
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING
-                );
+                Files.move(temp, original, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ex) {
                 Files.move(temp, original, StandardCopyOption.REPLACE_EXISTING);
             }
@@ -1091,11 +929,7 @@ public class Util {
      * @param includeDirs Whether to include directories as well as files
      * @return All files older than the given filter
      */
-    public static Collection<File> getOldFiles(
-        String directory,
-        int daysAgo,
-        boolean includeDirs
-    ) {
+    public static Collection<File> getOldFiles(String directory, int daysAgo, boolean includeDirs) {
         File dir = new File(directory);
 
         if (!dir.exists()) {
@@ -1106,9 +940,7 @@ public class Util {
         Calendar calendar = Calendar.getInstance();
         calendar.add(Calendar.DATE, -daysAgo);
         // Create a new filter for files older than this new time
-        IOFileFilter dateFilter = FileFilterUtils.ageFileFilter(
-            calendar.getTime()
-        );
+        IOFileFilter dateFilter = FileFilterUtils.ageFileFilter(calendar.getTime());
         Collection<File> outdatedFiles;
         // Get all of the outdated files
         if (includeDirs) {
@@ -1130,17 +962,8 @@ public class Util {
      */
     public static void clearOldSandboxFiles(String directory, int daysAgo) {
         try {
-            Collection<File> outdatedFiles = getOldFiles(
-                directory,
-                daysAgo,
-                true
-            );
-            log.debug(
-                "found a total of " +
-                    outdatedFiles.size() +
-                    " outdated files to delete in " +
-                    directory
-            );
+            Collection<File> outdatedFiles = getOldFiles(directory, daysAgo, true);
+            log.debug("found a total of " + outdatedFiles.size() + " outdated files to delete in " + directory);
             // Remove them all
             for (File f : outdatedFiles) {
                 sandboxChmodDirectory(f);
@@ -1218,24 +1041,11 @@ public class Util {
      * @param daysAgo     Files older than this many days ago will be deleted
      * @param includeDirs Whether to delete directories as well as files
      */
-    public static void clearOldFiles(
-        String directory,
-        int daysAgo,
-        boolean includeDirs
-    ) {
+    public static void clearOldFiles(String directory, int daysAgo, boolean includeDirs) {
         try {
-            Collection<File> outdatedFiles = getOldFiles(
-                directory,
-                daysAgo,
-                includeDirs
-            );
+            Collection<File> outdatedFiles = getOldFiles(directory, daysAgo, includeDirs);
             if (outdatedFiles == null) return;
-            log.debug(
-                "found a total of " +
-                    outdatedFiles.size() +
-                    " outdated files to delete in " +
-                    directory
-            );
+            log.debug("found a total of " + outdatedFiles.size() + " outdated files to delete in " + directory);
             // Remove them all
             outdatedFiles.forEach(FileUtils::deleteQuietly);
         } catch (Exception e) {
@@ -1255,10 +1065,7 @@ public class Util {
      *         disk
      * @author Todd Elvers
      */
-    public static String getSolverConfigPath(
-        String solverPath,
-        String configName
-    ) {
+    public static String getSolverConfigPath(String solverPath, String configName) {
         if (isNullOrEmpty(solverPath) || isNullOrEmpty(configName)) {
             return null;
         }
@@ -1291,19 +1098,11 @@ public class Util {
             boolean isHttp = R.STAREXEC_URL_PREFIX.equalsIgnoreCase("http");
             boolean isHttps = R.STAREXEC_URL_PREFIX.equalsIgnoreCase("https");
 
-            if (
-                (isHttp && R.PROXY_PORT != 80) ||
-                (isHttps && R.PROXY_PORT != 443)
-            ) {
+            if ((isHttp && R.PROXY_PORT != 80) || (isHttps && R.PROXY_PORT != 443)) {
                 port = ":" + R.PROXY_PORT;
             }
 
-            docRootUrl =
-                R.STAREXEC_URL_PREFIX +
-                "://" +
-                R.STAREXEC_SERVERNAME +
-                port +
-                docRoot;
+            docRootUrl = R.STAREXEC_URL_PREFIX + "://" + R.STAREXEC_SERVERNAME + port + docRoot;
         }
     }
 
@@ -1344,12 +1143,7 @@ public class Util {
      * @return Complete URL with scheme://host:port/path format (port omitted if
      *         standard)
      */
-    public static String buildUrl(
-        String scheme,
-        String host,
-        int port,
-        String path
-    ) {
+    public static String buildUrl(String scheme, String host, int port, String path) {
         String portStr = "";
         boolean isHttp = scheme.equalsIgnoreCase("http");
         boolean isHttps = scheme.equalsIgnoreCase("https");
@@ -1370,7 +1164,7 @@ public class Util {
      * @author Eric Burns
      */
     public static String byteCountToDisplaySize(long bytes) {
-        final String[] suffix = { "Bytes", "KB", "MB", "GB", "TB", "PB", "EB" };
+        final String[] suffix = {"Bytes", "KB", "MB", "GB", "TB", "PB", "EB"};
         int suffixIndex = 0;
         double b = (double) bytes;
         while (b > 1024) {
@@ -1421,10 +1215,7 @@ public class Util {
      *                at or above this path.
      * @return True on success and false otherwise.
      */
-    public static boolean safeDeleteFileAndEmptyParents(
-        String path,
-        String endPath
-    ) {
+    public static boolean safeDeleteFileAndEmptyParents(String path, String endPath) {
         log.debug("got call to delete file and empty parents on " + path);
         log.debug("endPath is " + endPath);
         if (!safeDeleteDirectory(path)) {
@@ -1471,11 +1262,9 @@ public class Util {
         } catch (Exception e) {
             if (isDeletePermissionFailure(e)) {
                 log.warn(
-                    "safeDeleteDirectory: permission issue deleting " +
-                        file.getAbsolutePath() +
-                        "; attempting permission repair before retry",
-                    e
-                );
+                        "safeDeleteDirectory: permission issue deleting " + file.getAbsolutePath()
+                                + "; attempting permission repair before retry",
+                        e);
                 try {
                     repairDeletePermissions(file);
                     deletePath(file);
@@ -1548,13 +1337,7 @@ public class Util {
      *                records)
      * @return Entries sorted and filtered according to the given comparator
      */
-
-    public static <T> List<T> handlePagination(
-        List<T> arr,
-        Comparator<T> compare,
-        int start,
-        int records
-    ) {
+    public static <T> List<T> handlePagination(List<T> arr, Comparator<T> compare, int start, int records) {
         arr.sort(compare);
         List<T> returnList = new ArrayList<>();
         if (start >= arr.size()) {
@@ -1596,8 +1379,7 @@ public class Util {
      * @param dir
      * @throws IOException
      */
-    public static void sandboxChmodDirectoryDirect(File dir)
-        throws IOException {
+    public static void sandboxChmodDirectoryDirect(File dir) throws IOException {
         if (!dir.isDirectory()) {
             return;
         }
@@ -1645,10 +1427,7 @@ public class Util {
 
         File[] files = dir.listFiles();
         if (files == null) {
-            log.warn(
-                "Cannot list files in directory (permission denied or not a directory): " +
-                    dir.getAbsolutePath()
-            );
+            log.warn("Cannot list files in directory (permission denied or not a directory): " + dir.getAbsolutePath());
             return;
         }
 
@@ -1662,10 +1441,8 @@ public class Util {
                 Util.executeCommand(chmod);
             } catch (IOException e) {
                 if (isPermissionDenied(e)) {
-                    log.info(
-                        "Permission denied chmodding as current user, retrying as sandbox for " +
-                            f.getAbsolutePath()
-                    );
+                    log.info("Permission denied chmodding as current user, retrying as sandbox for "
+                            + f.getAbsolutePath());
                     runChmodAsSandboxUser(chmod);
                 } else {
                     throw e;
@@ -1698,8 +1475,7 @@ public class Util {
      *              directory
      * @throws IOException
      */
-    public static void chmodDirectory(String dir, boolean group)
-        throws IOException {
+    public static void chmodDirectory(String dir, boolean group) throws IOException {
         File root = new File(dir);
         if (!root.exists()) {
             log.warn("chmodDirectory", "Path does not exist: " + dir);
@@ -1709,13 +1485,15 @@ public class Util {
         chmodFileTree(root, permission);
     }
 
-    private static void chmodFileTree(File file, String permission)
-        throws IOException {
+    private static void chmodFileTree(File file, String permission) throws IOException {
         if (file == null || !file.exists()) {
             return;
         }
         if (Files.isSymbolicLink(file.toPath())
-                || file.isFile() && ((Number) Files.getAttribute(file.toPath(), "unix:nlink", LinkOption.NOFOLLOW_LINKS)).longValue() > 1) {
+                || file.isFile()
+                        && ((Number) Files.getAttribute(file.toPath(), "unix:nlink", LinkOption.NOFOLLOW_LINKS))
+                                        .longValue()
+                                > 1) {
             return;
         }
         chmodSinglePath(file, permission);
@@ -1729,8 +1507,7 @@ public class Util {
         }
     }
 
-    private static void chmodSinglePath(File target, String permission)
-        throws IOException {
+    private static void chmodSinglePath(File target, String permission) throws IOException {
         String[] chmod = new String[3];
         chmod[0] = "chmod";
         chmod[1] = permission;
@@ -1739,10 +1516,8 @@ public class Util {
             Util.executeCommand(chmod);
         } catch (IOException e) {
             if (isPermissionDenied(e)) {
-                log.info(
-                    "Permission denied chmodding as current user, retrying as sandbox for " +
-                        target.getAbsolutePath()
-                );
+                log.info("Permission denied chmodding as current user, retrying as sandbox for "
+                        + target.getAbsolutePath());
                 runChmodAsSandboxUser(chmod);
             } else {
                 throw e;
@@ -1767,8 +1542,7 @@ public class Util {
      * @return The sandbox directory that contains all the copied files
      * @throws IOException
      */
-    public static File copyFilesToNewSandbox(List<File> files)
-        throws IOException {
+    public static File copyFilesToNewSandbox(List<File> files) throws IOException {
         File sandbox = null;
         File sandbox2 = null;
         try {
@@ -1836,8 +1610,8 @@ public class Util {
      */
     public static void deleteEmptyParents(Path root, Path dir) {
         for (Path parent = dir.getParent();
-             parent != null && parent.startsWith(root) && !parent.equals(root);
-             parent = parent.getParent()) {
+                parent != null && parent.startsWith(root) && !parent.equals(root);
+                parent = parent.getParent()) {
             try {
                 Files.delete(parent);
             } catch (NoSuchFileException e) {
@@ -1901,8 +1675,7 @@ public class Util {
      * Used to create unique directory names without depending on test utilities.
      */
     public static String getRandomAlphaString(int length) {
-        final String alphabet =
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+        final String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
         StringBuilder sb = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
             int idx = SECURE_RANDOM.nextInt(alphabet.length());
@@ -1920,10 +1693,7 @@ public class Util {
             log.debug("PERMISSION CHECK");
             // Using shell execution; command will be run via /bin/sh -c
             log.debug(
-                Util.executeCommand(
-                    "ls -l -R " + Util.getSandboxDirectory().getAbsolutePath()
-                )
-            );
+                    Util.executeCommand("ls -l -R " + Util.getSandboxDirectory().getAbsolutePath()));
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
@@ -1939,11 +1709,8 @@ public class Util {
      * @throws IOException if there is some error getting the web pages
      * @author Albert Giegerich
      */
-    public static String getWebPage(
-        String url,
-        Map<String, String> queryParameters,
-        List<Cookie> cookiesToSend
-    ) throws IOException {
+    public static String getWebPage(String url, Map<String, String> queryParameters, List<Cookie> cookiesToSend)
+            throws IOException {
         if (queryParameters.keySet().isEmpty()) {
             return url;
         }
@@ -1951,16 +1718,10 @@ public class Util {
         // Initially contains the ? necessary for the query string.
         StringBuilder queryStringBuilder = new StringBuilder("?");
 
-        queryParameters
-            .keySet()
-            .forEach(parameter -> {
-                String value = queryParameters.get(parameter);
-                queryStringBuilder
-                    .append(parameter)
-                    .append("=")
-                    .append(value)
-                    .append("&");
-            });
+        queryParameters.keySet().forEach(parameter -> {
+            String value = queryParameters.get(parameter);
+            queryStringBuilder.append(parameter).append("=").append(value).append("&");
+        });
         // delete the last & character
         queryStringBuilder.deleteCharAt(queryStringBuilder.length() - 1);
 
@@ -1976,9 +1737,7 @@ public class Util {
      * @throws IOException
      * @author Albert Giegerich
      */
-
-    public static String getWebPage(String url, List<Cookie> cookiesToSend)
-        throws IOException {
+    public static String getWebPage(String url, List<Cookie> cookiesToSend) throws IOException {
         StringWriter outputHtml = new StringWriter();
         URI uri = URI.create(url);
         URL inputUrl = uri.toURL();
@@ -1987,12 +1746,7 @@ public class Util {
             String cookieString = buildCookieString(cookiesToSend);
             urlConnection.setRequestProperty("Cookie", cookieString);
         }
-        try (
-            InputStreamReader reader = new InputStreamReader(
-                urlConnection.getInputStream(),
-                StandardCharsets.UTF_8
-            )
-        ) {
+        try (InputStreamReader reader = new InputStreamReader(urlConnection.getInputStream(), StandardCharsets.UTF_8)) {
             reader.transferTo(outputHtml);
         }
         return outputHtml.toString();
@@ -2006,13 +1760,11 @@ public class Util {
     private static String buildCookieString(List<Cookie> cookies) {
         // StringJoiner cookieStringJoiner = new StringJoiner("; ");
         StringBuilder cookieStringBuilder = new StringBuilder();
-        cookies.forEach(cookie ->
-            cookieStringBuilder
+        cookies.forEach(cookie -> cookieStringBuilder
                 .append(cookie.getName())
                 .append("=")
                 .append(cookie.getValue())
-                .append(";")
-        );
+                .append(";"));
         if (!cookies.isEmpty()) {
             cookieStringBuilder.deleteCharAt(cookieStringBuilder.length() - 1);
         }
@@ -2040,11 +1792,7 @@ public class Util {
      * @return True on success and false otherwise
      */
     public static boolean copyFileFromURLUsingProxy(URL url, File archiveFile) {
-        return ArchiveUrlDownloader.download(
-            url,
-            archiveFile,
-            ArchiveUrlDownloader.Policy.standard()
-        );
+        return ArchiveUrlDownloader.download(url, archiveFile, ArchiveUrlDownloader.Policy.standard());
     }
 
     /**
@@ -2056,21 +1804,13 @@ public class Util {
      * @param maxBytes    the largest archive the caller accepts
      * @return True on success and false otherwise
      */
-    public static boolean copyFileFromURLUsingProxy(
-        URL url,
-        File archiveFile,
-        long maxBytes
-    ) {
-        return ArchiveUrlDownloader.download(
-            url,
-            archiveFile,
-            ArchiveUrlDownloader.Policy.standard(maxBytes)
-        );
+    public static boolean copyFileFromURLUsingProxy(URL url, File archiveFile, long maxBytes) {
+        return ArchiveUrlDownloader.download(url, archiveFile, ArchiveUrlDownloader.Policy.standard(maxBytes));
     }
 
     /** Why an archive URL that names no archive file is refused; shown to the user. */
     public static final String ARCHIVE_NAME_REQUIRED =
-        "Archive URLs must end in an archive file name, such as solver.zip";
+            "Archive URLs must end in an archive file name, such as solver.zip";
 
     /**
      * The file name an archive fetched from a URL is saved under: the last
@@ -2116,8 +1856,7 @@ public class Util {
     }
 
     /** Why a user-supplied archive URL is refused; shown to the user. */
-    public static final String DOWNLOADABLE_URL_REQUIRED =
-        "Archive URLs must be valid http or https URLs";
+    public static final String DOWNLOADABLE_URL_REQUIRED = "Archive URLs must be valid http or https URLs";
 
     /**
      * Whether a URL string a user supplied parses and may be downloaded.
@@ -2172,9 +1911,7 @@ public class Util {
         // Comparing the name itself, not only a path built from it, is also what lets CodeQL's
         // java/path-injection query see this guard.
         if (!base.equals(child.getParent()) || !child.getFileName().toString().equals(name)) {
-            throw new IllegalArgumentException(
-                "name [" + name + "] does not stay directly inside " + base
-            );
+            throw new IllegalArgumentException("name [" + name + "] does not stay directly inside " + base);
         }
         return new File(parent, name);
     }
@@ -2186,10 +1923,7 @@ public class Util {
      * @return normalized path
      */
     public static String normalizeFilePath(String path) {
-        return (
-            path.replace(R.JOB_PAIR_PATH_DELIMITER, File.separator) +
-            File.separator
-        );
+        return (path.replace(R.JOB_PAIR_PATH_DELIMITER, File.separator) + File.separator);
     }
 
     /**
@@ -2201,7 +1935,7 @@ public class Util {
      * @return true if file is binary, false otherwise
      */
     public static boolean isBinaryFile(File f) throws IOException {
-        final String[] command = { "file", "-bi", f.getCanonicalPath() };
+        final String[] command = {"file", "-bi", f.getCanonicalPath()};
         return Util.executeCommand(command).contains("charset=binary");
     }
 
