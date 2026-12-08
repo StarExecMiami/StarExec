@@ -36,8 +36,6 @@ function initUI() {
  * Initializes the DataTable objects
  */
 function initDataTables() {
-	addFilterOnDoneTyping();
-
 	comparisonTable = $('#comparisonTable').dataTable({
 		"sDom": getDataTablesDom(),
 		"iDisplayStart": 0,
@@ -49,7 +47,7 @@ function initDataTables() {
 	});
 
 	// Change the filter so that it only queries the server when the user stops typing
-	$('#comparisonTbl').dataTable().fnFilterOnDoneTyping();
+	filterOnDoneTyping(comparisonTable);
 
 }
 

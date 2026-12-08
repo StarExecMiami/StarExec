@@ -93,6 +93,25 @@ class E2EHarnessTest(unittest.TestCase):
         head_failed = [r for r in head_results if not r["ok"]]
         self.assertEqual(head_failed, [], f"Drifted endpoint citations against HEAD: {head_failed}")
 
+    def test_jsp_render_pages_exist_and_are_registered(self):
+        from capabilities import c45_jsp_render as c45
+
+        webapp = REPO_ROOT / "starexec-app" / "src" / "main" / "webapp"
+        web_xml = (webapp / "WEB-INF" / "web.xml").read_text(encoding="utf-8")
+        known = dict(ep.items())
+        pages = c45.all_pages()
+        self.assertGreater(len(pages), 50)
+        for page in pages:
+            served = (webapp / page).is_file() or f"<url-pattern>/{page}</url-pattern>" in web_xml
+            self.assertTrue(served, f"{page} is neither a JSP file nor a servlet mapping")
+            key = c45._endpoint_key(page)
+            self.assertIn(key, known)
+            self.assertEqual(known[key]["path"], "/" + page)
+        self.assertIn(c45._endpoint_key(c45.UNKNOWN_PAGE), known)
+        self.assertFalse((webapp / c45.UNKNOWN_PAGE).exists())
+        # The anonymous sweep expects the login form, so it must not include a public page.
+        self.assertFalse(any(p.startswith("public/") for p in pages if p not in c45.PUBLIC_PAGES))
+
     def test_verify_endpoints_falls_back_to_head_when_pinned_commit_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
@@ -692,7 +711,7 @@ class E2EDAGExecutorTest(unittest.TestCase):
         from lib.dag import build_dag
 
         dag = build_dag(CAPABILITIES, buckets=bucket_for, after_map=after_for)
-        self.assertEqual(len(dag.order), 45)
+        self.assertEqual(len(dag.order), 46)
         self.assertEqual(bucket_for(17), "exclusive")
         self.assertIn(30, dag.preds[35])
         self.assertTrue({11, 12, 15, 20}.issubset(dag.preds[14]))
@@ -712,9 +731,9 @@ class E2EDAGExecutorTest(unittest.TestCase):
         self.assertEqual(cli.returncode, 0, cli.stderr)
         payload = json.loads(cli.stdout)
         self.assertTrue(payload["valid"])
-        self.assertEqual(payload["capabilities"], 45)
+        self.assertEqual(payload["capabilities"], 46)
         self.assertEqual(payload["buckets"]["exclusive"], 4)
-        self.assertEqual(payload["buckets"]["parallel"], 16)
+        self.assertEqual(payload["buckets"]["parallel"], 17)
 
     def test_dag_validator_detects_cycles_orphan_needs_and_duplicates(self):
         from lib.dag import DAGValidationError, build_dag
