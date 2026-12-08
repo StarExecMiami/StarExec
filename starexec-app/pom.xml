@@ -560,57 +560,6 @@
                     </includes>
                 </configuration>
             </plugin>
-            <!-- Build StarexecCommand uber-JAR with all dependencies -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <version>3.5.1</version>
-                <executions>
-                    <execution>
-                        <id>starexec-command</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>shade</goal>
-                        </goals>
-                        <configuration>
-                            <outputFile
-                            >${project.build.directory}/StarexecCommand.jar</outputFile>
-                            <transformers>
-                                <transformer
-                                    implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"
-                                >
-                                    <mainClass
-                                    >org.starexec.command.Shell</mainClass>
-                                </transformer>
-                            </transformers>
-                            <filters>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <excludes>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                        <!-- Container APIs: the command-line client runs outside any
-                                             servlet container and only uses compile-time constants
-                                             from javax.servlet. -->
-                                        <exclude>javax/servlet/**</exclude>
-                                        <exclude>javax/ws/rs/**</exclude>
-                                        <exclude>org/apache/jasper/**</exclude>
-                                        <exclude>org/apache/tomcat/**</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
-                            <!-- Only include command-related classes -->
-                            <artifactSet>
-                                <includes>
-                                    <!-- Include all dependencies for the CLI tool to be self-contained -->
-                                    <include>*:*</include>
-                                </includes>
-                            </artifactSet>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <!-- Create starexeccommand.zip for GitHub Release distribution -->
             <!-- This ZIP is NOT bundled in the WAR - it's published as a separate release artifact -->
             <!-- Users download it from: https://github.com/StarExecMiami/StarExec/releases/latest/download/starexeccommand.zip -->
@@ -619,6 +568,32 @@
                 <artifactId>maven-assembly-plugin</artifactId>
                 <version>3.6.0</version>
                 <executions>
+                    <!-- StarexecCommand.jar, built from target/classes and the runtime
+                         dependencies. It must run before the zip execution below, which
+                         packs it. -->
+                    <execution>
+                        <id>create-starexeccommand-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <descriptors>
+                                <descriptor
+                                >src/assembly/starexeccommand-jar.xml</descriptor>
+                            </descriptors>
+                            <finalName>StarexecCommand</finalName>
+                            <appendAssemblyId>false</appendAssemblyId>
+                            <attach>false</attach>
+                            <outputDirectory
+                            >${project.build.directory}</outputDirectory>
+                            <archive>
+                                <manifest>
+                                    <mainClass>org.starexec.command.Shell</mainClass>
+                                </manifest>
+                            </archive>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>create-starexeccommand-zip</id>
                         <phase>package</phase>
