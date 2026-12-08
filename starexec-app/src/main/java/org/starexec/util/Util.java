@@ -1342,7 +1342,8 @@ public class Util {
         List<T> returnList = new ArrayList<>();
         if (start >= arr.size()) {
             // we'll just return nothing
-        } else if (start + records > arr.size()) {
+        } else if (records > arr.size() - start) {
+            // Compared as the remaining count so a large start + records cannot overflow.
             returnList = arr.subList(start, arr.size());
         } else {
             returnList = arr.subList(start, start + records);

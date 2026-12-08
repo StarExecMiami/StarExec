@@ -1401,9 +1401,10 @@ public class RESTHelpers {
 
                 // Apply pagination
                 int start = query.getStartingRecord();
-                int end = Math.min(start + query.getNumRecords(), allUploads.size());
-                List<BenchmarkUploadStatus> uploadsToDisplay =
-                        (start < allUploads.size()) ? allUploads.subList(start, end) : new ArrayList<>();
+                // Bound the page by what remains so start + length cannot overflow.
+                List<BenchmarkUploadStatus> uploadsToDisplay = (start < allUploads.size())
+                        ? allUploads.subList(start, start + Math.min(query.getNumRecords(), allUploads.size() - start))
+                        : new ArrayList<>();
 
                 query.setTotalRecordsAfterQuery(allUploads.size());
 
