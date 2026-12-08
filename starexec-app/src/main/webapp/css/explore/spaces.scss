@@ -6,7 +6,7 @@
 // =============================================================================
 
 @use "../global/mixins" as m;
-@import "../global/colors";
+@use "../global/colors";
 
 // Note: .dragClone and #exploreList base styles are now in components/_explorer.scss
 
@@ -59,7 +59,7 @@ $select-dialog-separation: 7px;
 	position: absolute;
 	right: 15px;
 	top: 15px;
-	border: 2px dashed $accent-green;
+	border: 2px dashed colors.$accent-green;
 	border-radius: 8px;
 	display: flex !important; // Override jQuery UI
 	align-items: center !important;
@@ -69,7 +69,7 @@ $select-dialog-separation: 7px;
 	z-index: 10;
 
 	&:hover, &.hover {
-		background-color: rgba($accent-green, 0.15);
+		background-color: rgba(colors.$accent-green, 0.15);
 		border-style: solid;
 		transform: scale(1.05);
 	}

@@ -6,7 +6,7 @@
 
 @use "sass:color";
 @use "../global/mixins" as m;
-@import "../global/colors";
+@use "../global/colors";
 
 // =============================================================================
 // BASE TABLE STYLES
@@ -41,7 +41,7 @@ fieldset {
 // =============================================================================
 
 #dialog-show-anonymous-link a {
-	color: $accent-orange;
+	color: colors.$accent-orange;
 	text-decoration: underline;
 }
 
@@ -173,12 +173,12 @@ fieldset {
 	}
 	
 	.btn-secondary {
-		background-color: $foreground-color;
-		color: $text-main-color;
-		border: 1px solid $text-secondary;
+		background-color: colors.$foreground-color;
+		color: colors.$text-main-color;
+		border: 1px solid colors.$text-secondary;
 		
 		&:hover {
-			background-color: color.adjust($foreground-color, $lightness: -5%);
+			background-color: color.adjust(colors.$foreground-color, $lightness: -5%);
 		}
 	}
 }
@@ -188,12 +188,12 @@ fieldset {
 // =============================================================================
 
 .error-text {
-	color: $accent-red;
+	color: colors.$accent-red;
 	font-weight: 600;
 }
 
 .success-text {
-	color: $accent-green;
+	color: colors.$accent-green;
 	font-weight: 600;
 }
 
@@ -203,7 +203,7 @@ fieldset {
 
 .field-hint {
 	font-size: 0.875rem;
-	color: $text-secondary;
+	color: colors.$text-secondary;
 	margin-top: 4px;
 	margin-bottom: 0;
 }
@@ -214,11 +214,11 @@ fieldset {
 
 #solverInfo {
 	tbody tr:hover {
-		background-color: rgba($accent-orange, 0.15);
+		background-color: rgba(colors.$accent-orange, 0.15);
 	}
 
 	thead tr:hover {
-		background-color: $background-color;
+		background-color: colors.$background-color;
 	}
 }
 
@@ -230,16 +230,16 @@ fieldset {
 	table-layout: auto;
 
 	tbody tr:hover {
-		background-color: $foreground-color !important;
+		background-color: colors.$foreground-color !important;
 	}
 
 	.detail .shaded {
 		thead tr:hover {
-			background-color: $background-color !important;
+			background-color: colors.$background-color !important;
 		}
 
 		tbody tr:hover {
-			background-color: rgba($accent-orange, 0.15) !important;
+			background-color: rgba(colors.$accent-orange, 0.15) !important;
 		}
 	}
 }
@@ -254,9 +254,9 @@ fieldset {
 	width: 80px;
 	height: 30px;
 	padding-top: 10px;
-	color: $background-color;
+	color: colors.$background-color;
 	display: block;
-	border: 1px solid $background-color;
+	border: 1px solid colors.$background-color;
 }
 
 // =============================================================================

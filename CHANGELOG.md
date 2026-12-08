@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
 - **DataTables helpers work with DataTables 1.13 and 2.x**: `js/util/datatablesUtility.js` replaces the legacy `fnFilterOnDoneTyping` and `fnProcessingIndicator` API plugins with `filterOnDoneTyping(table)` and `setProcessingIndicator(table, on)`, built on the API both versions share, so pages can move to DataTables 2 one at a time.
 - **Admin tables on DataTables 2**: The logging, analytics, job pair errors, community queue access, move nodes and create queue pages use DataTables 2, and five pages that built no table (admin status and home, add user, rerun pairs, help) no longer load DataTables at all.
+- **Sass color palette as a module**: Ten stylesheets load `global/_colors` with `@use` instead of the deprecated `@import`, or drop an import they did not use. The compiled CSS is unchanged.
 
 ### Removed
 - Removed the `selenium-java` and `htmlunit-driver` test dependencies and the four test helpers that used them; no test called those helpers.

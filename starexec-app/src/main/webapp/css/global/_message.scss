@@ -44,11 +44,11 @@
  *
  * ============================================================================= */
 
-@import "colors";
+@use "colors";
 
 // Legacy message styles (DEPRECATED - see above for migration guide)
 .message {
-    color: $text-main-color;
+    color: colors.$text-main-color;
     height: 40px;
     padding: 8px;
     font-weight: bold;
@@ -61,26 +61,26 @@
 
     // DEPRECATED: Use .alert--error instead
     &.error {
-        background-color: $accent-red;
-        color: $button-text;
+        background-color: colors.$accent-red;
+        color: colors.$button-text;
     }
 
     // DEPRECATED: Use .alert--warning instead
     &.warn {
-        background-color: $accent-orange;
-        color: $button-text;
+        background-color: colors.$accent-orange;
+        color: colors.$button-text;
     }
 
     // DEPRECATED: Use .alert--info instead
     &.info {
-        background-color: $accent-blue;
-        color: $button-text;
+        background-color: colors.$accent-blue;
+        color: colors.$button-text;
     }
 
     // DEPRECATED: Use .alert--success instead
     &.success {
-        background-color: $accent-green;
-        color: $button-text;
+        background-color: colors.$accent-green;
+        color: colors.$button-text;
     }
 
     // DEPRECATED: Use .alert__close button instead
