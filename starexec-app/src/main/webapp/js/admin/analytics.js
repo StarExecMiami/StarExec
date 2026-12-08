@@ -56,25 +56,22 @@ jQuery(function($) {
 	/**
 	 * DataTable configuration
 	 */
-	const resultsTableConfig = new window.star.DataTableConfig({
+	const resultsTableConfig = new window.star.DataTable2Config({
 		paging: false,
 		searching: false,
 		info: false,
 		columns: [
 			{
 				title: "Event",
-				data: "event",
 				className: "dt-left",
 			},
 			{
 				title: "Users",
-				data: "users",
 				width: "120px",
 				className: "dt-right",
 			},
 			{
 				title: "Count",
-				data: "count",
 				width: "120px",
 				className: "dt-right",
 			},

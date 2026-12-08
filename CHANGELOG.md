@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Output encoding**: HTML, attribute and JavaScript encoding now use the OWASP Java Encoder instead of ESAPI. Pages render the same text; the page source spells some characters differently (`&#39;` instead of `&#x27;`) and no longer encodes characters that need no encoding, such as spaces and parentheses.
 - **Servlet descriptor**: `web.xml` declares Servlet 3.1, the API version the application is built against, instead of 2.5.
 - **DataTables helpers work with DataTables 1.13 and 2.x**: `js/util/datatablesUtility.js` replaces the legacy `fnFilterOnDoneTyping` and `fnProcessingIndicator` API plugins with `filterOnDoneTyping(table)` and `setProcessingIndicator(table, on)`, built on the API both versions share, so pages can move to DataTables 2 one at a time.
+- **Admin tables on DataTables 2**: The logging, analytics, job pair errors, community queue access, move nodes and create queue pages use DataTables 2, and five pages that built no table (admin status and home, add user, rerun pairs, help) no longer load DataTables at all.
 
 ### Removed
 - Removed the `selenium-java` and `htmlunit-driver` test dependencies and the four test helpers that used them; no test called those helpers.
@@ -37,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Edit configuration form**: The edit configuration page shows the configuration's name and description again. It stored the configuration under a request attribute the page never read, so both fields and the page title were empty.
 - **`viewuploadstatus` for an upload job you cannot see**: The command client reports "No upload job N is visible to you" again. Since the server answers a missing upload job with HTTP 404, the client had taken that for an older server and printed another upload's status, or a permission error.
 - **E2E capability 41 with the offline fixture**: Checks 41.2 and 41.3 take the expected benchmark count from the fixture instead of assuming five.
+- **Admin analytics and job pair error reports**: Their tables show the loaded rows again. The columns asked for object keys that the array rows never had, so every cell was empty.
 - **Pairs with a deleted benchmark**: A pending pair whose benchmark was deleted is marked as a failed submission ("missing solver or benchmark") instead of starting a worker that fails with a run script error.
 
 ### Documentation
