@@ -3082,8 +3082,8 @@ public class RESTServices {
     }
 
     /**
-     * Handles a request to get a solver comparison graph for the job details page
-     * using an anonymous link.
+     * Handles a request for anonymized solver comparison scatter-plot data for the job
+     * details page using an anonymous link, without the legacy pixel-size/color parameters.
      *
      * @param jobSpaceId                The job space the chart is for
      * @param config1                   The ID of the first configuration to handle
@@ -3091,12 +3091,6 @@ public class RESTServices {
      * @param request                   Object containing other request information
      * @param anonymousLinkUuid         The ID assigned to this anonymous page
      * @param stageNumber               the number of the stage to get data for
-     * @param edgeLengthInPixels        Size of edge of square graph
-     * @param axisColor                 String color for axis labels. Must
-     *                                  correspond to some java Color.
-     * /**
-     * Handles a request for anonymized solver comparison scatter-plot data without legacy
-     * pixel-size/color parameters.
      */
     @POST
     @Path(
@@ -3484,7 +3478,6 @@ public class RESTServices {
      * space, returns ALL).
      * These populate tables on the admin pages
      *
-     * @param primType the type of primitive
      * @param request  the object containing the DataTable information
      * @return a JSON object representing the next page of entries if
      *         successful,<br>
@@ -5251,33 +5244,6 @@ public class RESTServices {
     }
 
     /**
-     * Associates (i.e. 'copies') solvers from one space into another space and, if
-     * specified by the client,
-     * to all the subspaces of the destination space
-     *
-     * @param spaceId  the id of the destination space we are copying to
-     * @param request  The request that contains data about the operation including
-     *                 a 'selectedIds'
-     *                 attribute that contains a list of solvers to copy as well as
-     *                 a 'fromSpace' parameter that is the
-     *                 space the solvers are being copied from, and a boolean
-     *                 'copyToSubspaces' parameter indicating whether or not the
-     *                 solvers
-     *                 should be added to the subspaces of the destination space
-     * @param response On success, will have a "New_ID" cookie set with IDs of the
-     *                 new solvers
-     * @return 0: success,<br>
-     *         1: database failure,<br>
-     *         2: missing parameters,<br>
-     *         3: no add permission in destination space,<br>
-     *         4: user doesn't belong to the 'from space',<br>
-     *         5: the 'from space' is locked,<br>
-     *         6: user does not belong to one or more of the subspaces of the
-     *         destination space,<br>
-     *         7: there exists a primitive with the same name
-     * @author Tyler Jensen & Todd Elvers
-     */
-    /**
      * What to tell the user after a copy or link, given how many solvers could not be copied.
      *
      * <p>A partial failure is reported as a failure naming the count, not as success: the copies
@@ -5309,6 +5275,33 @@ public class RESTServices {
                         + (associated == 1 ? " was" : " were") + " copied successfully");
     }
 
+    /**
+     * Associates (i.e. 'copies') solvers from one space into another space and, if
+     * specified by the client,
+     * to all the subspaces of the destination space
+     *
+     * @param spaceId  the id of the destination space we are copying to
+     * @param request  The request that contains data about the operation including
+     *                 a 'selectedIds'
+     *                 attribute that contains a list of solvers to copy as well as
+     *                 a 'fromSpace' parameter that is the
+     *                 space the solvers are being copied from, and a boolean
+     *                 'copyToSubspaces' parameter indicating whether or not the
+     *                 solvers
+     *                 should be added to the subspaces of the destination space
+     * @param response On success, will have a "New_ID" cookie set with IDs of the
+     *                 new solvers
+     * @return 0: success,<br>
+     *         1: database failure,<br>
+     *         2: missing parameters,<br>
+     *         3: no add permission in destination space,<br>
+     *         4: user doesn't belong to the 'from space',<br>
+     *         5: the 'from space' is locked,<br>
+     *         6: user does not belong to one or more of the subspaces of the
+     *         destination space,<br>
+     *         7: there exists a primitive with the same name
+     * @author Tyler Jensen & Todd Elvers
+     */
     @POST
     @Path("/spaces/{spaceId}/add/solver")
     @Produces("application/json")
@@ -7059,10 +7052,9 @@ public class RESTServices {
     /**
      * Move an subspace into a different parent space
      *
-     * @param spaceId  The Id of the space which is copied into.
-     * @param request  The HttpRequestServlet object containing the list of the
-     *                 space's Id
-     * @param response Will set "New_ID" cookie with ids of new spaces
+     * @param srcId   The Ids of the subspaces to move
+     * @param desId   The Id of the space they are moved into
+     * @param request The HttpServletRequest of the user making the move
      * @return 0: Success.
      */
     @POST
@@ -7284,7 +7276,7 @@ public class RESTServices {
      * }
      */
 
-    /**
+    /*
      * Gets test results for all tests in a single TestSequence
      *
      * @param name    Name of the TestSequence to get results for
