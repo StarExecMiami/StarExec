@@ -151,6 +151,18 @@ jobs:
             || { echo "starexeccommand.zip does not contain StarexecCommand.jar" >&2; exit 1; }
           echo "StarexecCommand.jar present"
 
+      - name: StarexecCommand.jar starts with java -jar
+        run: |
+          WORK="$(mktemp -d)"
+          trap 'rm -rf "$WORK"' EXIT
+          unzip -q -d "$WORK" starexec-app/target/starexeccommand.zip StarexecCommand.jar
+          # The shell reads its commands on stdin; "exit" ends it with "Goodbye".
+          OUT="$(printf 'exit\n' | timeout 60 java -jar "$WORK/StarexecCommand.jar" 2>&1)" || {
+            echo "$OUT" >&2; echo "java -jar StarexecCommand.jar failed" >&2; exit 1; }
+          echo "$OUT"
+          grep -q "Goodbye" <<<"$OUT" \
+            || { echo "StarexecCommand.jar did not start its shell" >&2; exit 1; }
+
       # ---- 6. Image publication rules -------------------------------------
       - name: Application-image tags for branch, PR and version events
         run: ./scripts/check-image-metadata.py
