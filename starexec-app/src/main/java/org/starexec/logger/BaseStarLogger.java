@@ -29,7 +29,7 @@ public abstract class BaseStarLogger {
     }
 
     public static void turnOffLogging() {
-	((ch.qos.logback.classic.Logger)LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)).setLevel(Level.OFF);
+        ((ch.qos.logback.classic.Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)).setLevel(Level.OFF);
     }
 
     public String getName() {
@@ -37,14 +37,15 @@ public abstract class BaseStarLogger {
     }
 
     public void setLevel(StarLevel level) {
-        ((ch.qos.logback.classic.Logger)log).setLevel(level.get());
+        ((ch.qos.logback.classic.Logger) log).setLevel(level.get());
     }
 
     public void entry(String method) {
         sendToLogger(StarLevel.DEBUG, prefix(method) + "Entering method " + method + ".", null);
     }
+
     public void exit(String method) {
-        sendToLogger(StarLevel.DEBUG, prefix(method)+"Leaving method "+method+".", null);
+        sendToLogger(StarLevel.DEBUG, prefix(method) + "Leaving method " + method + ".", null);
     }
 
     /**
@@ -58,12 +59,15 @@ public abstract class BaseStarLogger {
     public void debug(final String message) {
         log(StarLevel.DEBUG, null, message, null);
     }
+
     public void debug(final String method, final String message) {
         log(StarLevel.DEBUG, method, message, null);
     }
+
     public void debug(final String message, final Throwable t) {
         log(StarLevel.DEBUG, null, message, t);
     }
+
     public void debug(final String method, final String message, final Throwable t) {
         log(StarLevel.DEBUG, method, message, t);
     }
@@ -71,12 +75,15 @@ public abstract class BaseStarLogger {
     public void info(final String method, final String message) {
         log(StarLevel.INFO, method, message, null);
     }
+
     public void info(final String message) {
         log(StarLevel.INFO, null, message, null);
     }
+
     public void info(final String message, final Throwable t) {
         log(StarLevel.INFO, null, message, t);
     }
+
     public void info(final String method, final String message, final Throwable t) {
         log(StarLevel.INFO, method, message, t);
     }
@@ -84,26 +91,31 @@ public abstract class BaseStarLogger {
     public void trace(final String method, final String message) {
         log(StarLevel.TRACE, method, message, null);
     }
+
     public void trace(final String message) {
         log(StarLevel.TRACE, null, message, null);
     }
+
     public void trace(final String message, final Throwable t) {
         log(StarLevel.TRACE, null, message, t);
     }
+
     public void trace(final String method, final String message, final Throwable t) {
         log(StarLevel.TRACE, method, message, t);
     }
 
-
     public void warn(final String method, final String message) {
         log(StarLevel.WARN, method, message, null);
     }
+
     public void warn(final String message) {
         log(StarLevel.WARN, null, message, null);
     }
+
     public void warn(final String method, final String message, final Throwable t) {
         log(StarLevel.WARN, method, message, t);
     }
+
     public void warn(final String message, final Throwable t) {
         log(StarLevel.WARN, null, message, t);
     }
@@ -111,12 +123,15 @@ public abstract class BaseStarLogger {
     public void error(final String method, final String message) {
         log(StarLevel.ERROR, method, message, null);
     }
+
     public void error(final String message) {
         log(StarLevel.ERROR, null, message, null);
     }
+
     public void error(final String method, final String message, final Throwable t) {
         log(StarLevel.ERROR, method, message, t);
     }
+
     public void error(final String message, final Throwable t) {
         log(StarLevel.ERROR, null, message, t);
     }
@@ -124,12 +139,15 @@ public abstract class BaseStarLogger {
     public void fatal(final String method, final String message, final Throwable t) {
         log(StarLevel.ERROR, method, message, t);
     }
+
     public void fatal(final String method, final String message) {
         log(StarLevel.ERROR, method, message, null);
     }
+
     public void fatal(final String message) {
         log(StarLevel.ERROR, null, message, null);
     }
+
     public void fatal(final String message, final Throwable t) {
         log(StarLevel.ERROR, null, message, t);
     }
@@ -138,25 +156,49 @@ public abstract class BaseStarLogger {
         message = escapeLineBreaks(message);
         switch (level) {
             case ERROR:
-                if (t != null) { log.error(message, t); } else { log.error(message); }
+                if (t != null) {
+                    log.error(message, t);
+                } else {
+                    log.error(message);
+                }
                 break;
             case WARN:
-                if (t != null) { log.warn(message, t); } else { log.warn(message); }
+                if (t != null) {
+                    log.warn(message, t);
+                } else {
+                    log.warn(message);
+                }
                 break;
             case INFO:
-                if (t != null) { log.info(message, t); } else { log.info(message); }
+                if (t != null) {
+                    log.info(message, t);
+                } else {
+                    log.info(message);
+                }
                 break;
             case DEBUG:
-                if (t != null) { log.debug(message, t); } else { log.debug(message); }
+                if (t != null) {
+                    log.debug(message, t);
+                } else {
+                    log.debug(message);
+                }
                 break;
             case TRACE:
-                if (t != null) { log.trace(message, t); } else { log.trace(message); }
+                if (t != null) {
+                    log.trace(message, t);
+                } else {
+                    log.trace(message);
+                }
                 break;
             case OFF:
                 // Do nothing
                 break;
             case ALL:
-                if (t != null) { log.trace(message, t); } else { log.trace(message); }
+                if (t != null) {
+                    log.trace(message, t);
+                } else {
+                    log.trace(message);
+                }
                 break;
         }
     }
@@ -188,6 +230,6 @@ public abstract class BaseStarLogger {
      * Builds the prefix that appears at the beginning of each message.
      */
     protected static String prefix(String method) {
-        return method+methodSeparator;
+        return method + methodSeparator;
     }
 }
