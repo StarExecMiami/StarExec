@@ -21,11 +21,11 @@ import org.starexec.util.Validator;
 public class GridEngineBackend implements Backend {
 
     // SGE Configurations, see GridEngineBackend
-    private static final String QUEUE_LIST_COMMAND =
-            "qconf -sql"; // The SGE command to execute to get a list of all job queues
+    // The SGE command to execute to get a list of all job queues
+    private static final String[] QUEUE_LIST_COMMAND = {"qconf", "-sql"};
     private static final String QUEUE_STATS_COMMAND = "qstat -f"; // The SGE command to get stats about all the queues
-    private static final String NODE_LIST_COMMAND =
-            "qconf -sel"; // The SGE command to execute to get a list of all worker nodes
+    // The SGE command to execute to get a list of all worker nodes
+    private static final String[] NODE_LIST_COMMAND = {"qconf", "-sel"};
     // private static final String QUEUE_ASSOC_PATTERN = "\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,16}\\b";  // The
     // regular expression to parse out the nodes that belong to a queue from SGE's qstat -f
 
@@ -200,7 +200,7 @@ public class GridEngineBackend implements Backend {
     public boolean killPair(int execId) {
         try {
             log.trace("Killing pair " + execId);
-            Util.executeCommand("qdel " + execId);
+            Util.executeCommand(new String[] {"qdel", String.valueOf(execId)});
             return true;
         } catch (Exception e) {
             log.error("Unable to killPair " + execId, e);
@@ -214,7 +214,7 @@ public class GridEngineBackend implements Backend {
      */
     public String getRunningJobsStatus() {
         try {
-            return Util.executeCommand("qstat -f");
+            return Util.executeCommand(new String[] {"qstat", "-f"});
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
@@ -302,7 +302,7 @@ public class GridEngineBackend implements Backend {
         try {
             String getSlotsInQueueCommand = QUEUE_GET_SLOTS_PATTERN.replace(QUEUE_NAME_PATTERN, queueName);
             log.debug(methodName, "Executing command: " + getSlotsInQueueCommand);
-            String results = Util.executeCommand(getSlotsInQueueCommand);
+            String results = Util.executeCommand(new String[] {"qconf", "-sq", queueName});
             log.trace(methodName, "Got result: '" + results + "'");
 
             // Trim outer whitespace and replace all consecutive whitespace with a single space.
@@ -605,7 +605,7 @@ public class GridEngineBackend implements Backend {
 
     @Override
     public Set<Integer> getActiveExecutionIds() throws IOException {
-        String output = Util.executeCommand("qstat -s a");
+        String output = Util.executeCommand(new String[] {"qstat", "-s", "a"});
         Set<Integer> answer = new HashSet<>();
         for (String s : output.split(System.getProperty("line.separator"))) {
             for (String e : s.split("\\s+")) {

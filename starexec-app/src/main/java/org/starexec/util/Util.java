@@ -167,7 +167,7 @@ public class Util {
                         }
 
                         // If we're still under the limit, add the line to the buffer
-                        sb.append(lineItr.nextLine());
+                        sb.append(lineItr.next());
 
                         // Don't forget to add a new line, since they are stripped as they are read
                         sb.append("\n");
@@ -1692,9 +1692,8 @@ public class Util {
         try {
             log.debug("logging sandbox contents");
             log.debug("PERMISSION CHECK");
-            // Using shell execution; command will be run via /bin/sh -c
-            log.debug(
-                    Util.executeCommand("ls -l -R " + Util.getSandboxDirectory().getAbsolutePath()));
+            log.debug(Util.executeCommand(
+                    new String[] {"ls", "-l", "-R", Util.getSandboxDirectory().getAbsolutePath()}));
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
