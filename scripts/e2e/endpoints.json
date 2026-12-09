@@ -1126,8 +1126,8 @@
       "method": "-",
       "path": "recyclePrims=true recycles the hierarchy's solvers and benchmarks",
       "file": "starexec-app/src/main/java/org/starexec/app/RESTServices.java",
-      "line": 6528,
-      "needle": "final boolean recycleAllAllowed ="
+      "line": 6529,
+      "needle": "Util.paramExists(\"recyclePrims\", request) && Boolean.parseBoolean(request.getParameter(\"recyclePrims\"));"
     },
     "link_all_orphaned": {
       "method": "POST",
