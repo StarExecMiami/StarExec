@@ -859,7 +859,7 @@ public class Download extends HttpServlet {
                     return validateForUser(userId, type, request);
                 } else {
                     log.debug(methodName, "Validating download request for anonymous link: " + universallyUniqueId);
-                    return validateForAnonymousLink(universallyUniqueId, type, request);
+                    return validateForAnonymousLink(universallyUniqueId, type);
                 }
             }
         } catch (Exception e) {
@@ -872,8 +872,8 @@ public class Download extends HttpServlet {
         return new ValidatorStatusCode(false, "Internal error processing download request");
     }
 
-    private static ValidatorStatusCode validateForAnonymousLink(
-            String universallyUniqueId, String type, HttpServletRequest request) throws SQLException {
+    private static ValidatorStatusCode validateForAnonymousLink(String universallyUniqueId, String type)
+            throws SQLException {
         switch (type) {
             case R.SOLVER:
             case R.SOLVER_SOURCE:

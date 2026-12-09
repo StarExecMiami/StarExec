@@ -2568,20 +2568,6 @@ public class RESTHelpers {
         return gson.toJson(chartData);
     }
 
-    /**
-     * Compatibility overload ignoring legacy image dimensions and axis color parameters.
-     */
-    protected static String getSolverComparisonGraphJson(
-            int jobSpaceId,
-            int config1,
-            int config2,
-            int edgeLengthInPixels,
-            String axisColor,
-            int stageNumber,
-            PrimitivesToAnonymize primitivesToAnonymize) {
-        return getSolverComparisonGraphJson(jobSpaceId, config1, config2, stageNumber, primitivesToAnonymize);
-    }
-
     protected static String getJobSpacesJson(int parentId, int jobId, boolean makeSpaceTree) {
         return getJobSpacesJson(parentId, jobId, makeSpaceTree, PrimitivesToAnonymize.NONE);
     }
