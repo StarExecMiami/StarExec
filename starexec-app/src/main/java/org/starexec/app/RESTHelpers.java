@@ -485,10 +485,11 @@ public class RESTHelpers {
         if (sortOverride == null) {
             return true;
         }
-        if (!Validator.isValidInteger(sortOverride)) {
+        try {
+            query.setSortColumn(Integer.parseInt(sortOverride));
+        } catch (NumberFormatException e) {
             return false;
         }
-        query.setSortColumn(Integer.parseInt(sortOverride));
         query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
         return true;
     }
