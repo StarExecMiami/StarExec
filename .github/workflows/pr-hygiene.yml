@@ -1,0 +1,33 @@
+name: PR Hygiene
+
+on:
+  pull_request:
+    branches: [UMprod, containerised]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-hygiene:
+    name: PR Branch & Diff Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check PR branch name and formatting churn
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          python3 scripts/ci/check-pr-hygiene.py \
+            --base "$BASE_SHA" \
+            --head "$HEAD_SHA" \
+            --branch "$PR_HEAD_REF" \
+            --labels "$PR_LABELS"
