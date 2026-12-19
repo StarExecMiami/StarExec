@@ -38,7 +38,9 @@ jobs:
     name: Resolve Verified Image Digest
     runs-on: ubuntu-latest
     if: >-
-      github.event_name == 'workflow_call' ||
+      (github.event_name == 'push' &&
+       inputs.image_digest != '' &&
+       (inputs.source_ref == 'refs/heads/containerised' || startsWith(inputs.source_ref, 'refs/tags/v'))) ||
       (github.event_name == 'workflow_dispatch' &&
        (github.ref == 'refs/heads/containerised' || startsWith(github.ref, 'refs/tags/v')))
     outputs:
@@ -100,7 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           EXPECTED_REPO="ghcr.io/starexecmiami/starexec"
-          if [ "$EVENT_NAME" = "workflow_call" ]; then
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] && [ -n "$CALL_DIGEST" ]; then
             DIGEST="$CALL_DIGEST"
             IMAGE_REF="$CALL_IMAGE_REF"
             COMMIT="$CALL_SHA"
