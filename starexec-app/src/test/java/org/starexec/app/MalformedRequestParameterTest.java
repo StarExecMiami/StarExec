@@ -8,6 +8,7 @@ import com.google.gson.Gson;
 import java.util.HashMap;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -21,6 +22,7 @@ import org.starexec.data.security.ValidatorStatusCode;
 import org.starexec.data.to.Processor;
 import org.starexec.util.DataTablesQuery;
 import org.starexec.util.SessionUtil;
+import org.starexec.util.Validator;
 
 /**
  * Ids and numbers that arrive as request parameters are refused with the endpoint's
@@ -31,6 +33,11 @@ class MalformedRequestParameterTest {
 
     private static final Gson gson = new Gson();
     private static final String INVALID_PARAMS = "The supplied parameters are invalid";
+
+    @BeforeAll
+    static void loadPatterns() {
+        Validator.initialize();
+    }
 
     private static ValidatorStatusCode status(String json) {
         return gson.fromJson(json, ValidatorStatusCode.class);
