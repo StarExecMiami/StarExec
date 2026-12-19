@@ -79,7 +79,7 @@ COPY .mvn ./.mvn
 COPY tomcat-credential-handler/pom.xml ./pom.xml
 COPY tomcat-credential-handler/src ./src
 RUN --mount=type=cache,id=starexec-m2,target=/root/.m2/repository,sharing=locked \
-    mvn clean package -B -q
+    mvn -s .mvn/settings.xml clean package -B -q
 
 # ==============================================================================
 # Stage 4: Build Application with Maven (Multi-Module Structure)
@@ -104,7 +104,7 @@ COPY package.json package-lock.json* ./starexec-app/
 
 # Download dependencies
 RUN --mount=type=cache,id=starexec-m2,target=/root/.m2/repository,sharing=locked \
-    mvn dependency:go-offline -B -pl starexec-app
+    mvn -s .mvn/settings.xml dependency:go-offline -B -pl starexec-app
 
 # Copy source code
 COPY starexec-app/src ./starexec-app/src
@@ -125,7 +125,7 @@ RUN mkdir -p /build/build-metadata && \
 
 # Build the WAR (skip tests to speed iteration)
 RUN --mount=type=cache,id=starexec-m2,target=/root/.m2/repository,sharing=locked \
-    mvn clean install -DskipTests -Dmaven.test.skip=true -Dskip.sass=true -B -V -pl starexec-app && \
+    mvn -s .mvn/settings.xml clean install -DskipTests -Dmaven.test.skip=true -Dskip.sass=true -B -V -pl starexec-app && \
     mkdir -p /build/output && \
     cp starexec-app/target/starexec.war /build/output/starexec.war
 
