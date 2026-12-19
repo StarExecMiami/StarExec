@@ -4624,15 +4624,16 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedProcessors = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedProcessors.add(Integer.parseInt(id));
-			log.debug("got a request to delete processor id = " + id);
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedProcessors.add(Integer.parseInt(id));
+		        log.debug("got a request to delete processor id = " + id);
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		ValidatorStatusCode status = ProcessorSecurity.doesUserOwnProcessors(selectedProcessors, userId);
 		if (!status.isSuccess()) {
@@ -4868,14 +4869,15 @@ if (Util.paramExists("syntax", request)) {
 		if (!status.isSuccess()) {
 			return gson.toJson(status);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String bench id's and convert them to Integer
 		ArrayList<Integer> selectedBenches = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedBenches.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedBenches.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		// Remove the benchmark from the space
@@ -4904,14 +4906,15 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String bench id's and convert them to Integer
 		ArrayList<Integer> selectedBenches = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedBenches.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedBenches.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		int userId = SessionUtil.getUserId(request);
 
@@ -4948,14 +4951,15 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String bench id's and convert them to Integer
 		ArrayList<Integer> selectedBenches = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedBenches.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedBenches.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		int userId = SessionUtil.getUserId(request);
 		// first, ensure the user has the correct permissions for every benchmark
@@ -5279,13 +5283,14 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 
 		// Get the space the benchmark is being copied from
 		String fromSpace = request.getParameter("fromSpace");
-if (fromSpace != null && !Validator.isValidInteger(fromSpace)) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		Integer fromSpaceId = null;
 		if (fromSpace != null) {
-			fromSpaceId = Integer.parseInt(fromSpace);
+			try {
+			    fromSpaceId = Integer.parseInt(fromSpace);
+			} catch (NumberFormatException e) {
+			    return gson.toJson(ERROR_INVALID_PARAMS);
+			}
 		}
 
 		// Convert the benchmarks to copy to a int list
@@ -5367,12 +5372,13 @@ if (fromSpace != null && !Validator.isValidInteger(fromSpace)) {
 
 		// Get the space the benchmark is being copied from
 		String fromSpace = request.getParameter("fromSpace");
-		if (fromSpace != null && !Validator.isValidInteger(fromSpace)) {
-		    return gson.toJson(ERROR_INVALID_PARAMS);
-		}
 		Integer fromSpaceId = null;
 		if (fromSpace != null) {
-			fromSpaceId = Integer.parseInt(fromSpace);
+			try {
+			    fromSpaceId = Integer.parseInt(fromSpace);
+			} catch (NumberFormatException e) {
+			    return gson.toJson(ERROR_INVALID_PARAMS);
+			}
 		}
 		List<Integer> selectedJobs = Util.toIntegerList(request.getParameterValues("selectedIds[]"));
 		ValidatorStatusCode status = SpaceSecurity.canLinkJobsBetweenSpaces(fromSpaceId, spaceId, userId, selectedJobs);
@@ -5479,14 +5485,15 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedSolvers.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedSolvers.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		// If we are "cascade removing" the solver(s)...
@@ -5532,14 +5539,15 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedSolvers.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedSolvers.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SpaceSecurity.canUserRemoveAndRecycleSolvers(selectedSolvers, spaceId, userId);
@@ -5788,14 +5796,15 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedSolvers.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedSolvers.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SolverSecurity.canUserDeleteSolvers(selectedSolvers, userId);
@@ -5942,14 +5951,15 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedSolvers.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedSolvers.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SolverSecurity.canUserRecycleSolvers(selectedSolvers, userId);
@@ -5984,13 +5994,14 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
 		int userId = SessionUtil.getUserId(request);
-		if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-		    return gson.toJson(ERROR_INVALID_PARAMS);
-		}
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedConfigs = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedConfigs.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedConfigs.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		ValidatorStatusCode status = SolverSecurity.canUserDeleteConfigurations(selectedConfigs, userId);
 		if (!status.isSuccess()) {
@@ -6031,14 +6042,15 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String job id's and convert them to Integer
 		ArrayList<Integer> selectedJobs = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedJobs.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedJobs.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SpaceSecurity.canUserRemoveJob(spaceId, userId);
@@ -6072,15 +6084,16 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String job id's and convert them to Integer
 		ArrayList<Integer> selectedJobs = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedJobs.add(Integer.parseInt(id));
-			log.debug("adding id = " + id + " to selectedJobs");
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedJobs.add(Integer.parseInt(id));
+		        log.debug("adding id = " + id + " to selectedJobs");
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SpaceSecurity.canUserRemoveAndDeleteJobs(selectedJobs, spaceId, userId);
@@ -6137,14 +6150,15 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
-if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
-    return gson.toJson(ERROR_INVALID_PARAMS);
-}
 
 		// Extract the String job id's and convert them to Integer
 		ArrayList<Integer> selectedJobs = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedJobs.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedJobs.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		int userId = SessionUtil.getUserId(request);
 		ValidatorStatusCode status = JobSecurity.canUserDeleteJobs(selectedJobs, userId);
