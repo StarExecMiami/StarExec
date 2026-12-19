@@ -1,10 +1,24 @@
 name: CD Deploy (Staging -> Production)
 
 on:
-  workflow_run:
-    workflows: ["Container Publish"]
-    types: [completed]
-    branches: [containerised]
+  workflow_call:
+    inputs:
+      image_digest:
+        description: "Immutable sha256 digest emitted by Container Publish"
+        required: true
+        type: string
+      image_ref:
+        description: "Immutable image reference (ghcr.io/starexecmiami/starexec@sha256:...)"
+        required: true
+        type: string
+      source_sha:
+        description: "40-char commit SHA corresponding to the published image"
+        required: true
+        type: string
+      source_ref:
+        description: "Protected git ref (refs/heads/containerised or refs/tags/v*)"
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       publish_run_id:
@@ -14,7 +28,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: cd-deploy-starexec
@@ -25,9 +38,7 @@ jobs:
     name: Resolve Verified Image Digest
     runs-on: ubuntu-latest
     if: >-
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'containerised') ||
+      github.event_name == 'workflow_call' ||
       (github.event_name == 'workflow_dispatch' &&
        (github.ref == 'refs/heads/containerised' || startsWith(github.ref, 'refs/tags/v')))
     outputs:
@@ -36,19 +47,16 @@ jobs:
       commit_sha: ${{ steps.extract.outputs.commit_sha }}
       git_ref: ${{ steps.extract.outputs.git_ref }}
     steps:
-      - name: Determine Container Publish run ID
+      - name: Determine Container Publish run ID (workflow_dispatch only)
         id: run_id
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
           INPUT_RUN_ID: ${{ inputs.publish_run_id }}
           CURRENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_run" ]; then
-            RUN_ID="$WORKFLOW_RUN_ID"
-          elif [ -n "$INPUT_RUN_ID" ]; then
+          if [ -n "$INPUT_RUN_ID" ]; then
             if [[ ! "$INPUT_RUN_ID" =~ ^[0-9]+$ ]]; then
               echo "ERROR: publish_run_id must be numeric" >&2
               exit 1
@@ -62,7 +70,6 @@ jobs:
             echo "ERROR: Could not find a successful Container Publish run for this commit" >&2
             exit 1
           fi
-          # Verify the referenced run actually belongs to Container Publish and succeeded on a protected ref.
           META=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}")
           WF_NAME=$(printf '%s' "$META" | jq -r '.name')
           CONCLUSION=$(printf '%s' "$META" | jq -r '.conclusion')
@@ -72,7 +79,8 @@ jobs:
           fi
           echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
 
-      - name: Download immutable image-digest artifact
+      - name: Download immutable image-digest artifact (workflow_dispatch only)
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET_RUN_ID: ${{ steps.run_id.outputs.run_id }}
@@ -83,15 +91,32 @@ jobs:
 
       - name: Validate and export immutable digest
         id: extract
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CALL_DIGEST: ${{ inputs.image_digest }}
+          CALL_IMAGE_REF: ${{ inputs.image_ref }}
+          CALL_SHA: ${{ inputs.source_sha }}
+          CALL_REF: ${{ inputs.source_ref }}
         run: |
           set -euo pipefail
-          FILE="digest-artifact/image-digest.json"
-          test -f "$FILE"
-          IMAGE=$(jq -r '.image' "$FILE")
-          DIGEST=$(jq -r '.digest' "$FILE")
-          COMMIT=$(jq -r '.commit' "$FILE")
-          REF=$(jq -r '.ref' "$FILE")
-          if [ "$IMAGE" != "ghcr.io/starexecmiami/starexec" ]; then
+          EXPECTED_REPO="ghcr.io/starexecmiami/starexec"
+          if [ "$EVENT_NAME" = "workflow_call" ]; then
+            DIGEST="$CALL_DIGEST"
+            IMAGE_REF="$CALL_IMAGE_REF"
+            COMMIT="$CALL_SHA"
+            REF="$CALL_REF"
+            IMAGE="${IMAGE_REF%@*}"
+          else
+            FILE="digest-artifact/image-digest.json"
+            test -f "$FILE"
+            IMAGE=$(jq -r '.image' "$FILE")
+            DIGEST=$(jq -r '.digest' "$FILE")
+            COMMIT=$(jq -r '.commit' "$FILE")
+            REF=$(jq -r '.ref' "$FILE")
+            IMAGE_REF="${IMAGE}@${DIGEST}"
+          fi
+
+          if [ "$IMAGE" != "$EXPECTED_REPO" ]; then
             echo "ERROR: Unexpected image repository '${IMAGE}'" >&2
             exit 1
           fi
@@ -99,16 +124,20 @@ jobs:
             echo "ERROR: Invalid sha256 digest '${DIGEST}'" >&2
             exit 1
           fi
+          if [ "$IMAGE_REF" != "${EXPECTED_REPO}@${DIGEST}" ]; then
+            echo "ERROR: image_ref '${IMAGE_REF}' does not match '${EXPECTED_REPO}@${DIGEST}'" >&2
+            exit 1
+          fi
           if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
             echo "ERROR: Invalid commit SHA '${COMMIT}'" >&2
             exit 1
           fi
           if [ "$REF" != "refs/heads/containerised" ] && [[ "$REF" != refs/tags/v* ]]; then
-            echo "ERROR: Digest was not published from containerised or a v* tag (ref=${REF})" >&2
+            echo "ERROR: Deployment refused for non-protected ref '${REF}' (allowed: refs/heads/containerised or refs/tags/v*)" >&2
             exit 1
           fi
           echo "image_digest=${DIGEST}" >> "$GITHUB_OUTPUT"
-          echo "image_ref=${IMAGE}@${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "image_ref=${IMAGE_REF}" >> "$GITHUB_OUTPUT"
           echo "commit_sha=${COMMIT}" >> "$GITHUB_OUTPUT"
           echo "git_ref=${REF}" >> "$GITHUB_OUTPUT"
 
@@ -130,7 +159,7 @@ jobs:
       - name: Checkout canonical Helm values (star-exec-k8s-deployment)
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          repository: ${{ vars.K8S_DEPLOYMENT_REPO || 'StarExecMiami/starexec-infra' }}
+          repository: ${{ vars.K8S_DEPLOYMENT_REPO || 'StarExecMiami/star-exec-k8s-deployment' }}
           ref: main
           path: k8s-deployment
           token: ${{ secrets.K8S_DEPLOYMENT_READ_TOKEN }}
@@ -195,7 +224,7 @@ jobs:
       - name: Checkout canonical Helm values (star-exec-k8s-deployment)
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          repository: ${{ vars.K8S_DEPLOYMENT_REPO || 'StarExecMiami/starexec-infra' }}
+          repository: ${{ vars.K8S_DEPLOYMENT_REPO || 'StarExecMiami/star-exec-k8s-deployment' }}
           ref: main
           path: k8s-deployment
           token: ${{ secrets.K8S_DEPLOYMENT_READ_TOKEN }}

@@ -357,3 +357,21 @@ jobs:
               printf '%s\n' "$IMAGE_TAGS"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # --------------------------------------------------------------------
+  # Invoke the reusable CD workflow only on pushes to containerised or v*
+  # tags (never on pull_request, pull_request_target, or UMprod).
+  # --------------------------------------------------------------------
+  deploy:
+    name: Deploy Staging -> Production
+    needs: [publish]
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/containerised' || startsWith(github.ref, 'refs/tags/v'))
+    uses: ./.github/workflows/cd-deploy.yml
+    with:
+      image_digest: ${{ needs.publish.outputs.image_digest }}
+      image_ref: ${{ needs.publish.outputs.image_ref }}
+      source_sha: ${{ github.sha }}
+      source_ref: ${{ github.ref }}
+    secrets: inherit
