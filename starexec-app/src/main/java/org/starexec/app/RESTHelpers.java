@@ -451,6 +451,26 @@ public class RESTHelpers {
 				shortFormat, wallclock, primitivesToAnonymize);
 		return gson.toJson(nextDataTablesPage);
 	}
+/**
+ * Applies the client's optional sort-column override ("sort_by" and "sort_dir") to the
+ * query.
+ *
+ * @return false if the override is present but not an integer, so the caller can refuse
+ *     the request as it does other malformed DataTables parameters
+ */
+static boolean applySortOverride(DataTablesQuery query, HttpServletRequest request) {
+    String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
+    if (sortOverride == null) {
+        return true;
+    }
+    if (!Validator.isValidInteger(sortOverride)) {
+        return false;
+    }
+    query.setSortColumn(Integer.parseInt(sortOverride));
+    query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+    return true;
+}
+
 
 	/**
 	 * Gets the next page of job pairs as a JsonObject in the given jobSpaceId, with
@@ -490,10 +510,8 @@ public class RESTHelpers {
 			return ob;
 		}
 
-		String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-		if (sortOverride != null) {
-			query.setSortColumn(Integer.parseInt(sortOverride));
-			query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+		if (!applySortOverride(query, request)) {
+		    return null;
 		}
 
 		List<JobPair> jobPairsToDisplay;
@@ -559,10 +577,11 @@ public class RESTHelpers {
 			return ob;
 		}
 
-		String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-		if (sortOverride != null) {
-			query.setSortColumn(Integer.parseInt(sortOverride));
-			query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+		if (!applySortOverride(query, request)) {
+		    log.debug(methodName, "Sort override is not an integer; returning null");
+		    return null;
+		}
+		if (request.getParameter(SORT_COLUMN_OVERRIDE) != null) {
 			log.debug(methodName, "sort override applied: column=" + query.getSortColumn() + ", asc=" + query.isSortASC());
 		} else {
 			log.debug(methodName, "no sort override provided; using client-supplied sort settings");
@@ -974,10 +993,8 @@ public class RESTHelpers {
 			return null;
 		}
 
-		String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-		if (sortOverride != null) {
-			query.setSortColumn(Integer.parseInt(sortOverride));
-			query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+		if (!applySortOverride(query, request)) {
+		    return null;
 		}
 
 		// Retrieves the relevant Job objects to use in constructing the JSON to
@@ -1138,10 +1155,8 @@ public class RESTHelpers {
 			return null;
 		}
 
-		String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-		if (sortOverride != null) {
-			query.setSortColumn(Integer.parseInt(sortOverride));
-			query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+		if (!applySortOverride(query, request)) {
+		    return null;
 
 		}
 		// Retrieves the relevant Benchmark objects to use in constructing the JSON to
@@ -1363,10 +1378,8 @@ public class RESTHelpers {
 				return obj;
 
 			case BENCHMARK:
-				String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-				if (sortOverride != null) {
-					query.setSortColumn(Integer.parseInt(sortOverride));
-					query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+				if (!applySortOverride(query, request)) {
+				    return null;
 				}
 				List<Benchmark> benchmarksToDisplay = Benchmarks.getBenchmarksByUserForNextPage(query, id, recycled);
 				if (!recycled) {

@@ -4624,6 +4624,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedProcessors = new ArrayList<>();
@@ -4769,6 +4772,14 @@ if (communities == null) {
 						"The time limit must be between 0 and " + Short.MAX_VALUE + "."));
 			}
 		}
+Integer requestedSyntax = null;
+if (Util.paramExists("syntax", request)) {
+    try {
+        requestedSyntax = Integer.parseInt(request.getParameter("syntax"));
+    } catch (NumberFormatException e) {
+        return gson.toJson(ERROR_INVALID_PARAMS);
+    }
+}
 
 		if (!p.getName().equals(name)) {
 			boolean success = Processors.updateName(pid, name);
@@ -4784,10 +4795,9 @@ if (communities == null) {
 			}
 		}
 
-		if (Util.paramExists("syntax", request)) {
-			int syntax = Integer.parseInt(request.getParameter("syntax"));
+		if (requestedSyntax != null) {
 			try {
-				Processors.updateSyntax(pid, syntax);
+				Processors.updateSyntax(pid, requestedSyntax);
 			} catch (SQLException e) {
 				log.error("editProcessor", "Cannot update processor syntax", e);
 				return gson.toJson(ERROR_DATABASE);
@@ -4858,6 +4868,9 @@ if (communities == null) {
 		if (!status.isSuccess()) {
 			return gson.toJson(status);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String bench id's and convert them to Integer
 		ArrayList<Integer> selectedBenches = new ArrayList<>();
@@ -4891,6 +4904,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String bench id's and convert them to Integer
 		ArrayList<Integer> selectedBenches = new ArrayList<>();
@@ -4932,6 +4948,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String bench id's and convert them to Integer
 		ArrayList<Integer> selectedBenches = new ArrayList<>();
@@ -5061,6 +5080,7 @@ if (communities == null) {
 		// Make sure we have a list of users to add, the id of the space it's coming
 		// from, and whether or not to apply this to all subspaces
 		if (null == request.getParameterValues("selectedIds[]")
+				|| !Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))
 				|| !Util.paramExists("copyToSubspaces", request)
 				|| !Validator.isValidBool(request.getParameter("copyToSubspaces"))) {
 			return gson.toJson(ERROR_INVALID_PARAMS);
@@ -5248,6 +5268,7 @@ if (communities == null) {
 			@Context HttpServletResponse response) {
 		// Make sure we have a list of benchmarks to add and the space it's coming from
 		if (null == request.getParameterValues("selectedIds[]")
+				|| !Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))
 				|| !Util.paramExists("copy", request)
 				|| !Validator.isValidBool(request.getParameter("copy"))) {
 			return gson.toJson(ERROR_INVALID_PARAMS);
@@ -5258,6 +5279,9 @@ if (communities == null) {
 
 		// Get the space the benchmark is being copied from
 		String fromSpace = request.getParameter("fromSpace");
+if (fromSpace != null && !Validator.isValidInteger(fromSpace)) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		Integer fromSpaceId = null;
 		if (fromSpace != null) {
@@ -5336,12 +5360,16 @@ if (communities == null) {
 	public String associateJobWithSpace(@PathParam("spaceId") int spaceId, @Context HttpServletRequest request) {
 		int userId = SessionUtil.getUserId(request);
 		// Make sure we have a list of benchmarks to add and the space it's coming from
-		if (null == request.getParameterValues("selectedIds[]")) {
+		if (null == request.getParameterValues("selectedIds[]")
+		        || !Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
 			return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		// Get the space the benchmark is being copied from
 		String fromSpace = request.getParameter("fromSpace");
+		if (fromSpace != null && !Validator.isValidInteger(fromSpace)) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
+		}
 		Integer fromSpaceId = null;
 		if (fromSpace != null) {
 			fromSpaceId = Integer.parseInt(fromSpace);
@@ -5388,6 +5416,9 @@ if (communities == null) {
 
 		// Get the id of the user who initiated the removal
 		int userIdOfRemover = SessionUtil.getUserId(request);
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String user id's and convert them to Integer
 		List<Integer> selectedUsers = Util.toIntegerList(request.getParameterValues("selectedIds[]"));
@@ -5448,6 +5479,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
@@ -5498,6 +5532,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
@@ -5751,6 +5788,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
@@ -5902,6 +5942,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
@@ -5941,6 +5984,9 @@ if (communities == null) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
 		int userId = SessionUtil.getUserId(request);
+		if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
+		}
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedConfigs = new ArrayList<>();
 		for (String id : request.getParameterValues("selectedIds[]")) {
@@ -5985,6 +6031,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String job id's and convert them to Integer
 		ArrayList<Integer> selectedJobs = new ArrayList<>();
@@ -6023,6 +6072,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String job id's and convert them to Integer
 		ArrayList<Integer> selectedJobs = new ArrayList<>();
@@ -6085,6 +6137,9 @@ if (communities == null) {
 		if (null == request.getParameterValues("selectedIds[]")) {
 			return gson.toJson(ERROR_IDS_NOT_GIVEN);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String job id's and convert them to Integer
 		ArrayList<Integer> selectedJobs = new ArrayList<>();
@@ -6778,6 +6833,9 @@ if (communities == null) {
 		if (!GeneralSecurity.hasAdminWritePrivileges(user.getId())) {
 			return gson.toJson(ERROR_INVALID_PERMISSIONS);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(new ValidatorStatusCode(false, "Invalid user IDs provided"));
+}
 
 		// Extract the String user id's and convert them to Integer
 		List<Integer> selectedUsers = Util.toIntegerList(request.getParameterValues("selectedIds[]"));
@@ -6947,6 +7005,7 @@ if (communities == null) {
 				.anyMatch(option -> option.toString().equals(copyPrimitives));
 
 		if (null == request.getParameterValues("selectedIds[]")
+				|| !Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))
 				|| !Util.paramExists("copyHierarchy", request)
 				|| !Validator.isValidBool(request.getParameter("copyHierarchy"))
 				|| !copyPrimitivesIsValid) {
