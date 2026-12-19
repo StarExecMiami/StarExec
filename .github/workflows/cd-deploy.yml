@@ -1,0 +1,272 @@
+name: CD Deploy (Staging -> Production)
+
+on:
+  workflow_run:
+    workflows: ["Container Publish"]
+    types: [completed]
+    branches: [containerised]
+  workflow_dispatch:
+    inputs:
+      publish_run_id:
+        description: "Optional Container Publish run ID (defaults to latest successful run for this ref)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cd-deploy-starexec
+  cancel-in-progress: false
+
+jobs:
+  resolve-digest:
+    name: Resolve Verified Image Digest
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'containerised') ||
+      (github.event_name == 'workflow_dispatch' &&
+       (github.ref == 'refs/heads/containerised' || startsWith(github.ref, 'refs/tags/v')))
+    outputs:
+      image_digest: ${{ steps.extract.outputs.image_digest }}
+      image_ref: ${{ steps.extract.outputs.image_ref }}
+      commit_sha: ${{ steps.extract.outputs.commit_sha }}
+      git_ref: ${{ steps.extract.outputs.git_ref }}
+    steps:
+      - name: Determine Container Publish run ID
+        id: run_id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.publish_run_id }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            RUN_ID="$WORKFLOW_RUN_ID"
+          elif [ -n "$INPUT_RUN_ID" ]; then
+            if [[ ! "$INPUT_RUN_ID" =~ ^[0-9]+$ ]]; then
+              echo "ERROR: publish_run_id must be numeric" >&2
+              exit 1
+            fi
+            RUN_ID="$INPUT_RUN_ID"
+          else
+            RUN_ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/container-publish.yml/runs?status=success&per_page=20" \
+              --jq ".workflow_runs[] | select(.head_sha == \"${CURRENT_SHA}\") | .id" | head -n 1)
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "ERROR: Could not find a successful Container Publish run for this commit" >&2
+            exit 1
+          fi
+          # Verify the referenced run actually belongs to Container Publish and succeeded on a protected ref.
+          META=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}")
+          WF_NAME=$(printf '%s' "$META" | jq -r '.name')
+          CONCLUSION=$(printf '%s' "$META" | jq -r '.conclusion')
+          if [ "$WF_NAME" != "Container Publish" ] || [ "$CONCLUSION" != "success" ]; then
+            echo "ERROR: Run ${RUN_ID} is not a successful Container Publish run (name=${WF_NAME}, conclusion=${CONCLUSION})" >&2
+            exit 1
+          fi
+          echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
+
+      - name: Download immutable image-digest artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_RUN_ID: ${{ steps.run_id.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p digest-artifact
+          gh run download "$TARGET_RUN_ID" --repo "$GITHUB_REPOSITORY" --name image-digest --dir digest-artifact
+
+      - name: Validate and export immutable digest
+        id: extract
+        run: |
+          set -euo pipefail
+          FILE="digest-artifact/image-digest.json"
+          test -f "$FILE"
+          IMAGE=$(jq -r '.image' "$FILE")
+          DIGEST=$(jq -r '.digest' "$FILE")
+          COMMIT=$(jq -r '.commit' "$FILE")
+          REF=$(jq -r '.ref' "$FILE")
+          if [ "$IMAGE" != "ghcr.io/starexecmiami/starexec" ]; then
+            echo "ERROR: Unexpected image repository '${IMAGE}'" >&2
+            exit 1
+          fi
+          if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "ERROR: Invalid sha256 digest '${DIGEST}'" >&2
+            exit 1
+          fi
+          if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "ERROR: Invalid commit SHA '${COMMIT}'" >&2
+            exit 1
+          fi
+          if [ "$REF" != "refs/heads/containerised" ] && [[ "$REF" != refs/tags/v* ]]; then
+            echo "ERROR: Digest was not published from containerised or a v* tag (ref=${REF})" >&2
+            exit 1
+          fi
+          echo "image_digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "image_ref=${IMAGE}@${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=${COMMIT}" >> "$GITHUB_OUTPUT"
+          echo "git_ref=${REF}" >> "$GITHUB_OUTPUT"
+
+  deploy-staging:
+    name: Deploy Staging (quokka + n021)
+    needs: resolve-digest
+    environment:
+      name: staging-quokka
+      url: https://quokka.acorn.miami.edu/starexec/
+    runs-on: [self-hosted, starexec-internal-cd]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout StarExec at published commit
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ needs.resolve-digest.outputs.commit_sha }}
+          persist-credentials: false
+
+      - name: Checkout canonical Helm values (star-exec-k8s-deployment)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: ${{ vars.K8S_DEPLOYMENT_REPO || 'StarExecMiami/starexec-infra' }}
+          ref: main
+          path: k8s-deployment
+          token: ${{ secrets.K8S_DEPLOYMENT_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Deploy immutable image to quokka staging (release starexec)
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_QUOKKA }}
+          IMAGE_DIGEST: ${{ needs.resolve-digest.outputs.image_digest }}
+          COMMIT_SHA: ${{ needs.resolve-digest.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          KCFG=$(mktemp)
+          trap 'rm -f "$KCFG"' EXIT
+          chmod 600 "$KCFG"
+          printf '%s' "$KUBECONFIG_B64" | base64 -d > "$KCFG"
+          export KUBECONFIG="$KCFG"
+
+          helm upgrade --install starexec ./charts/starexec \
+            --namespace starexec \
+            -f k8s-deployment/helm-values/quokka-staging.yaml \
+            --set "image.digest=${IMAGE_DIGEST}" \
+            --set "image.tag=sha-${COMMIT_SHA}" \
+            --rollback-on-failure \
+            --timeout 8m
+
+      - name: Run staging smoke test (readiness + 1 real mini-job on n021)
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_QUOKKA }}
+          STAREXEC_URL: https://quokka.acorn.miami.edu/starexec
+          CURL_RESOLVE: quokka.acorn.miami.edu:443:127.0.0.1
+          SMOKE_USER: ${{ secrets.STAREXEC_STAGING_SMOKE_USER }}
+          SMOKE_PASSWORD: ${{ secrets.STAREXEC_STAGING_SMOKE_PASSWORD }}
+          SMOKE_QUEUE_ID: ${{ vars.STAGING_SMOKE_QUEUE_ID }}
+          SMOKE_SPACE_ID: ${{ vars.STAGING_SMOKE_SPACE_ID }}
+          SMOKE_SOLVER_CONFIG_ID: ${{ vars.STAGING_SMOKE_SOLVER_CONFIG_ID }}
+          SMOKE_BENCHMARK_ID: ${{ vars.STAGING_SMOKE_BENCHMARK_ID }}
+        run: |
+          set -euo pipefail
+          KCFG=$(mktemp)
+          trap 'rm -f "$KCFG"' EXIT
+          chmod 600 "$KCFG"
+          printf '%s' "$KUBECONFIG_B64" | base64 -d > "$KCFG"
+          export KUBECONFIG="$KCFG"
+          bash scripts/ci/smoke-test-staging.sh
+
+  deploy-production:
+    name: Deploy Production (se-m1 + n001-n032)
+    needs: [resolve-digest, deploy-staging]
+    environment:
+      name: production-se-m1
+      url: https://starexec.acorn.miami.edu/starexec/
+    runs-on: [self-hosted, starexec-internal-cd]
+    timeout-minutes: 25
+    steps:
+      - name: Checkout StarExec at published commit
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ needs.resolve-digest.outputs.commit_sha }}
+          persist-credentials: false
+
+      - name: Checkout canonical Helm values (star-exec-k8s-deployment)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: ${{ vars.K8S_DEPLOYMENT_REPO || 'StarExecMiami/starexec-infra' }}
+          ref: main
+          path: k8s-deployment
+          token: ${{ secrets.K8S_DEPLOYMENT_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Trigger mandatory pre-deploy PostgreSQL 15 backup on se-m1
+        timeout-minutes: 10
+        env:
+          SEM1_BACKUP_SSH_KEY: ${{ secrets.SEM1_BACKUP_SSH_KEY }}
+          SEM1_BACKUP_HOST: ${{ vars.SEM1_BACKUP_HOST || '10.10.2.254' }}
+          SEM1_BACKUP_USER: ${{ vars.SEM1_BACKUP_USER || 'starexec-backup' }}
+        run: |
+          set -euo pipefail
+          SSH_KEY=$(mktemp)
+          trap 'rm -f "$SSH_KEY"' EXIT
+          chmod 600 "$SSH_KEY"
+          printf '%s\n' "$SEM1_BACKUP_SSH_KEY" > "$SSH_KEY"
+          # The remote authorized_keys entry pins ForceCommand to /usr/local/sbin/starexec-predeploy-backup.sh,
+          # which runs se-m1-pg-backup.service and validates the resulting .sql.gz archive with gzip -t.
+          ssh -i "$SSH_KEY" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=20 \
+            "${SEM1_BACKUP_USER}@${SEM1_BACKUP_HOST}"
+
+      - name: Deploy immutable image to se-m1 production (release starexec)
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_SEM1 }}
+          IMAGE_DIGEST: ${{ needs.resolve-digest.outputs.image_digest }}
+          COMMIT_SHA: ${{ needs.resolve-digest.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          KCFG=$(mktemp)
+          trap 'rm -f "$KCFG"' EXIT
+          chmod 600 "$KCFG"
+          printf '%s' "$KUBECONFIG_B64" | base64 -d > "$KCFG"
+          export KUBECONFIG="$KCFG"
+
+          helm upgrade --install starexec ./charts/starexec \
+            --namespace starexec \
+            -f k8s-deployment/helm-values/se-m1-production.yaml \
+            --set "image.digest=${IMAGE_DIGEST}" \
+            --set "image.tag=sha-${COMMIT_SHA}" \
+            --rollback-on-failure \
+            --timeout 8m
+
+      - name: Verify production HTTPS readiness and clean startup logs
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_SEM1 }}
+          PROD_URL: https://starexec.acorn.miami.edu/starexec
+        run: |
+          set -euo pipefail
+          KCFG=$(mktemp)
+          trap 'rm -f "$KCFG"' EXIT
+          chmod 600 "$KCFG"
+          printf '%s' "$KUBECONFIG_B64" | base64 -d > "$KCFG"
+          export KUBECONFIG="$KCFG"
+
+          HTTP_CODE=$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 15 "${PROD_URL}/public/health/readiness")
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "ERROR: Production readiness returned HTTP ${HTTP_CODE}" >&2
+            exit 1
+          fi
+          echo "Production readiness OK (HTTP 200)"
+
+          LOGS=$(kubectl logs -n starexec deploy/starexec -c app --since=5m)
+          if printf '%s\n' "$LOGS" | grep -E '\[MIGRATION\]\[FATAL\]|FlywayException|Application startup failed'; then
+            echo "ERROR: Fatal startup or Flyway migration error detected in production logs" >&2
+            exit 1
+          fi
+          echo "Production startup logs clean (no FATAL/Flyway errors)"
