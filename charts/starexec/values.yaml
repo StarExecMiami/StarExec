@@ -50,11 +50,16 @@ uploads:
   stagingSizeLimit: "20Gi"
   scratchSizeLimit: "25Gi"
 
-# Startup probe parameters for the StarExec app container.
-# Suspends livenessProbe and readinessProbe until Tomcat responds so
+# Startup probe and graceful shutdown parameters for the StarExec app container.
+# Startup probe suspends livenessProbe and readinessProbe until Tomcat responds so
 # EmbeddedFlywayLauncher can finish long migrations (e.g. V0140/V0141).
 # Default budget: 15s + (60 - 1) * 10s = 605s (> 10 minutes).
 app:
+  # Give Starexec.contextDestroyed() (up to 30s) and KubernetesNativeBackend.destroyIf()
+  # room to drain terminal jobs before SIGKILL.
+  terminationGracePeriodSeconds: 90
+  # Allow kube-proxy to withdraw the Service endpoint before Tomcat stops accepting requests.
+  preStopSleepSeconds: 5
   probes:
     startup:
       initialDelaySeconds: 15

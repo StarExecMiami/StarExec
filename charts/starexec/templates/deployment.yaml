@@ -33,6 +33,22 @@
 {{- $k8sDataPvcAccessMode = first .Values.kubernetes.dataPvc.accessModes -}}
 {{- end -}}
 {{- $embeddedPostgres := eq (include "starexec.usesEmbeddedPostgres" .) "true" -}}
+{{- $terminationGrace := 90 -}}
+{{- $preStopSleep := 5 -}}
+{{- if and .Values.app (kindIs "map" .Values.app) -}}
+  {{- if hasKey .Values.app "terminationGracePeriodSeconds" -}}
+    {{- $terminationGrace = int .Values.app.terminationGracePeriodSeconds -}}
+  {{- end -}}
+  {{- if hasKey .Values.app "preStopSleepSeconds" -}}
+    {{- $preStopSleep = int .Values.app.preStopSleepSeconds -}}
+  {{- end -}}
+{{- end -}}
+{{- if lt $terminationGrace 1 -}}
+{{- fail (printf "app.terminationGracePeriodSeconds (%v) must be >= 1" $terminationGrace) -}}
+{{- end }}
+{{- if lt $preStopSleep 0 -}}
+{{- fail (printf "app.preStopSleepSeconds (%v) must be >= 0" $preStopSleep) -}}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,16 +57,11 @@ metadata:
     {{- include "chart.labels" . | nindent 4 }}
 spec:
   replicas: 1
-{{- if $embeddedPostgres }}
+  # Always use Recreate while replicaCount is pinned to 1: a RollingUpdate surge pod
+  # would run concurrently with the terminating pod and race on reconcileOrphanedPairs(),
+  # in-memory worker slot accounting, PeriodicTasks, and UploadJobWorker.
   strategy:
     type: Recreate
-{{- else }}
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 25%
-      maxUnavailable: 25%
-{{- end }}
   selector:
     matchLabels:
       {{- include "chart.selectorLabels" . | nindent 6 }}
@@ -65,6 +76,7 @@ spec:
     spec:
       serviceAccountName: {{ include "chart.fullname" . }}
       restartPolicy: Always
+      terminationGracePeriodSeconds: {{ $terminationGrace }}
 {{- if .Values.nodeSelector }}
       nodeSelector:
 {{ toYaml .Values.nodeSelector | indent 8 }}
@@ -443,6 +455,15 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
+{{- if gt $preStopSleep 0 }}
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - sleep {{ $preStopSleep }}
+{{- end }}
 {{- if $embeddedPostgres }}
         - name: postgres
           image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
