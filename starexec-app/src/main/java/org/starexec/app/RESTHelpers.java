@@ -1998,7 +1998,7 @@ public class RESTHelpers {
 		return createPageDataJsonObject(query, dataTablePageEntries);
 	}
 
-	/**
+	/*
 	 * Generate the HTML for the next DataTable page of entries
 	 * Given a list of TestSequences, creates a JsonObject that can be used to
 	 * populate
@@ -2077,8 +2077,9 @@ public class RESTHelpers {
 	 * }
 	 * return createPageDataJsonObject(query, dataTablePageEntries);
 	 * }
-	 * 
-	 * /**
+	  */
+
+	 /**
 	 * Given a list of spaces, creates a JsonObject that can be used to populate
 	 * a datatable client-side
 	 *
