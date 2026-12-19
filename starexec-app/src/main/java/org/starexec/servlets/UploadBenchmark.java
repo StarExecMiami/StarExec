@@ -783,7 +783,7 @@ public class UploadBenchmark extends HttpServlet {
 						Reports.addToEventOccurrencesNotRelatedToQueue("benchmarks uploaded", totalBenchmarksUploaded);
 					}
 				} catch (Exception e) {
-					String fileName = (archiveFile != null) ? archiveFile.getName() : (uniqueDir != null ? uniqueDir.getName() : "unknown");
+					String fileName = (archiveFile != null) ? archiveFile.getName() : uniqueDir.getName();
 					String msg = "userId:      " + userId
 						+ "\nspaceId:     " + spaceId
 						+ "\narchiveFile: " + fileName
@@ -819,7 +819,7 @@ public class UploadBenchmark extends HttpServlet {
 						Reports.addToEventOccurrencesNotRelatedToQueue("benchmarks uploaded", totalBenchmarksUploaded);
 					}
 				} catch (Exception e) {
-					String fileName = (archiveFile != null) ? archiveFile.getName() : (uniqueDir != null ? uniqueDir.getName() : "unknown");
+					String fileName = (archiveFile != null) ? archiveFile.getName() : uniqueDir.getName();
 					String msg = "userId:      " + userId
 						+ "\nspaceId:     " + spaceId
 						+ "\narchiveFile: " + fileName
