@@ -26,6 +26,7 @@ import javax.servlet.ServletException;
 public class RebuildSolver extends HttpServlet {
 	private static final StarLogger log = StarLogger.getLogger(RebuildSolver.class);
 	private static final Gson gson = new Gson();
+@Override
 
 	protected void doGet(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
@@ -34,6 +35,7 @@ public class RebuildSolver extends HttpServlet {
 			gson.toJson(new ValidatorStatusCode(false, "Method not allowed"))
 		);
 	}
+@Override
 
 	protected void doPost(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
