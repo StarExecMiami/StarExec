@@ -150,7 +150,7 @@ public class CreateJob extends HttpServlet {
 			int userId, int queueId, Integer cpuLimit, Integer wallclockLimit, Integer preProcId, Integer postProcId
 	) {
 		List<Queue> userQueues = Queues.getUserQueues(userId);
-		Boolean queueFound = false;
+		boolean queueFound = false;
 		for (Queue queue : userQueues) {
 			if (queue.getId() == queueId) {
 				queueFound = true;
@@ -201,6 +201,7 @@ public class CreateJob extends HttpServlet {
 	/**
 	 * @see HttpServlet#doGet(HttpServletRequest request, HttpServletResponse response)
 	 */
+	@Override
 	protected void doGet(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
 		response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
@@ -209,6 +210,7 @@ public class CreateJob extends HttpServlet {
 	/**
 	 * @see HttpServlet#doPost(HttpServletRequest request, HttpServletResponse response)
 	 */
+	@Override
 	protected void doPost(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
 		final String method = "doPost";
@@ -607,7 +609,7 @@ public class CreateJob extends HttpServlet {
 				return new ValidatorStatusCode(false, "The given queue ID needs to be a valid integer");
 			}
 			// Make sure the queue is a valid selection and user has access to it
-			Integer queueId = Integer.parseInt(request.getParameter(workerQueue));
+			int queueId = Integer.parseInt(request.getParameter(workerQueue));
 			// Ensure the job description is valid. It is optional (docs/API_GUIDE.md): StarexecCommand sends an
 			// empty one by default, and an absent or blank one is stored the same way.
 			if (Util.paramExists(description, request) &&

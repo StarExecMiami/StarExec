@@ -451,6 +451,27 @@ public class RESTHelpers {
 				shortFormat, wallclock, primitivesToAnonymize);
 		return gson.toJson(nextDataTablesPage);
 	}
+/**
+ * Applies the client's optional sort-column override ("sort_by" and "sort_dir") to the
+ * query.
+ *
+ * @return false if the override is present but not an integer, so the caller can refuse
+ *     the request as it does other malformed DataTables parameters
+ */
+static boolean applySortOverride(DataTablesQuery query, HttpServletRequest request) {
+    String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
+    if (sortOverride == null) {
+        return true;
+    }
+    try {
+        query.setSortColumn(Integer.parseInt(sortOverride));
+    } catch (NumberFormatException e) {
+        return false;
+    }
+    query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+    return true;
+}
+
 
 	/**
 	 * Gets the next page of job pairs as a JsonObject in the given jobSpaceId, with
@@ -490,10 +511,8 @@ public class RESTHelpers {
 			return ob;
 		}
 
-		String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-		if (sortOverride != null) {
-			query.setSortColumn(Integer.parseInt(sortOverride));
-			query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+		if (!applySortOverride(query, request)) {
+		    return null;
 		}
 
 		List<JobPair> jobPairsToDisplay;
@@ -559,10 +578,11 @@ public class RESTHelpers {
 			return ob;
 		}
 
-		String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-		if (sortOverride != null) {
-			query.setSortColumn(Integer.parseInt(sortOverride));
-			query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+		if (!applySortOverride(query, request)) {
+		    log.debug(methodName, "Sort override is not an integer; returning null");
+		    return null;
+		}
+		if (request.getParameter(SORT_COLUMN_OVERRIDE) != null) {
 			log.debug(methodName, "sort override applied: column=" + query.getSortColumn() + ", asc=" + query.isSortASC());
 		} else {
 			log.debug(methodName, "no sort override provided; using client-supplied sort settings");
@@ -872,7 +892,9 @@ public class RESTHelpers {
 			String archiveName = "temp.zip";
 			File outputFile = new File(sandbox, archiveName);
 			// Zip the temp sandbox into the input sandbox.
-			ArchiveUtil.createAndOutputZip(tempSandbox, new FileOutputStream(outputFile), archiveName, true);
+			try (FileOutputStream zipOutput = new FileOutputStream(outputFile)) {
+			    ArchiveUtil.createAndOutputZip(tempSandbox, zipOutput, archiveName, true);
+			}
 			return outputFile;
 		} finally {
 			deleteSandbox(tempSandbox);
@@ -972,10 +994,8 @@ public class RESTHelpers {
 			return null;
 		}
 
-		String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-		if (sortOverride != null) {
-			query.setSortColumn(Integer.parseInt(sortOverride));
-			query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+		if (!applySortOverride(query, request)) {
+		    return null;
 		}
 
 		// Retrieves the relevant Job objects to use in constructing the JSON to
@@ -1136,10 +1156,8 @@ public class RESTHelpers {
 			return null;
 		}
 
-		String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-		if (sortOverride != null) {
-			query.setSortColumn(Integer.parseInt(sortOverride));
-			query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+		if (!applySortOverride(query, request)) {
+		    return null;
 
 		}
 		// Retrieves the relevant Benchmark objects to use in constructing the JSON to
@@ -1350,9 +1368,10 @@ public class RESTHelpers {
 				
 				// Apply pagination
 				int start = query.getStartingRecord();
-				int end = Math.min(start + query.getNumRecords(), allUploads.size());
-				List<BenchmarkUploadStatus> uploadsToDisplay = (start < allUploads.size()) ? 
-						allUploads.subList(start, end) : new ArrayList<>();
+				// Bound the page by what remains so start + length cannot overflow.
+				List<BenchmarkUploadStatus> uploadsToDisplay = (start < allUploads.size())
+				        ? allUploads.subList(start, start + Math.min(query.getNumRecords(), allUploads.size() - start))
+				        : new ArrayList<>();
 				
 				query.setTotalRecordsAfterQuery(allUploads.size());
 				
@@ -1360,10 +1379,8 @@ public class RESTHelpers {
 				return obj;
 
 			case BENCHMARK:
-				String sortOverride = request.getParameter(SORT_COLUMN_OVERRIDE);
-				if (sortOverride != null) {
-					query.setSortColumn(Integer.parseInt(sortOverride));
-					query.setSortASC(Boolean.parseBoolean(request.getParameter(SORT_COLUMN_OVERRIDE_DIR)));
+				if (!applySortOverride(query, request)) {
+				    return null;
 				}
 				List<Benchmark> benchmarksToDisplay = Benchmarks.getBenchmarksByUserForNextPage(query, id, recycled);
 				if (!recycled) {
@@ -1997,7 +2014,7 @@ public class RESTHelpers {
 		return createPageDataJsonObject(query, dataTablePageEntries);
 	}
 
-	/**
+	/*
 	 * Generate the HTML for the next DataTable page of entries
 	 * Given a list of TestSequences, creates a JsonObject that can be used to
 	 * populate
@@ -2076,8 +2093,9 @@ public class RESTHelpers {
 	 * }
 	 * return createPageDataJsonObject(query, dataTablePageEntries);
 	 * }
-	 * 
-	 * /**
+	  */
+
+	 /**
 	 * Given a list of spaces, creates a JsonObject that can be used to populate
 	 * a datatable client-side
 	 *
@@ -2476,13 +2494,6 @@ public class RESTHelpers {
 		return gson.toJson(chartData);
 	}
 
-	/**
-	 * Compatibility overload ignoring legacy image dimensions and axis color parameters.
-	 */
-	protected static String getSolverComparisonGraphJson(int jobSpaceId, int config1, int config2,
-			int edgeLengthInPixels, String axisColor, int stageNumber, PrimitivesToAnonymize primitivesToAnonymize) {
-		return getSolverComparisonGraphJson(jobSpaceId, config1, config2, stageNumber, primitivesToAnonymize);
-	}
 
 	protected static String getJobSpacesJson(int parentId, int jobId, boolean makeSpaceTree) {
 		return getJobSpacesJson(parentId, jobId, makeSpaceTree, PrimitivesToAnonymize.NONE);

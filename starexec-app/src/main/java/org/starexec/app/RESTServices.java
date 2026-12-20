@@ -685,13 +685,12 @@ public class RESTServices {
 			return gson.toJson(new ValidatorStatusCode(false, "Chunk size exceeds the expected range"));
 		}
 
-		java.nio.file.Path stagingPath;
 		java.nio.file.Path chunksDir;
 		java.nio.file.Path finalChunkPath;
 		java.nio.file.Path tempChunkPath;
 		try {
 			UploadArtifactPathGuard pathGuard = new UploadArtifactPathGuard();
-			stagingPath = pathGuard.validateUploadSessionStagingPath(session);
+			pathGuard.validateUploadSessionStagingPath(session);
 			chunksDir = pathGuard.validateUploadSessionChunksDirectory(session, session.getStagingPath() + ".chunks");
 			finalChunkPath = pathGuard.validateUploadSessionChunkFile(
 				session,
@@ -2309,7 +2308,7 @@ public class RESTServices {
 		}
 		User requester = SessionUtil.getUser(request);
 		Permission perm = Permissions.get(userid, spaceId);
-		Integer parentId = Spaces.getParentSpace(spaceId);
+		int parentId = Spaces.getParentSpace(spaceId);
 		boolean isCommunity = parentId == 1;
 
 		return limitGson.toJson(new RESTHelpers.PermissionDetails(perm, requester, isCommunity));
@@ -2914,6 +2913,10 @@ public class RESTServices {
 				Communities.updateCommunityMap();
 				communities = Communities.getAll();
 			}
+if (communities == null) {
+    log.warn(methodName, "Could not read the list of communities.");
+    return gson.toJson(ERROR_DATABASE);
+}
 
 			JsonObject info = new JsonObject();
 			for (Space c : communities) {
@@ -2964,8 +2967,8 @@ public class RESTServices {
 	}
 
 	/**
-	 * Handles a request to get a solver comparison graph for the job details page
-	 * using an anonymous link.
+	 * Handles a request for anonymized solver comparison scatter-plot data for the job
+	 * details page using an anonymous link, without the legacy pixel-size/color parameters.
 	 * 
 	 * @param jobSpaceId                The job space the chart is for
 	 * @param config1                   The ID of the first configuration to handle
@@ -2973,12 +2976,6 @@ public class RESTServices {
 	 * @param request                   Object containing other request information
 	 * @param anonymousLinkUuid         The ID assigned to this anonymous page
 	 * @param stageNumber               the number of the stage to get data for
-	 * @param edgeLengthInPixels        Size of edge of square graph
-	 * @param axisColor                 String color for axis labels. Must
-	 *                                  correspond to some java Color.
-	/**
-	 * Handles a request for anonymized solver comparison scatter-plot data without legacy
-	 * pixel-size/color parameters.
 	 */
 	@POST
 	@Path("/jobs/anonymousLink/{anonymousLinkUuid}/{jobSpaceId}/graphs/solverComparison/{config1}/{config2}/{stageNum}/{primitivesToAnonymizeName}")
@@ -3341,7 +3338,6 @@ public class RESTServices {
 	 * space, returns ALL).
 	 * These populate tables on the admin pages
 	 * 
-	 * @param primType the type of primitive
 	 * @param request  the object containing the DataTable information
 	 * @return a JSON object representing the next page of entries if
 	 *         successful,<br>
@@ -4631,9 +4627,13 @@ public class RESTServices {
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedProcessors = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedProcessors.add(Integer.parseInt(id));
-			log.debug("got a request to delete processor id = " + id);
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedProcessors.add(Integer.parseInt(id));
+		        log.debug("got a request to delete processor id = " + id);
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		ValidatorStatusCode status = ProcessorSecurity.doesUserOwnProcessors(selectedProcessors, userId);
 		if (!status.isSuccess()) {
@@ -4773,6 +4773,14 @@ public class RESTServices {
 						"The time limit must be between 0 and " + Short.MAX_VALUE + "."));
 			}
 		}
+Integer requestedSyntax = null;
+if (Util.paramExists("syntax", request)) {
+    try {
+        requestedSyntax = Integer.parseInt(request.getParameter("syntax"));
+    } catch (NumberFormatException e) {
+        return gson.toJson(ERROR_INVALID_PARAMS);
+    }
+}
 
 		if (!p.getName().equals(name)) {
 			boolean success = Processors.updateName(pid, name);
@@ -4788,10 +4796,9 @@ public class RESTServices {
 			}
 		}
 
-		if (Util.paramExists("syntax", request)) {
-			int syntax = Integer.parseInt(request.getParameter("syntax"));
+		if (requestedSyntax != null) {
 			try {
-				Processors.updateSyntax(pid, syntax);
+				Processors.updateSyntax(pid, requestedSyntax);
 			} catch (SQLException e) {
 				log.error("editProcessor", "Cannot update processor syntax", e);
 				return gson.toJson(ERROR_DATABASE);
@@ -4865,8 +4872,12 @@ public class RESTServices {
 
 		// Extract the String bench id's and convert them to Integer
 		ArrayList<Integer> selectedBenches = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedBenches.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedBenches.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		// Remove the benchmark from the space
@@ -4898,8 +4909,12 @@ public class RESTServices {
 
 		// Extract the String bench id's and convert them to Integer
 		ArrayList<Integer> selectedBenches = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedBenches.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedBenches.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		int userId = SessionUtil.getUserId(request);
 
@@ -4939,8 +4954,12 @@ public class RESTServices {
 
 		// Extract the String bench id's and convert them to Integer
 		ArrayList<Integer> selectedBenches = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedBenches.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedBenches.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		int userId = SessionUtil.getUserId(request);
 		// first, ensure the user has the correct permissions for every benchmark
@@ -5065,6 +5084,7 @@ public class RESTServices {
 		// Make sure we have a list of users to add, the id of the space it's coming
 		// from, and whether or not to apply this to all subspaces
 		if (null == request.getParameterValues("selectedIds[]")
+				|| !Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))
 				|| !Util.paramExists("copyToSubspaces", request)
 				|| !Validator.isValidBool(request.getParameter("copyToSubspaces"))) {
 			return gson.toJson(ERROR_INVALID_PARAMS);
@@ -5089,33 +5109,6 @@ public class RESTServices {
 				: gson.toJson(ERROR_DATABASE);
 	}
 
-	/**
-	 * Associates (i.e. 'copies') solvers from one space into another space and, if
-	 * specified by the client,
-	 * to all the subspaces of the destination space
-	 *
-	 * @param spaceId  the id of the destination space we are copying to
-	 * @param request  The request that contains data about the operation including
-	 *                 a 'selectedIds'
-	 *                 attribute that contains a list of solvers to copy as well as
-	 *                 a 'fromSpace' parameter that is the
-	 *                 space the solvers are being copied from, and a boolean
-	 *                 'copyToSubspaces' parameter indicating whether or not the
-	 *                 solvers
-	 *                 should be added to the subspaces of the destination space
-	 * @param response On success, will have a "New_ID" cookie set with IDs of the
-	 *                 new solvers
-	 * @return 0: success,<br>
-	 *         1: database failure,<br>
-	 *         2: missing parameters,<br>
-	 *         3: no add permission in destination space,<br>
-	 *         4: user doesn't belong to the 'from space',<br>
-	 *         5: the 'from space' is locked,<br>
-	 *         6: user does not belong to one or more of the subspaces of the
-	 *         destination space,<br>
-	 *         7: there exists a primitive with the same name
-	 * @author Tyler Jensen & Todd Elvers
-	 */
 	/**
 	 * What to tell the user after a copy or link, given how many solvers could not be copied.
 	 *
@@ -5147,6 +5140,33 @@ public class RESTServices {
 				failedCopies + " of " + requested + " solver(s) could not be copied; the remaining "
 						+ associated + (associated == 1 ? " was" : " were") + " copied successfully");
 	}
+/**
+ * Associates (i.e. 'copies') solvers from one space into another space and, if
+ * specified by the client,
+ * to all the subspaces of the destination space
+ *
+ * @param spaceId  the id of the destination space we are copying to
+ * @param request  The request that contains data about the operation including
+ *                 a 'selectedIds'
+ *                 attribute that contains a list of solvers to copy as well as
+ *                 a 'fromSpace' parameter that is the
+ *                 space the solvers are being copied from, and a boolean
+ *                 'copyToSubspaces' parameter indicating whether or not the
+ *                 solvers
+ *                 should be added to the subspaces of the destination space
+ * @param response On success, will have a "New_ID" cookie set with IDs of the
+ *                 new solvers
+ * @return 0: success,<br>
+ *         1: database failure,<br>
+ *         2: missing parameters,<br>
+ *         3: no add permission in destination space,<br>
+ *         4: user doesn't belong to the 'from space',<br>
+ *         5: the 'from space' is locked,<br>
+ *         6: user does not belong to one or more of the subspaces of the
+ *         destination space,<br>
+ *         7: there exists a primitive with the same name
+ * @author Tyler Jensen & Todd Elvers
+ */
 
 	@POST
 	@Path("/spaces/{spaceId}/add/solver")
@@ -5252,6 +5272,7 @@ public class RESTServices {
 			@Context HttpServletResponse response) {
 		// Make sure we have a list of benchmarks to add and the space it's coming from
 		if (null == request.getParameterValues("selectedIds[]")
+				|| !Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))
 				|| !Util.paramExists("copy", request)
 				|| !Validator.isValidBool(request.getParameter("copy"))) {
 			return gson.toJson(ERROR_INVALID_PARAMS);
@@ -5265,7 +5286,11 @@ public class RESTServices {
 
 		Integer fromSpaceId = null;
 		if (fromSpace != null) {
-			fromSpaceId = Integer.parseInt(fromSpace);
+			try {
+			    fromSpaceId = Integer.parseInt(fromSpace);
+			} catch (NumberFormatException e) {
+			    return gson.toJson(ERROR_INVALID_PARAMS);
+			}
 		}
 
 		// Convert the benchmarks to copy to a int list
@@ -5340,7 +5365,8 @@ public class RESTServices {
 	public String associateJobWithSpace(@PathParam("spaceId") int spaceId, @Context HttpServletRequest request) {
 		int userId = SessionUtil.getUserId(request);
 		// Make sure we have a list of benchmarks to add and the space it's coming from
-		if (null == request.getParameterValues("selectedIds[]")) {
+		if (null == request.getParameterValues("selectedIds[]")
+		        || !Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
 			return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
@@ -5348,7 +5374,11 @@ public class RESTServices {
 		String fromSpace = request.getParameter("fromSpace");
 		Integer fromSpaceId = null;
 		if (fromSpace != null) {
-			fromSpaceId = Integer.parseInt(fromSpace);
+			try {
+			    fromSpaceId = Integer.parseInt(fromSpace);
+			} catch (NumberFormatException e) {
+			    return gson.toJson(ERROR_INVALID_PARAMS);
+			}
 		}
 		List<Integer> selectedJobs = Util.toIntegerList(request.getParameterValues("selectedIds[]"));
 		ValidatorStatusCode status = SpaceSecurity.canLinkJobsBetweenSpaces(fromSpaceId, spaceId, userId, selectedJobs);
@@ -5392,6 +5422,9 @@ public class RESTServices {
 
 		// Get the id of the user who initiated the removal
 		int userIdOfRemover = SessionUtil.getUserId(request);
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(ERROR_INVALID_PARAMS);
+}
 
 		// Extract the String user id's and convert them to Integer
 		List<Integer> selectedUsers = Util.toIntegerList(request.getParameterValues("selectedIds[]"));
@@ -5455,8 +5488,12 @@ public class RESTServices {
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedSolvers.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedSolvers.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		// If we are "cascade removing" the solver(s)...
@@ -5505,8 +5542,12 @@ public class RESTServices {
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedSolvers.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedSolvers.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SpaceSecurity.canUserRemoveAndRecycleSolvers(selectedSolvers, spaceId, userId);
@@ -5758,8 +5799,12 @@ public class RESTServices {
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedSolvers.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedSolvers.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SolverSecurity.canUserDeleteSolvers(selectedSolvers, userId);
@@ -5909,8 +5954,12 @@ public class RESTServices {
 
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedSolvers = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedSolvers.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedSolvers.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SolverSecurity.canUserRecycleSolvers(selectedSolvers, userId);
@@ -5947,8 +5996,12 @@ public class RESTServices {
 		int userId = SessionUtil.getUserId(request);
 		// Extract the String solver id's and convert them to Integer
 		ArrayList<Integer> selectedConfigs = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedConfigs.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedConfigs.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		ValidatorStatusCode status = SolverSecurity.canUserDeleteConfigurations(selectedConfigs, userId);
 		if (!status.isSuccess()) {
@@ -5992,8 +6045,12 @@ public class RESTServices {
 
 		// Extract the String job id's and convert them to Integer
 		ArrayList<Integer> selectedJobs = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedJobs.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedJobs.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SpaceSecurity.canUserRemoveJob(spaceId, userId);
@@ -6030,9 +6087,13 @@ public class RESTServices {
 
 		// Extract the String job id's and convert them to Integer
 		ArrayList<Integer> selectedJobs = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedJobs.add(Integer.parseInt(id));
-			log.debug("adding id = " + id + " to selectedJobs");
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedJobs.add(Integer.parseInt(id));
+		        log.debug("adding id = " + id + " to selectedJobs");
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 
 		ValidatorStatusCode status = SpaceSecurity.canUserRemoveAndDeleteJobs(selectedJobs, spaceId, userId);
@@ -6092,8 +6153,12 @@ public class RESTServices {
 
 		// Extract the String job id's and convert them to Integer
 		ArrayList<Integer> selectedJobs = new ArrayList<>();
-		for (String id : request.getParameterValues("selectedIds[]")) {
-			selectedJobs.add(Integer.parseInt(id));
+		try {
+		    for (String id : request.getParameterValues("selectedIds[]")) {
+		        selectedJobs.add(Integer.parseInt(id));
+		    }
+		} catch (NumberFormatException e) {
+		    return gson.toJson(ERROR_INVALID_PARAMS);
 		}
 		int userId = SessionUtil.getUserId(request);
 		ValidatorStatusCode status = JobSecurity.canUserDeleteJobs(selectedJobs, userId);
@@ -6519,7 +6584,7 @@ public class RESTServices {
 
 		String processorString = "";
 		Benchmark b = Benchmarks.get(benchId);
-		final Integer benchType = type;
+		final int benchType = type;
 		// means we need to reprocess this benchmark
 		if (b.getType() == null || b.getType().getId() != type) {
 			log.debug("executing new processor on benchmark");
@@ -6782,6 +6847,9 @@ public class RESTServices {
 		if (!GeneralSecurity.hasAdminWritePrivileges(user.getId())) {
 			return gson.toJson(ERROR_INVALID_PERMISSIONS);
 		}
+if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) {
+    return gson.toJson(new ValidatorStatusCode(false, "Invalid user IDs provided"));
+}
 
 		// Extract the String user id's and convert them to Integer
 		List<Integer> selectedUsers = Util.toIntegerList(request.getParameterValues("selectedIds[]"));
@@ -6880,10 +6948,9 @@ public class RESTServices {
 	/**
 	 * Move an subspace into a different parent space
 	 * 
-	 * @param spaceId  The Id of the space which is copied into.
-	 * @param request  The HttpRequestServlet object containing the list of the
-	 *                 space's Id
-	 * @param response Will set "New_ID" cookie with ids of new spaces
+	 * @param srcId   The Ids of the subspaces to move
+	 * @param desId   The Id of the space they are moved into
+	 * @param request The HttpServletRequest of the user making the move
 	 * @return 0: Success.
 	 */
 	@POST
@@ -6952,6 +7019,7 @@ public class RESTServices {
 				.anyMatch(option -> option.toString().equals(copyPrimitives));
 
 		if (null == request.getParameterValues("selectedIds[]")
+				|| !Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))
 				|| !Util.paramExists("copyHierarchy", request)
 				|| !Validator.isValidBool(request.getParameter("copyHierarchy"))
 				|| !copyPrimitivesIsValid) {
@@ -7101,7 +7169,7 @@ public class RESTServices {
 	 * }
 	 */
 
-	/**
+	/*
 	 * Gets test results for all tests in a single TestSequence
 	 * 
 	 * @param name    Name of the TestSequence to get results for

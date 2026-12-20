@@ -402,10 +402,11 @@ public class Download extends HttpServlet {
 				}
 			}
 
-			response.addCookie(new Cookie("Max-Completion", String.valueOf(maxCompletion)));
-			response.addCookie(new Cookie("Pairs-Found", String.valueOf(job.getJobPairs().size())));
-			response.addCookie(new Cookie("Older-Pairs", String.valueOf(olderPairs)));
-			response.addCookie(new Cookie("Total-Pairs", String.valueOf(Jobs.getPairCount(jobId))));
+			response.addCookie(counterCookie("Max-Completion", String.valueOf(maxCompletion)));
+			response.addCookie(counterCookie(
+			        "Pairs-Found", String.valueOf(job.getJobPairs().size())));
+			response.addCookie(counterCookie("Older-Pairs", String.valueOf(olderPairs)));
+			response.addCookie(counterCookie("Total-Pairs", String.valueOf(Jobs.getPairCount(jobId))));
 		}
 		// Handle null props gracefully - use empty map if attributes couldn't be loaded
 		if (props == null) {
@@ -700,7 +701,7 @@ public class Download extends HttpServlet {
 		// If the user can actually see the job the pair is apart of
 		log.debug("confirmed user can download job = " + jobId);
 		log.debug("since: " + since);
-		Boolean jobCopiesBackIncrementally = Jobs.doesJobCopyBackIncrementally(jobId);
+		boolean jobCopiesBackIncrementally = Jobs.doesJobCopyBackIncrementally(jobId);
 		final String baseName = "Job" + String.valueOf(jobId) + "_output";
 
 		//if we only want the new job pairs
@@ -738,13 +739,13 @@ public class Download extends HttpServlet {
 			log.debug("Pairs-Found: " + String.valueOf(pairsFound));
 			log.debug("Total-Pairs : " + String.valueOf(Jobs.getPairCount(jobId)));
 			log.debug("Max Completion: " + String.valueOf(maxCompletion));
-			response.addCookie(new Cookie("Older-Pairs", String.valueOf(olderPairs)));
-			response.addCookie(new Cookie("Pairs-Found", String.valueOf(pairsFound)));
-			response.addCookie(new Cookie("Total-Pairs", String.valueOf(Jobs.getPairCount(jobId))));
-			response.addCookie(new Cookie("Max-Completion", String.valueOf(maxCompletion)));
+			response.addCookie(counterCookie("Older-Pairs", String.valueOf(olderPairs)));
+			response.addCookie(counterCookie("Pairs-Found", String.valueOf(pairsFound)));
+			response.addCookie(counterCookie("Total-Pairs", String.valueOf(Jobs.getPairCount(jobId))));
+			response.addCookie(counterCookie("Max-Completion", String.valueOf(maxCompletion)));
 			if (jobCopiesBackIncrementally) {
 				log.debug("Running Pairs : " + String.valueOf(runningPairsFound));
-				response.addCookie(new Cookie("Running-Pairs", String.valueOf(runningPairsFound)));
+				response.addCookie(counterCookie("Running-Pairs", String.valueOf(runningPairsFound)));
 			}
 			log.debug("added the max-completion cookie, starting to write output for job id = " + jobId);
 
@@ -843,7 +844,7 @@ public class Download extends HttpServlet {
 					return validateForUser(userId, type, request);
 				} else {
 					log.debug(methodName, "Validating download request for anonymous link: " + universallyUniqueId);
-					return validateForAnonymousLink(universallyUniqueId, type, request);
+					return validateForAnonymousLink(universallyUniqueId, type);
 				}
 			}
 		} catch (Exception e) {
@@ -855,9 +856,8 @@ public class Download extends HttpServlet {
 		return new ValidatorStatusCode(false, "Internal error processing download request");
 	}
 
-	private static ValidatorStatusCode validateForAnonymousLink(
-			String universallyUniqueId, String type, HttpServletRequest request
-	) throws SQLException {
+	private static ValidatorStatusCode validateForAnonymousLink(String universallyUniqueId, String type)
+	        throws SQLException {
 		switch (type) {
 		case R.SOLVER:
 		case R.SOLVER_SOURCE:
@@ -980,9 +980,11 @@ public class Download extends HttpServlet {
 			//token is used to tell the client when the file has arrived
 			if (check != null) {
 				String token = check.toString();
-				log.debug(methodName, "Adding fileDownloadToken cookie: " + token);
+				log.debug(methodName, "Adding fileDownloadToken cookie");
 				Cookie newCookie = new Cookie("fileDownloadToken", token);
 				newCookie.setMaxAge(60);
+				// The page's script polls for this cookie, so it cannot be HttpOnly.
+				newCookie.setSecure(R.SECURE_COOKIES);
 				response.addCookie(newCookie);
 			}
 
@@ -1042,7 +1044,7 @@ public class Download extends HttpServlet {
 				success = handleBenchmark(b, response);
 			} else if (request.getParameter(PARAM_TYPE).equals(R.PAIR_OUTPUT)) {
 				log.debug(methodName, "Handling " + R.PAIR_OUTPUT);
-				Boolean longPath = Boolean.parseBoolean(request.getParameter("longpath"));
+				boolean longPath = Boolean.parseBoolean(request.getParameter("longpath"));
 				log.debug("Long path value = " + longPath);
 				int id = Integer.parseInt(request.getParameter(PARAM_ID));
 				shortName = "Pair_" + id;
@@ -1096,11 +1098,11 @@ public class Download extends HttpServlet {
 				// this next condition is for the CSV file
 			} else if (request.getParameter(PARAM_TYPE).equals(R.JOB)) {
 				log.debug(methodName, "Handling " + R.JOB);
-				Integer jobId = Integer.parseInt(request.getParameter(PARAM_ID));
+				int jobId = Integer.parseInt(request.getParameter(PARAM_ID));
 
 				final String getCompletedParam = "getcompleted";
 				String getCompleted = request.getParameter(getCompletedParam);
-				Boolean complete = false;
+				boolean complete = false;
 				if (getCompleted != null) {
 					log.debug(methodName, getCompleted + " was present.");
 					complete = Boolean.parseBoolean(getCompleted);
@@ -1108,7 +1110,7 @@ public class Download extends HttpServlet {
 
 				final String returnIdsParam = "returnids";
 				String returnids = request.getParameter(returnIdsParam);
-				Boolean ids = false;
+				boolean ids = false;
 				if (returnids != null) {
 					log.debug(methodName, returnIdsParam + " was present.");
 					ids = Boolean.parseBoolean(returnids);
@@ -1175,7 +1177,7 @@ public class Download extends HttpServlet {
 					shortName = "Processor";
 					response.addHeader("Content-Disposition", "attachment; filename=" + shortName + ".zip");
 
-					final Integer id = Integer.parseInt(request.getParameter(PARAM_ID));
+					final int id = Integer.parseInt(request.getParameter(PARAM_ID));
 					final ProcessorType type = ProcessorType.valueOf(request.getParameter("procClass").toUpperCase());
 					log.debug(methodName, "download request is for " + type.toString());
 					proc = Processors.getByCommunity(id, type);
@@ -1425,4 +1427,12 @@ public class Download extends HttpServlet {
 			}
 		}
 	}
+
+/**
+ * A progress counter read by StarexecCommand from the Set-Cookie header, with the same
+ * Secure, HttpOnly and Path attributes as every other cookie the application sets.
+ */
+private static Cookie counterCookie(String name, String value) {
+    return Util.withSecurityAttributes(new Cookie(name, value), R.SECURE_COOKIES);
+}
 }

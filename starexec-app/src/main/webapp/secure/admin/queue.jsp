@@ -7,7 +7,8 @@
 		int userId = SessionUtil.getUserId(request);
 		List<Space> spaces = Spaces.getAllSpaces();
 		List<WorkerNode> nodes = Cluster.getAllNodes();
-		request.setAttribute("queueNameLen", DB.QUEUE_NAME_LEN);
+		// CreateQueue stores the name with a ".q" suffix, which counts toward the column length.
+		request.setAttribute("queueNameLen", DB.QUEUE_NAME_LEN - 2);
 		request.setAttribute("nodes", nodes);
 		request.setAttribute("defaultTimeout", R.DEFAULT_MAX_TIMEOUT);
 	} catch (NumberFormatException nfe) {

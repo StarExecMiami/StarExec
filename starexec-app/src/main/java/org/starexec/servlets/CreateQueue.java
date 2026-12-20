@@ -38,6 +38,7 @@ public class CreateQueue extends HttpServlet {
 	/**
 	 * @see HttpServlet#doGet(HttpServletRequest request, HttpServletResponse response)
 	 */
+	@Override
 	protected void doGet(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
 		response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
@@ -47,6 +48,7 @@ public class CreateQueue extends HttpServlet {
 	 * @see HttpServlet#doPost(HttpServletRequest request, HttpServletResponse response)
 	 * handles the post request 
 	 */
+	@Override
 	protected void doPost(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
 		log.info("Starting queue creation process.");
@@ -80,7 +82,7 @@ public class CreateQueue extends HttpServlet {
 			//creates the queue
 			String queue_name = (String) request.getParameter(name);
 			String qName = queue_name + ".q";
-			Integer jobsPerQueue = Integer.parseInt(request.getParameter(numberOfJobsPerQueue));
+			int jobsPerQueue = Integer.parseInt(request.getParameter(numberOfJobsPerQueue));
 			String[] nNames = nodeNames.toArray(new String[nodeNames.size()]);
 			String[] qNames = queueNames.toArray(new String[queueNames.size()]);
 			boolean backend_success = R.BACKEND.createQueueWithSlots(qName, nNames, qNames, jobsPerQueue);
@@ -101,8 +103,8 @@ public class CreateQueue extends HttpServlet {
 				response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Failed to retrieve queue ID");
 				return;
 			}
-			Integer cpuTimeout = Integer.parseInt(request.getParameter(maxCpuTimeout));
-			Integer wallTimeout = Integer.parseInt(request.getParameter(maxWallTimeout));
+			int cpuTimeout = Integer.parseInt(request.getParameter(maxCpuTimeout));
+			int wallTimeout = Integer.parseInt(request.getParameter(maxWallTimeout));
 			String description = request.getParameter("description");
 			boolean success = Queues.updateQueueCpuTimeout(queueId, cpuTimeout);
 			success = success && Queues.updateQueueWallclockTimeout(queueId, wallTimeout);
@@ -129,18 +131,22 @@ public class CreateQueue extends HttpServlet {
 		try {
 			int userId = SessionUtil.getUserId(request);
 			String queueName = request.getParameter(name);
+			// doPost stores the name with a ".q" suffix, so the stored name must be valid.
+			if (queueName == null || !Validator.isValidQueueName(queueName + ".q")) {
+			    return new ValidatorStatusCode(false, "The queue name is not valid");
+			}
 			if (!Validator.isValidPosInteger(request.getParameter(maxCpuTimeout)) ||
 					!Validator.isValidPosInteger(request.getParameter(maxWallTimeout))) {
 				return new ValidatorStatusCode(false, "Timeouts need to be valid integers");
 			}
 
-			Integer cpuTimeout = Integer.parseInt(request.getParameter(maxCpuTimeout));
-			Integer wallTimeout = Integer.parseInt(request.getParameter(maxWallTimeout));
+			int cpuTimeout = Integer.parseInt(request.getParameter(maxCpuTimeout));
+			int wallTimeout = Integer.parseInt(request.getParameter(maxWallTimeout));
 			if (cpuTimeout <= 0 || wallTimeout <= 0) {
 				return new ValidatorStatusCode(false, "Timeouts need to be greater than 0.");
 			}
 
-			Integer jobsPerQueue = Integer.parseInt(request.getParameter(numberOfJobsPerQueue));
+			int jobsPerQueue = Integer.parseInt(request.getParameter(numberOfJobsPerQueue));
 			if (jobsPerQueue != 1 && jobsPerQueue != 2) {
 				return new ValidatorStatusCode(false, "Number of jobs must be 1 or 2");
 			}
