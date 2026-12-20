@@ -29,10 +29,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: cd-deploy-starexec
-  cancel-in-progress: false
-
 jobs:
   resolve-digest:
     name: Resolve Verified Image Digest
@@ -146,6 +142,9 @@ jobs:
   deploy-staging:
     name: Deploy Staging (quokka + n021)
     needs: resolve-digest
+    concurrency:
+      group: cd-deploy-staging-quokka
+      cancel-in-progress: false
     environment:
       name: staging-quokka
       url: https://quokka.acorn.miami.edu/starexec/
@@ -211,6 +210,9 @@ jobs:
   deploy-production:
     name: Deploy Production (se-m1 + n001-n032)
     needs: [resolve-digest, deploy-staging]
+    concurrency:
+      group: cd-deploy-production-se-m1
+      cancel-in-progress: false
     environment:
       name: production-se-m1
       url: https://starexec.acorn.miami.edu/starexec/
