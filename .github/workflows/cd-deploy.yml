@@ -253,7 +253,27 @@ jobs:
             -o ConnectTimeout=15 \
             -o ServerAliveInterval=30 \
             -o ServerAliveCountMax=20 \
-            "${SEM1_BACKUP_USER}@${SEM1_BACKUP_HOST}"
+            "${SEM1_BACKUP_USER}@${SEM1_BACKUP_HOST}" backup
+
+      - name: Enable maintenance page on se-m1 (block logins during rollout)
+        id: maint_on
+        timeout-minutes: 2
+        env:
+          SEM1_BACKUP_SSH_KEY: ${{ secrets.SEM1_BACKUP_SSH_KEY }}
+          SEM1_BACKUP_HOST: ${{ vars.SEM1_BACKUP_HOST || '10.10.2.254' }}
+          SEM1_BACKUP_USER: ${{ vars.SEM1_BACKUP_USER || 'starexec-backup' }}
+        run: |
+          set -euo pipefail
+          SSH_KEY=$(mktemp)
+          trap 'rm -f "$SSH_KEY"' EXIT
+          chmod 600 "$SSH_KEY"
+          printf '%s\n' "$SEM1_BACKUP_SSH_KEY" > "$SSH_KEY"
+          ssh -i "$SSH_KEY" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o ConnectTimeout=15 \
+            "${SEM1_BACKUP_USER}@${SEM1_BACKUP_HOST}" maintenance-on
 
       - name: Deploy immutable image to se-m1 production (release starexec)
         env:
@@ -301,3 +321,23 @@ jobs:
             exit 1
           fi
           echo "Production startup logs clean (no FATAL/Flyway errors)"
+
+      - name: Disable maintenance page on se-m1
+        if: ${{ always() && steps.maint_on.outcome == 'success' }}
+        timeout-minutes: 2
+        env:
+          SEM1_BACKUP_SSH_KEY: ${{ secrets.SEM1_BACKUP_SSH_KEY }}
+          SEM1_BACKUP_HOST: ${{ vars.SEM1_BACKUP_HOST || '10.10.2.254' }}
+          SEM1_BACKUP_USER: ${{ vars.SEM1_BACKUP_USER || 'starexec-backup' }}
+        run: |
+          set -euo pipefail
+          SSH_KEY=$(mktemp)
+          trap 'rm -f "$SSH_KEY"' EXIT
+          chmod 600 "$SSH_KEY"
+          printf '%s\n' "$SEM1_BACKUP_SSH_KEY" > "$SSH_KEY"
+          ssh -i "$SSH_KEY" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o ConnectTimeout=15 \
+            "${SEM1_BACKUP_USER}@${SEM1_BACKUP_HOST}" maintenance-off
