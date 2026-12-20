@@ -22,14 +22,6 @@ rules:
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list", "update"]
-  # The backend reads its namespace at startup and stays uninitialized if it
-  # cannot, so no pair is ever submitted. A Role can grant this because a request
-  # for a Namespace object is authorized within that namespace; resourceNames
-  # keeps it to this one.
-  - apiGroups: [""]
-    resources: ["namespaces"]
-    resourceNames: [{{ .Release.Namespace | quote }}]
-    verbs: ["get"]
 {{- else }}
   []
 {{- end }}
@@ -64,6 +56,13 @@ rules:
   - apiGroups: [""]
     resources: ["nodes"]
     verbs: ["get", "list"]
+  # Namespaces are cluster-scoped, so granting get on the release namespace
+  # (used by KubernetesNativeBackend.ensureNamespaceAccessible() at startup)
+  # belongs in the ClusterRole; resourceNames keeps it scoped to this release.
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: [{{ .Release.Namespace | quote }}]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
