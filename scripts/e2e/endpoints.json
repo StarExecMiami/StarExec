@@ -628,8 +628,9 @@
       "method": "-",
       "path": "suspended role denies a revalidated session",
       "file": "starexec-app/src/main/java/org/starexec/data/database/Users.java",
-      "line": 476,
-      "needle": "if (R.SUSPENDED_ROLE_NAME.equals(role) || R.UNAUTHORIZED_ROLE_NAME.equals(role)) {"
+      "line": 651,
+      "needle": "if (R.SUSPENDED_ROLE_NAME.equals(role) || R.UNAUTHORIZED_ROLE_NAME.equals(role)) {",
+      "source_commit": "77723bac16ee5bf8ff5ccb9380a077933979d92a"
     },
     "get_picture_default": {
       "method": "-",
@@ -1245,8 +1246,9 @@
       "method": "-",
       "path": "primitive directories are removed after the commit",
       "file": "starexec-app/src/main/java/org/starexec/data/database/Users.java",
-      "line": 1558,
-      "needle": "deleteUsersPrimitiveDirectories(userToDeleteId, preGatheredJobDirectories, preGatheredSolverIds, preGatheredBenchmarkIds);"
+      "line": 1766,
+      "needle": "dispatchUserFilesystemCleanup(cleanupPlan);",
+      "source_commit": "77723bac16ee5bf8ff5ccb9380a077933979d92a"
     },
     "delete_picture": {
       "method": "POST",
