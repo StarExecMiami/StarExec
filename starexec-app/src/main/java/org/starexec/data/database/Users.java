@@ -17,16 +17,27 @@ import org.starexec.exceptions.UserDeletionBlockedException;
 import org.starexec.logger.StarLogger;
 import org.starexec.util.*;
 
+import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import org.postgresql.util.PSQLException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Handles all database interaction for users
@@ -40,6 +51,170 @@ public class Users {
 	private static final int DELETE_USER_SOCKET_TIMEOUT_MS = 180_000;
 	private static final String DELETE_USER_STATEMENT_TIMEOUT_EXTENDED = "150s";
 	private static final String DELETE_USER_STATEMENT_TIMEOUT_DEFAULT = "25s";
+	private static final int USER_CLEANUP_THREADS = 2;
+	private static final int USER_CLEANUP_QUEUE_CAPACITY = 128;
+	private static final long USER_CLEANUP_SHUTDOWN_TIMEOUT_SECONDS = 30L;
+	private static final Object USER_CLEANUP_EXECUTOR_LOCK = new Object();
+	private static final AtomicInteger USER_CLEANUP_THREAD_COUNTER = new AtomicInteger(0);
+	private static volatile ThreadPoolExecutor userCleanupExecutor;
+
+	/**
+	 * Immutable, pre-resolved filesystem paths to remove after a user deletion
+	 * transaction commits. Capturing every path before {@code con.commit()} ensures
+	 * background cleanup never queries {@link R} or the database after the HTTP
+	 * request thread returns.
+	 */
+	static final class UserFilesystemCleanupPlan {
+		final int userId;
+		final List<String> processorFiles;
+		final Path processorRoot;
+		final String solverDirectory;
+		final String benchmarkDirectory;
+		final List<String> jobDirectories;
+		final List<String> userPictureFiles;
+		final List<String> solverPictureFiles;
+		final List<String> benchmarkPictureFiles;
+
+		UserFilesystemCleanupPlan(
+				int userId,
+				List<String> processorFiles,
+				Path processorRoot,
+				String solverDirectory,
+				String benchmarkDirectory,
+				List<String> jobDirectories,
+				List<String> userPictureFiles,
+				List<String> solverPictureFiles,
+				List<String> benchmarkPictureFiles
+		) {
+			this.userId = userId;
+			this.processorFiles = Collections.unmodifiableList(new ArrayList<>(processorFiles));
+			this.processorRoot = processorRoot;
+			this.solverDirectory = solverDirectory;
+			this.benchmarkDirectory = benchmarkDirectory;
+			this.jobDirectories = Collections.unmodifiableList(new ArrayList<>(jobDirectories));
+			this.userPictureFiles = Collections.unmodifiableList(new ArrayList<>(userPictureFiles));
+			this.solverPictureFiles = Collections.unmodifiableList(new ArrayList<>(solverPictureFiles));
+			this.benchmarkPictureFiles = Collections.unmodifiableList(new ArrayList<>(benchmarkPictureFiles));
+		}
+
+		List<String> allCleanupPaths() {
+			List<String> paths = new ArrayList<>(
+					processorFiles.size() + 2 + jobDirectories.size()
+							+ userPictureFiles.size() + solverPictureFiles.size() + benchmarkPictureFiles.size());
+			paths.addAll(processorFiles);
+			if (solverDirectory != null) {
+				paths.add(solverDirectory);
+			}
+			if (benchmarkDirectory != null) {
+				paths.add(benchmarkDirectory);
+			}
+			paths.addAll(jobDirectories);
+			paths.addAll(userPictureFiles);
+			paths.addAll(solverPictureFiles);
+			paths.addAll(benchmarkPictureFiles);
+			return paths;
+		}
+	}
+
+	static ThreadPoolExecutor getOrCreateUserCleanupExecutor() {
+		ThreadPoolExecutor existing = userCleanupExecutor;
+		if (existing != null && !existing.isShutdown()) {
+			return existing;
+		}
+		synchronized (USER_CLEANUP_EXECUTOR_LOCK) {
+			if (userCleanupExecutor == null || userCleanupExecutor.isShutdown()) {
+				ThreadFactory factory = r -> {
+					Thread t = new Thread(r, "starexec-user-cleanup-" + USER_CLEANUP_THREAD_COUNTER.incrementAndGet());
+					t.setDaemon(false);
+					return t;
+				};
+				ThreadPoolExecutor executor = new ThreadPoolExecutor(
+						USER_CLEANUP_THREADS,
+						USER_CLEANUP_THREADS,
+						60L,
+						TimeUnit.SECONDS,
+						new LinkedBlockingQueue<>(USER_CLEANUP_QUEUE_CAPACITY),
+						factory,
+						new ThreadPoolExecutor.CallerRunsPolicy()
+				);
+				executor.allowCoreThreadTimeOut(true);
+				userCleanupExecutor = executor;
+			}
+			return userCleanupExecutor;
+		}
+	}
+
+	/**
+	 * Gracefully drains pending post-commit user filesystem cleanup tasks during
+	 * application shutdown so Tomcat exits without leaking worker threads.
+	 */
+	public static void shutdownUserCleanupExecutor() {
+		shutdownUserCleanupExecutor(USER_CLEANUP_SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+	}
+
+	static boolean shutdownUserCleanupExecutor(long timeout, TimeUnit unit) {
+		ThreadPoolExecutor executor;
+		synchronized (USER_CLEANUP_EXECUTOR_LOCK) {
+			executor = userCleanupExecutor;
+			userCleanupExecutor = null;
+		}
+		if (executor == null) {
+			return true;
+		}
+		executor.shutdown();
+		try {
+			if (!executor.awaitTermination(timeout, unit)) {
+				int pending = executor.getQueue().size();
+				List<Runnable> dropped = executor.shutdownNow();
+				log.warn("shutdownUserCleanupExecutor: timed out after " + timeout + " " + unit
+						+ " with " + pending + " queued task(s); forced shutdown dropped " + dropped.size() + " task(s)");
+				return false;
+			}
+			return true;
+		} catch (InterruptedException ie) {
+			List<Runnable> dropped = executor.shutdownNow();
+			log.warn("shutdownUserCleanupExecutor: interrupted while draining user cleanup tasks; dropped "
+					+ dropped.size() + " task(s)", ie);
+			Thread.currentThread().interrupt();
+			return false;
+		}
+	}
+
+	/**
+	 * Deduplicates cleanup paths and drops paths strictly nested under a directory
+	 * root already present in the list while preserving independent leaf files
+	 * (such as pictures under shared directories).
+	 */
+	static List<String> pruneRedundantCleanupPaths(List<String> paths) {
+		if (paths == null || paths.isEmpty()) {
+			return Collections.emptyList();
+		}
+		Set<String> unique = new LinkedHashSet<>(paths.size());
+		for (String path : paths) {
+			if (path != null) {
+				unique.add(path);
+			}
+		}
+		List<String> pruned = new ArrayList<>(unique.size());
+		for (String path : unique) {
+			if (!hasStrictAncestorInSet(path, unique)) {
+				pruned.add(path);
+			}
+		}
+		return pruned;
+	}
+
+	private static boolean hasStrictAncestorInSet(String path, Set<String> candidates) {
+		int slash = path.lastIndexOf('/');
+		while (slash > 0) {
+			String parent = path.substring(0, slash);
+			if (candidates.contains(parent)) {
+				return true;
+			}
+			slash = path.lastIndexOf('/', slash - 1);
+		}
+		return false;
+	}
 
 	private static class CacheEntry<T> {
 		final T value;
@@ -1408,6 +1583,23 @@ public class Users {
 	 * @throws StarExecSecurityException if user making request cannot delete user.
 	 */
 	public static boolean deleteUser(int userToDeleteId) throws StarExecDatabaseException {
+		return deleteUser(userToDeleteId, false);
+	}
+
+	/**
+	 * Permanently deletes a user in a synchronous database transaction and, once
+	 * committed, dispatches recursive filesystem cleanup to the bounded background
+	 * cleanup executor so HTTP requests do not stall on multi-minute disk deletes.
+	 *
+	 * @param userToDeleteId The ID of the user to delete
+	 * @return True on success, false on error
+	 * @throws StarExecDatabaseException if database deletion fails or is blocked
+	 */
+	public static boolean deleteUserAsyncCleanup(int userToDeleteId) throws StarExecDatabaseException {
+		return deleteUser(userToDeleteId, true);
+	}
+
+	private static boolean deleteUser(int userToDeleteId, boolean asyncFilesystemCleanup) throws StarExecDatabaseException {
 		log.debug("User with id=" + userToDeleteId + " is about to be deleted");
 		Connection con = null;
 		PreparedStatement procedure = null;
@@ -1481,25 +1673,41 @@ public class Users {
 				}
 			}
 
-			List<String> cleanupPaths = new ArrayList<>(processorFiles);
-			cleanupPaths.add(R.getSolverPath() + "/" + userToDeleteId);
-			cleanupPaths.add(R.getBenchmarkPath() + "/" + userToDeleteId);
-			cleanupPaths.addAll(preGatheredJobDirectories);
-			cleanupPaths.add(R.getPicturePath() + "/users/Pic" + userToDeleteId + "_org.jpg");
-			cleanupPaths.add(R.getPicturePath() + "/users/Pic" + userToDeleteId + "_thn.jpg");
+			String solverDirectory = R.getSolverPath() + "/" + userToDeleteId;
+			String benchmarkDirectory = R.getBenchmarkPath() + "/" + userToDeleteId;
+			String pictureRoot = R.getPicturePath();
+			List<String> userPictureFiles = new ArrayList<>(2);
+			userPictureFiles.add(pictureRoot + "/users/Pic" + userToDeleteId + "_org.jpg");
+			userPictureFiles.add(pictureRoot + "/users/Pic" + userToDeleteId + "_thn.jpg");
+			List<String> solverPictureFiles = new ArrayList<>(preGatheredSolverIds.size() * 2);
 			for (int id : preGatheredSolverIds) {
-				cleanupPaths.add(R.getPicturePath() + "/solvers/Pic" + id + "_org.jpg");
-				cleanupPaths.add(R.getPicturePath() + "/solvers/Pic" + id + "_thn.jpg");
+				solverPictureFiles.add(pictureRoot + "/solvers/Pic" + id + "_org.jpg");
+				solverPictureFiles.add(pictureRoot + "/solvers/Pic" + id + "_thn.jpg");
 			}
+			List<String> benchmarkPictureFiles = new ArrayList<>(preGatheredBenchmarkIds.size() * 2);
 			for (int id : preGatheredBenchmarkIds) {
-				cleanupPaths.add(R.getPicturePath() + "/benchmarks/Pic" + id + "_org.jpg");
-				cleanupPaths.add(R.getPicturePath() + "/benchmarks/Pic" + id + "_thn.jpg");
+				benchmarkPictureFiles.add(pictureRoot + "/benchmarks/Pic" + id + "_org.jpg");
+				benchmarkPictureFiles.add(pictureRoot + "/benchmarks/Pic" + id + "_thn.jpg");
 			}
+			Path processorRoot = processorFiles.isEmpty() ? null : Paths.get(R.getProcessorDir());
+			UserFilesystemCleanupPlan cleanupPlan = new UserFilesystemCleanupPlan(
+					userToDeleteId,
+					processorFiles,
+					processorRoot,
+					solverDirectory,
+					benchmarkDirectory,
+					preGatheredJobDirectories,
+					userPictureFiles,
+					solverPictureFiles,
+					benchmarkPictureFiles
+			);
+			List<String> cleanupPaths = cleanupPlan.allCleanupPaths();
 			for (String path : cleanupPaths) verifyUserCleanupAncestors(path);
+			List<String> guardPaths = pruneRedundantCleanupPaths(cleanupPaths);
 			try (PreparedStatement guard = con.prepareStatement(
 					"SELECT starexec.assert_user_solver_storage_deletable(?,?)")) {
 				guard.setInt(1, userToDeleteId);
-				guard.setArray(2, con.createArrayOf("TEXT", cleanupPaths.toArray(new String[0])));
+				guard.setArray(2, con.createArrayOf("TEXT", guardPaths.toArray(new String[0])));
 				guard.execute();
 			}
 
@@ -1554,8 +1762,11 @@ public class Users {
 			// commit above returned. A failure here leaves files behind for a user
 			// who is genuinely gone - the safe direction - and is logged loudly so
 			// the paths remain discoverable.
-			Spaces.cleanProcessorFiles(processorFiles);
-			deleteUsersPrimitiveDirectories(userToDeleteId, preGatheredJobDirectories, preGatheredSolverIds, preGatheredBenchmarkIds);
+			if (asyncFilesystemCleanup) {
+				dispatchUserFilesystemCleanup(cleanupPlan);
+			} else {
+				executeUserFilesystemCleanup(cleanupPlan);
+			}
 
 			log.debug("Successfully deleted user with id=" + userToDeleteId + " and all associated data");
 			return true;
@@ -1719,261 +1930,95 @@ public class Users {
 		}
 	}
 
-	/**
-	 * Deletes ALL user-related data from the filesystem.
-	 * This includes: solvers, benchmarks, jobs, and ALL pictures (user, solver, and
-	 * benchmark).
-	 *
-	 * <p>Accepts pre-gathered identities so that filesystem cleanup works after the DB
-	 * cascade has removed the user's rows.</p>
-	 *
-	 * @param userId Id of user whose data is to be completely deleted.
-	 * @param jobDirectories Job directories checked before the DB cascade.
-	 * @param solverIds Ids of the user's solvers (pre-gathered before DB cascade).
-	 * @param benchmarkIds Ids of the user's benchmarks (pre-gathered before DB cascade).
-	 * @author Albert Giegerich, Andres Caicedo (comprehensive cleanup)
-	 */
-	private static void deleteUsersPrimitiveDirectories(int userId,
-			List<String> jobDirectories, List<Integer> solverIds, List<Integer> benchmarkIds) {
-		final String method = "deleteUsersPrimitiveDirectories";
-		log.info(method + ": Deleting ALL data for user with id=" + userId);
-
-		// Delete user's solver directory
-		deleteUsersSolverDirectory(userId);
-
-		// Delete user's benchmark directory
-		deleteUsersBenchmarkDirectory(userId);
-
-		// Delete only the job output directories checked before the cascade.
-		deleteUsersJobDirectories(userId, jobDirectories);
-
-		// Delete user's profile pictures
-		deleteUserPictures(userId);
-
-		// Delete pictures for all user's solvers (using pre-gathered IDs)
-		deleteUsersSolverPictures(userId, solverIds);
-
-		// Delete pictures for all user's benchmarks (using pre-gathered IDs)
-		deleteUsersBenchmarkPictures(userId, benchmarkIds);
-
-		log.info(method + ": Completed deletion of all data for user with id=" + userId);
+	static void dispatchUserFilesystemCleanup(UserFilesystemCleanupPlan plan) {
+		Runnable task = () -> executeUserFilesystemCleanup(plan);
+		try {
+			getOrCreateUserCleanupExecutor().execute(task);
+			log.info("dispatchUserFilesystemCleanup: Queued background filesystem cleanup for deleted user " + plan.userId);
+		} catch (RejectedExecutionException e) {
+			log.warn("dispatchUserFilesystemCleanup: Cleanup executor rejected task for deleted user "
+					+ plan.userId + "; running cleanup inline to avoid leaking paths", e);
+			executeUserFilesystemCleanup(plan);
+		}
 	}
 
-	/**
-	 * Deletes the given user's job output directories using prechecked paths.
-	 *
-	 * @param userId Id of user whose job directories are to be deleted.
-	 * @param jobDirectories Job paths captured and checked before the DB cascade.
-	 * @author Albert Giegerich
-	 */
-	private static void deleteUsersJobDirectories(int userId, List<String> jobDirectories) {
-		final String method = "deleteUsersJobDirectories";
-		log.entry(method);
-		if (jobDirectories == null || jobDirectories.isEmpty()) {
-			log.debug(method + ": No pre-gathered job directories for user " + userId);
+	static void executeUserFilesystemCleanup(UserFilesystemCleanupPlan plan) {
+		final String method = "executeUserFilesystemCleanup";
+		log.info(method + ": Deleting ALL data for user with id=" + plan.userId);
+
+		if (!plan.processorFiles.isEmpty()) {
+			try {
+				if (plan.processorRoot != null) {
+					Spaces.cleanProcessorFiles(plan.processorFiles, plan.processorRoot);
+				} else {
+					Spaces.cleanProcessorFiles(plan.processorFiles);
+				}
+			} catch (Throwable t) {
+				log.error(method + ": Failed cleaning processor files for user " + plan.userId
+						+ " (" + plan.processorFiles + ")", t);
+			}
+		}
+
+		safeDeleteDirectoryLogged(method, plan.userId, "solver directory", plan.solverDirectory);
+		safeDeleteDirectoryLogged(method, plan.userId, "benchmark directory", plan.benchmarkDirectory);
+
+		if (plan.jobDirectories.isEmpty()) {
+			log.debug(method + ": No pre-gathered job directories for user " + plan.userId);
+		} else {
+			for (String jobDirectory : plan.jobDirectories) {
+				safeDeleteDirectoryLogged(method, plan.userId, "job directory", jobDirectory);
+			}
+		}
+
+		deletePreResolvedPictures(method, plan.userId, "user", plan.userPictureFiles);
+		deletePreResolvedPictures(method, plan.userId, "solver", plan.solverPictureFiles);
+		deletePreResolvedPictures(method, plan.userId, "benchmark", plan.benchmarkPictureFiles);
+
+		log.info(method + ": Completed deletion of all data for user with id=" + plan.userId);
+	}
+
+	private static void safeDeleteDirectoryLogged(String method, int userId, String label, String directoryPath) {
+		if (directoryPath == null || directoryPath.isEmpty()) {
 			return;
 		}
-		for (String jobDirectory : jobDirectories) {
-			log.debug(method + ": Deleting job directory: " + jobDirectory);
-			Util.safeDeleteDirectory(jobDirectory);
-		}
-	}
-
-	/**
-	 * Deletes a user's solver directory in the data directory.
-	 *
-	 * @param userId Id of user whose solver directory is to be deleted.
-	 * @author Albert Giegerich
-	 */
-	private static void deleteUsersSolverDirectory(int userId) {
-		final String method = "deleteUsersSolverDirectory";
-		String pathToSolverDirectory = R.getSolverPath() + "/" + userId;
-		log.debug(method + ": Deleting solver directory: " + pathToSolverDirectory);
-		Util.safeDeleteDirectory(pathToSolverDirectory);
-	}
-
-	/**
-	 * Deletes a user's benchmark directory in the data directory.
-	 *
-	 * @param userId Id of user whose benchmark directory is to be deleted.
-	 * @author Albert Giegerich
-	 */
-	private static void deleteUsersBenchmarkDirectory(int userId) {
-		final String method = "deleteUsersBenchmarkDirectory";
-		String pathToBenchmarkDirectory = R.getBenchmarkPath() + "/" + userId;
-		log.debug(method + ": Deleting benchmark directory: " + pathToBenchmarkDirectory);
-		Util.safeDeleteDirectory(pathToBenchmarkDirectory);
-	}
-
-	/**
-	 * Deletes a user's profile pictures (original and thumbnail) from the pictures
-	 * directory.
-	 * User pictures are stored as:
-	 * - Original: /app/data/pictures/users/Pic{userId}_org.jpg
-	 * - Thumbnail: /app/data/pictures/users/Pic{userId}_thn.jpg
-	 *
-	 * @param userId Id of user whose pictures are to be deleted.
-	 * @author Andres Caicedo (Storage Leak Fix)
-	 */
-	private static void deleteUserPictures(int userId) {
-		final String method = "deleteUserPictures";
-		log.debug(method + ": Deleting pictures for user with id=" + userId);
-
-		String picturePath = R.getPicturePath();
-		long totalFreedSpace = 0;
-
-		// Delete original picture
-		String originalPicture = picturePath + java.io.File.separator + "users" +
-				java.io.File.separator + "Pic" + userId + "_org.jpg";
-		java.io.File originalFile = new java.io.File(originalPicture);
-		if (originalFile.exists()) {
-			long originalSize = originalFile.length();
-			if (originalFile.delete()) {
-				totalFreedSpace += originalSize;
-				log.info(method + ": Deleted original picture: " + originalPicture +
-						" (" + FileUtils.byteCountToDisplaySize(originalSize) + ")");
-			} else {
-				log.warn(method + ": Failed to delete original picture: " + originalPicture);
-			}
-		} else {
-			log.debug(method + ": No original picture found at: " + originalPicture);
-		}
-
-		// Delete thumbnail picture
-		String thumbnailPicture = picturePath + java.io.File.separator + "users" +
-				java.io.File.separator + "Pic" + userId + "_thn.jpg";
-		java.io.File thumbnailFile = new java.io.File(thumbnailPicture);
-		if (thumbnailFile.exists()) {
-			long thumbnailSize = thumbnailFile.length();
-			if (thumbnailFile.delete()) {
-				totalFreedSpace += thumbnailSize;
-				log.info(method + ": Deleted thumbnail picture: " + thumbnailPicture +
-						" (" + FileUtils.byteCountToDisplaySize(thumbnailSize) + ")");
-			} else {
-				log.warn(method + ": Failed to delete thumbnail picture: " + thumbnailPicture);
-			}
-		} else {
-			log.debug(method + ": No thumbnail picture found at: " + thumbnailPicture);
-		}
-
-		if (totalFreedSpace > 0) {
-			log.info(method + ": Total space freed from user pictures: " +
-					FileUtils.byteCountToDisplaySize(totalFreedSpace));
-		}
-	}
-
-	/**
-	 * Deletes profile pictures (original and thumbnail) for all solvers owned by
-	 * the user, using pre-gathered solver IDs.
-	 * Solver pictures are stored as:
-	 * - Original: /app/data/pictures/solvers/Pic{solverId}_org.jpg
-	 * - Thumbnail: /app/data/pictures/solvers/Pic{solverId}_thn.jpg
-	 *
-	 * @param userId Id of user whose solver pictures are to be deleted.
-	 * @param solverIds Pre-gathered solver IDs (collected before the DB cascade so
-	 *                  they are still reachable after user row deletion).
-	 * @author Andres Caicedo (Storage Leak Fix)
-	 */
-	private static void deleteUsersSolverPictures(int userId, List<Integer> solverIds) {
-		final String method = "deleteUsersSolverPictures";
-		long totalFreed = 0;
-
 		try {
-			if (solverIds == null || solverIds.isEmpty()) {
-				log.debug(method + ": No pre-gathered solver IDs for user " + userId);
-				return;
-			}
-
-			String picturePath = R.getPicturePath() + java.io.File.separator + "solvers";
-
-			for (int solverId : solverIds) {
-				// Delete original picture
-				java.io.File orgFile = new java.io.File(picturePath + java.io.File.separator +
-						"Pic" + solverId + "_org.jpg");
-				if (orgFile.exists()) {
-					long size = orgFile.length();
-					if (orgFile.delete()) {
-						totalFreed += size;
-						log.debug(method + ": Deleted solver picture: " + orgFile.getPath());
-					}
-				}
-
-				// Delete thumbnail
-				java.io.File thnFile = new java.io.File(picturePath + java.io.File.separator +
-						"Pic" + solverId + "_thn.jpg");
-				if (thnFile.exists()) {
-					long size = thnFile.length();
-					if (thnFile.delete()) {
-						totalFreed += size;
-						log.debug(method + ": Deleted solver thumbnail: " + thnFile.getPath());
-					}
-				}
-			}
-
-			if (totalFreed > 0) {
-				log.info(method + ": Freed " + FileUtils.byteCountToDisplaySize(totalFreed) +
-						" from solver pictures for user " + userId);
-			}
-		} catch (Exception e) {
-			log.error(method + ": Error deleting solver pictures for user " + userId, e);
+			log.debug(method + ": Deleting " + label + ": " + directoryPath);
+			Util.safeDeleteDirectory(directoryPath);
+		} catch (Throwable t) {
+			log.error(method + ": Failed deleting " + label + " for user " + userId + ": " + directoryPath, t);
 		}
 	}
 
-	/**
-	 * Deletes profile pictures (original and thumbnail) for all benchmarks owned by
-	 * the user, using pre-gathered benchmark IDs.
-	 * Benchmark pictures are stored as:
-	 * - Original: /app/data/pictures/benchmarks/Pic{benchmarkId}_org.jpg
-	 * - Thumbnail: /app/data/pictures/benchmarks/Pic{benchmarkId}_thn.jpg
-	 *
-	 * @param userId Id of user whose benchmark pictures are to be deleted.
-	 * @param benchmarkIds Pre-gathered benchmark IDs (collected before the DB
-	 *                     cascade so they are still reachable after user row
-	 *                     deletion).
-	 * @author Andres Caicedo (Storage Leak Fix)
-	 */
-	private static void deleteUsersBenchmarkPictures(int userId, List<Integer> benchmarkIds) {
-		final String method = "deleteUsersBenchmarkPictures";
+	private static void deletePreResolvedPictures(String method, int userId, String kind, List<String> picturePaths) {
+		if (picturePaths == null || picturePaths.isEmpty()) {
+			log.debug(method + ": No pre-gathered " + kind + " picture paths for user " + userId);
+			return;
+		}
 		long totalFreed = 0;
-
-		try {
-			if (benchmarkIds == null || benchmarkIds.isEmpty()) {
-				log.debug(method + ": No pre-gathered benchmark IDs for user " + userId);
-				return;
+		for (String picturePath : picturePaths) {
+			if (picturePath == null || picturePath.isEmpty()) {
+				continue;
 			}
-
-			String picturePath = R.getPicturePath() + java.io.File.separator + "benchmarks";
-
-			for (int benchId : benchmarkIds) {
-				// Delete original picture
-				java.io.File orgFile = new java.io.File(picturePath + java.io.File.separator +
-						"Pic" + benchId + "_org.jpg");
-				if (orgFile.exists()) {
-					long size = orgFile.length();
-					if (orgFile.delete()) {
+			try {
+				File pictureFile = new File(picturePath);
+				if (pictureFile.exists()) {
+					long size = pictureFile.length();
+					if (pictureFile.delete()) {
 						totalFreed += size;
-						log.debug(method + ": Deleted benchmark picture: " + orgFile.getPath());
+						log.debug(method + ": Deleted " + kind + " picture: " + picturePath);
+					} else {
+						log.warn(method + ": Failed to delete " + kind + " picture for user " + userId + ": " + picturePath);
 					}
+				} else {
+					log.debug(method + ": No " + kind + " picture found at: " + picturePath);
 				}
-
-				// Delete thumbnail
-				java.io.File thnFile = new java.io.File(picturePath + java.io.File.separator +
-						"Pic" + benchId + "_thn.jpg");
-				if (thnFile.exists()) {
-					long size = thnFile.length();
-					if (thnFile.delete()) {
-						totalFreed += size;
-						log.debug(method + ": Deleted benchmark thumbnail: " + thnFile.getPath());
-					}
-				}
+			} catch (Throwable t) {
+				log.error(method + ": Error deleting " + kind + " picture for user " + userId + ": " + picturePath, t);
 			}
-
-			if (totalFreed > 0) {
-				log.info(method + ": Freed " + FileUtils.byteCountToDisplaySize(totalFreed) +
-						" from benchmark pictures for user " + userId);
-			}
-		} catch (Exception e) {
-			log.error(method + ": Error deleting benchmark pictures for user " + userId, e);
+		}
+		if (totalFreed > 0) {
+			log.info(method + ": Freed " + FileUtils.byteCountToDisplaySize(totalFreed)
+					+ " from " + kind + " pictures for user " + userId);
 		}
 	}
 
