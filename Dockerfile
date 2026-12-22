@@ -352,9 +352,14 @@ RUN usermod -a -G starexec starexec1 && \
     chown starexec:starexec /var/lib/starexec/uploads-private && \
     chmod 0700 /var/lib/starexec/uploads-private
 
-# Security hardening - Update Tomcat server.xml
-# Sets connection limits to prevent resource exhaustion while allowing slow large uploads and clean error responses
-RUN sed -i 's/port="8080"/port="8080" maxThreads="200" minSpareThreads="10" disableUploadTimeout="false" connectionUploadTimeout="600000" maxSwallowSize="52428800"/' ${CATALINA_HOME}/conf/server.xml
+# Security hardening - Update Tomcat server.xml and bound Tomcat log retention
+# Sets connection limits to prevent resource exhaustion while allowing slow large uploads and clean error responses,
+# caps AccessLogValve retention at 14 days, and lowers JULI AsyncFileHandler retention from 90 to 30 days.
+RUN sed -i 's/port="8080"/port="8080" maxThreads="200" minSpareThreads="10" disableUploadTimeout="false" connectionUploadTimeout="600000" maxSwallowSize="52428800"/' ${CATALINA_HOME}/conf/server.xml && \
+    sed -i 's/className="org.apache.catalina.valves.AccessLogValve" directory="logs"/className="org.apache.catalina.valves.AccessLogValve" directory="logs" maxDays="14"/' ${CATALINA_HOME}/conf/server.xml && \
+    grep -q 'AccessLogValve.*maxDays="14"' ${CATALINA_HOME}/conf/server.xml && \
+    sed -i 's/\.maxDays = 90/.maxDays = 30/g' ${CATALINA_HOME}/conf/logging.properties && \
+    grep -q '\.maxDays = 30' ${CATALINA_HOME}/conf/logging.properties
 
 # Health check.
 # Uses the readiness endpoint rather than liveness: nothing here restarts on

@@ -165,6 +165,9 @@ uploads:
   stagingSizeLimit: "20Gi"
   scratchSizeLimit: "25Gi"
 
+app:
+  logLevel: "INFO"
+
 env:
   STAREXEC_EMAIL_SMTP: "mailgw.as.acorn.miami.edu"
   STAREXEC_EMAIL_PORT: "25"

@@ -37,6 +37,11 @@ class DockerfileRuntimeTests(unittest.TestCase):
         self.assertIn('connectionUploadTimeout="600000"', content)
         self.assertIn('maxSwallowSize="52428800"', content)
 
+    def test_tomcat_access_and_juli_logs_have_bounded_retention(self):
+        content = DOCKERFILE.read_text(encoding="utf-8")
+        self.assertIn('AccessLogValve" directory="logs" maxDays="14"', content)
+        self.assertIn('.maxDays = 30', content)
+
 
 if __name__ == "__main__":
     unittest.main()

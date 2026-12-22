@@ -1,6 +1,7 @@
 package org.starexec.test.unit.deploy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -10,11 +11,16 @@ import java.io.File;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.joran.JoranConfigurator;
+import ch.qos.logback.classic.util.LogbackMDCAdapter;
 import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.rolling.RollingFileAppender;
 import ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy;
@@ -43,10 +49,16 @@ public class ProductionLogFileTest {
     }
 
     private static LoggerContext configure(String logDir) throws Exception {
+        return configure(logDir, Map.of());
+    }
+
+    private static LoggerContext configure(String logDir, Map<String, String> properties) throws Exception {
         LoggerContext context = new LoggerContext();
+        context.setMDCAdapter(new LogbackMDCAdapter());
         if (logDir != null) {
             context.putProperty("STAREXEC_LOG_DIR", logDir);
         }
+        properties.forEach(context::putProperty);
         JoranConfigurator configurator = new JoranConfigurator();
         configurator.setContext(context);
         configurator.doConfigure(productionConfig());
@@ -106,5 +118,67 @@ public class ProductionLogFileTest {
         }
         assertTrue(text.contains("<totalSizeCap>"), "logback.xml must cap the total size of the archive");
         assertTrue(text.contains("<maxFileSize>"), "logback.xml must cap the size of each file");
+        assertTrue(text.contains("<fileNamePattern>${STAREXEC_LOG_FILE}.%d.%i.gz</fileNamePattern>"),
+                "rolled application log files must be gzip-compressed");
+    }
+
+    @Test
+    public void patternHasSingleDefinitionAndEmitsNoBlankLinesBetweenEvents() throws Exception {
+        String text;
+        try (InputStream in = productionConfig().openStream()) {
+            text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        int first = text.indexOf("name=\"APP_PATTERN\"");
+        assertTrue(first >= 0, "logback.xml must define APP_PATTERN");
+        assertEquals(-1, text.indexOf("name=\"APP_PATTERN\"", first + 1),
+                "APP_PATTERN must be defined once without duplicate overrides");
+        assertFalse(text.contains("%n%rEx%n"), "APP_PATTERN must not emit trailing blank lines");
+
+        File dir = newFolder(tmp, "lines");
+        LoggerContext context = configure(dir.getAbsolutePath());
+        try {
+            Logger logger = context.getLogger("org.starexec.test.lines");
+            logger.info("first event");
+            logger.info("second event");
+        } finally {
+            context.stop();
+        }
+        List<String> lines = Files.readAllLines(new File(dir, "starexec.log").toPath(), StandardCharsets.UTF_8);
+        assertEquals(2, lines.size(), "two log events must produce exactly two lines without blank separators: " + lines);
+    }
+
+    @Test
+    public void defaultLevelIsInfoAndSupportsRuntimeOverrideWithoutPipelineDebugFlood() throws Exception {
+        assumeTrue(System.getenv("LOG_LEVEL") == null,
+                "LOG_LEVEL is set in this environment and would override the default");
+        assumeTrue(System.getenv("STAREXEC_PIPELINE_LOG_LEVEL") == null,
+                "STAREXEC_PIPELINE_LOG_LEVEL is set in this environment");
+
+        LoggerContext defaultCtx = configure(newFolder(tmp, "default-level").getAbsolutePath());
+        try {
+            assertEquals(Level.INFO, defaultCtx.getLogger("org.starexec").getEffectiveLevel());
+            assertEquals(Level.INFO, defaultCtx.getLogger("org.starexec.data.to.pipelines.JoblineStage").getEffectiveLevel());
+        } finally {
+            defaultCtx.stop();
+        }
+
+        LoggerContext debugCtx = configure(
+                newFolder(tmp, "debug-level").getAbsolutePath(),
+                Map.of("LOG_LEVEL", "DEBUG"));
+        try {
+            assertEquals(Level.DEBUG, debugCtx.getLogger("org.starexec").getEffectiveLevel());
+            assertEquals(Level.INFO, debugCtx.getLogger("org.starexec.data.to.pipelines.JoblineStage").getEffectiveLevel());
+        } finally {
+            debugCtx.stop();
+        }
+
+        LoggerContext pipelineDebugCtx = configure(
+                newFolder(tmp, "pipeline-debug-level").getAbsolutePath(),
+                Map.of("LOG_LEVEL", "DEBUG", "STAREXEC_PIPELINE_LOG_LEVEL", "DEBUG"));
+        try {
+            assertEquals(Level.DEBUG, pipelineDebugCtx.getLogger("org.starexec.data.to.pipelines.JoblineStage").getEffectiveLevel());
+        } finally {
+            pipelineDebugCtx.stop();
+        }
     }
 }
