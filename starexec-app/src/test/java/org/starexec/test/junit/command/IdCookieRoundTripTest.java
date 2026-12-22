@@ -8,7 +8,7 @@ import org.starexec.command.HTMLParser;
 import org.starexec.constants.R;
 import org.starexec.util.Util;
 
-import javax.servlet.http.Cookie;
+import jakarta.servlet.http.Cookie;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;

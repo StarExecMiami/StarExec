@@ -14,7 +14,7 @@ import org.starexec.data.to.Permission;
 import org.starexec.data.to.User;
 import org.starexec.util.SessionUtil;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

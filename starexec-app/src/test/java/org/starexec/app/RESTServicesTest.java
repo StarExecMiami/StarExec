@@ -46,8 +46,8 @@ import org.starexec.util.SessionUtil;
 import org.starexec.util.Util;
 import org.starexec.util.Validator;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.ws.rs.Path;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.Path;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.sql.Timestamp;
@@ -789,11 +789,11 @@ public class RESTServicesTest {
 
 		HttpServletRequest req = Mockito.mock(HttpServletRequest.class);
 		byte[] body = "{\"attribute\":\"pairquota\",\"value\":\"250\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-		Mockito.when(req.getInputStream()).thenReturn(new javax.servlet.ServletInputStream() {
+		Mockito.when(req.getInputStream()).thenReturn(new jakarta.servlet.ServletInputStream() {
 			private int idx = 0;
 			@Override public boolean isFinished() { return idx >= body.length; }
 			@Override public boolean isReady() { return true; }
-			@Override public void setReadListener(javax.servlet.ReadListener readListener) {}
+			@Override public void setReadListener(jakarta.servlet.ReadListener readListener) {}
 			@Override public int read() { return idx < body.length ? (body[idx++] & 0xff) : -1; }
 		});
 

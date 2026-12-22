@@ -5,7 +5,7 @@ import org.starexec.app.Starexec;
 import org.starexec.servlets.EmailExecutorContextListener;
 import org.starexec.servlets.UploadJobWorker;
 
-import javax.servlet.annotation.WebListener;
+import jakarta.servlet.annotation.WebListener;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Document;

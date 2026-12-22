@@ -15,7 +15,7 @@ import org.starexec.data.security.GeneralSecurity;
 import org.starexec.data.to.UploadJob;
 import org.starexec.util.SessionUtil;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

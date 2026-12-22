@@ -32,7 +32,7 @@ import org.starexec.logger.StarLogger;
 import org.starexec.util.*;
 //import org.starexec.data.database.Common;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;

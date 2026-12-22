@@ -20,7 +20,7 @@ import org.starexec.data.to.Benchmark;
 import org.starexec.exceptions.RESTException;
 import org.starexec.util.SessionUtil;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

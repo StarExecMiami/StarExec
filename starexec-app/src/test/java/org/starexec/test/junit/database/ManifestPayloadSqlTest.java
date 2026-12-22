@@ -21,8 +21,8 @@ import org.starexec.data.to.pipelines.JoblineStage;
 import org.starexec.test.util.DatabaseTestSupport;
 import org.starexec.util.SessionUtil;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.ws.rs.core.Response;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.core.Response;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Connection;

@@ -2,7 +2,7 @@ package org.starexec.util;
 
 import org.apache.commons.io.IOUtils;
 
-import javax.servlet.http.Part;
+import jakarta.servlet.http.Part;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;

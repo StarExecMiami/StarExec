@@ -17,7 +17,7 @@ import org.starexec.data.to.Solver;
 import org.starexec.data.to.User;
 import org.starexec.util.SessionUtil;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.File;
 import java.nio.file.Files;

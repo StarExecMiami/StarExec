@@ -6,7 +6,7 @@ import org.starexec.data.to.Job;
 import org.starexec.exceptions.StarExecException;
 import org.starexec.logger.StarLogger;
 
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 

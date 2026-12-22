@@ -2,7 +2,7 @@ package org.starexec.servlets;
 
 import org.junit.jupiter.api.Test;
 
-import javax.servlet.annotation.MultipartConfig;
+import jakarta.servlet.annotation.MultipartConfig;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
