@@ -66,11 +66,11 @@ kubernetes:
   # ":latest", so an upgrade whose values omitted it silently reverted the reference.
   # Recording it here is what stops that from recurring.
   #
-  # sha256:63ae82d5... is the linux/amd64 manifest inside index sha256:b3b08512...,
-  # built from StarExec revision faccd0aac917a9ce54d68dabd2e664a49beaaf18.
+  # sha256:6e0bb12a... is the linux/amd64 manifest inside index sha256:3ab9196c...,
+  # built from StarExec revision b34aacc24 (PR #557, upgraded Bash GetComputerInfo).
   # Deliberately the platform manifest and not the index digest, because that is the form
   # the workers' side-load was validated against.
-  jobImage: ghcr.io/starexecmiami/starexec-job-runner@sha256:63ae82d539f7c26bc70f42036f968897fc110416043d2fedc8a917b828537cdd
+  jobImage: ghcr.io/starexecmiami/starexec-job-runner@sha256:6e0bb12a48a90d000450d4bcfdc441f65fbe86712c6de7a1ab6357983381119c
   jobImagePullPolicy: IfNotPresent
   jobServiceAccount: starexec-job
   # Dynamic concurrency for in-flight StarExec Kubernetes Jobs:
