@@ -1,163 +1,602 @@
-#!/bin/bash
-#==============================================================================
-# GetComputerInfo - Shell Version
+#!/usr/bin/env bash
+#--------------------------------------------------------------------------------------------------
+# GetComputerInfo - report hardware/OS information about the LOCAL Linux computer.
 #
-# Lightweight replacement for the Perl GetComputerInfo script.
-# Designed for containerized environments where we need minimal footprint.
+# Drop-in replacement for the old Perl GetComputerInfo, without ssh/rsh, ping, or
+# lookups of other hosts. Everything is read from /proc and uname, with fallbacks.
 #
-# This script outputs system information in a format compatible with
-# theorem provers and other solvers that expect StarExec system headers.
+# Requirements: Linux (/proc) and Bash 4.0+.
+# Note: In containers with CPU quotas (cgroups), /proc/cpuinfo and /proc/stat report
+#       host CPU topology and counters rather than cgroup-throttled quotas.
 #
-# Usage: GetComputerInfo [-s] [-p]
-#   -s  Silent mode (suppress DNS lookup errors)
-#   -p  Pretty print mode (no-op, for backward compatibility)
-#
-# Output format:
-#   % Computer   : hostname
-#   % Model      : CPU model
-#   % CPU        : speed
-#   % Memory     : total RAM
-#   % OS         : operating system info
-#==============================================================================
+# Usage: GetComputerInfo [-h|--help] [-p] [-d] [-a file] [-r] [-s]
+#                        [--no-lookup] [--lookup-timeout N]
+#                        [--cpu-limit N] [--wc-limit N] [--mem-limit X]
+#                        [--timestamp] [--prefix S]
+#                        ComputerName Field ...
+#   ComputerName       : THIS, the local host name (short or qualified), or localhost
+#                        (case-insensitive). Other hosts and ALL are rejected.
+#   -p                 : pretty print ("Name     : value" per line)
+#   -d                 : debug - show the output of each host name lookup on stderr
+#   -a file, -r, -s    : accepted for backward compatibility and ignored
+#   --no-lookup        : skip DNS/network FQDN lookups (still checks local /etc/hosts)
+#   --lookup-timeout N : per-command timeout in seconds for FQDN lookups (default: 2;
+#                        total network lookup budget is capped at 3 * N seconds)
+#   --cpu-limit N      : CPU time limit (integer), reported by the CPULimit field
+#   --wc-limit N       : wall clock limit (integer), reported by the WCLimit field
+#   --mem-limit X      : memory limit (real number), reported by the MemLimit field.
+#                        In MiB (optional "MiB" suffix), or in MB (10^6 bytes) if it
+#                        ends in "MB", e.g. 2456MB or 2048MiB.
+#                        (limit and timeout options also accept the --name=value form)
+#   --timestamp        : prefix each output line with a zero time stamp "0.00/0.00<TAB>"
+#   --prefix S         : prefix each output line with exactly the string S, with no
+#                        space added (after the time stamp, if there is one), e.g. '% '
+#   Fields             : Model CPUModel AllCPUs FreeCPUs RAMPerCPU TotalRAM FreeRAM
+#                        SwapUsed FreeSwap OS CPULimit WCLimit MemLimit DateTime, or ALL
+#                        (case-insensitive; repeated fields are reported once; unknown
+#                        fields report "NO INFORMATION")
+#--------------------------------------------------------------------------------------------------
+set -f
+export LC_ALL=C
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin${PATH:+:${PATH}}"
 
-# Safety mode: exit on error, undefined variables, and pipe failures
-set -euo pipefail
-#   % CPULimit   : (if STAREXEC_CPU_LIMIT set)
-#   % WCLimit    : (if STAREXEC_WALLCLOCK_LIMIT set)
-#   % MemLimit   : (if STAREXEC_MEM_LIMIT set)
-#
-#==============================================================================
+if (( BASH_VERSINFO[0] < 4 )); then
+    echo "ERROR: GetComputerInfo requires Bash 4.0 or newer" >&2
+    exit 1
+fi
 
-# Parse arguments
-SILENT=0
-PRETTY=0
-while getopts "sp" opt; do
-    case $opt in
-        s) SILENT=1 ;;
-        p) PRETTY=1 ;;
-        *) ;;
+AllFields=(Model CPUModel AllCPUs FreeCPUs RAMPerCPU TotalRAM FreeRAM SwapUsed FreeSwap OS
+           CPULimit WCLimit MemLimit DateTime)
+
+#--------------------------------------------------------------------------------------------------
+PrintUsage() {
+cat << 'EOF'
+
+    GetComputerInfo Options ComputerName RequiredFields...
+
+    Options are -h, --help         = Print this help and exit 0
+                -p                 = Pretty print
+                -d                 = Show how the fully qualified name was looked up (stderr)
+                -a file, -r, -s    = Ignored (kept for compatibility; -a requires a file argument)
+                --no-lookup        = Skip DNS/network FQDN lookups (still checks local /etc/hosts)
+                --lookup-timeout N = Timeout in seconds per lookup command (default: 2;
+                                     total lookup budget capped at 3 * N seconds)
+                --cpu-limit N      = CPU time limit (integer)
+                --wc-limit N       = Wall clock limit (integer)
+                --mem-limit X      = Memory limit (real number) in MiB (optional "MiB" suffix),
+                                     or in MB (10^6 bytes) if it ends in "MB" (e.g. 2456MB)
+                --timestamp        = Prefix each output line with "0.00/0.00<TAB>"
+                --prefix S         = Prefix each output line with exactly string S
+                                     (include a space if wanted, e.g. '% ')
+
+    ComputerName                   = THIS, localhost, or this computer's own name (case-insensitive)
+
+    Fields are  Model              = Computer model
+                CPUModel           = CPU model
+                AllCPUs            = CPU sockets, cores per socket and hyperthreading,
+                                     e.g. "2 CPUs, 32 cores per CPU, hyperthreading on"
+                FreeCPUs           = Idle CPUs (idle + iowait, 1-second sample)
+                RAMPerCPU          = RAM per CPU socket (MiB)
+                TotalRAM           = Total RAM (MiB)
+                FreeRAM            = Free RAM, not counting cache (MiB)
+                SwapUsed           = Swap space in use (MiB)
+                FreeSwap           = Free swap space (MiB)
+                OS                 = Operating system
+                CPULimit           = Value of --cpu-limit
+                WCLimit            = Value of --wc-limit
+                MemLimit           = Value of --mem-limit
+                DateTime           = Current date and time
+                ALL                = Expand to all fields above (repeats are reported once)
+EOF
+}
+
+Usage() {
+    local ExitCode="${1:-1}"
+    if (( ExitCode == 0 )); then
+        PrintUsage
+    else
+        PrintUsage >&2
+    fi
+    exit "$ExitCode"
+}
+
+#----Check and store the value of numeric options
+IntRE='^[0-9]+$'
+PosIntRE='^[1-9][0-9]*$'
+RealRE='^([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?(MB|MiB)?$'
+SetLimit() {
+    local Option="$1" Value="$2"
+    case "$Option" in
+        --cpu-limit|--wc-limit)
+            if [[ ! "$Value" =~ $IntRE ]]; then
+                echo "ERROR: $Option needs an integer argument, not '$Value'" >&2
+                Usage 1
+            fi
+            if [[ "$Option" == "--cpu-limit" ]]; then CPULimit="$Value"; else WCLimit="$Value"; fi
+            ;;
+        --mem-limit)
+            if [[ ! "$Value" =~ $RealRE ]]; then
+                echo "ERROR: $Option needs a real number argument, not '$Value'" >&2
+                Usage 1
+            fi
+            MemLimit="$Value"
+            ;;
+        --lookup-timeout)
+            if [[ ! "$Value" =~ $PosIntRE ]]; then
+                echo "ERROR: $Option needs a positive integer argument, not '$Value'" >&2
+                Usage 1
+            fi
+            LookupTimeout="$Value"
+            ;;
+    esac
+}
+
+#----Extract a valid FQDN matching this machine's short name (portable across gawk/mawk)
+ExtractFQDN() {
+    local Mode="$1"
+    awk -v mode="$Mode" -v s="$ShortName" '
+        function normalize(n) {
+            sub(/\.$/, "", n)
+            return n
+        }
+        function is_valid(n,    f) {
+            f = tolower(n)
+            return (f ~ /\./ &&
+                    f !~ /^localhost(\.|$)/ &&
+                    f !~ /\.localdomain$/ &&
+                    f !~ /^[0-9.]+$/ &&
+                    f !~ /[:#]/ &&
+                    index(f, short_prefix) == 1)
+        }
+        BEGIN { short_prefix = tolower(s) "." }
+        mode == "name" && tolower($0) ~ /^name:[ \t]+/ {
+            n = normalize($2)
+            if (is_valid(n)) { print n; exit }
+        }
+        mode == "ptr" && tolower($0) ~ /name = / {
+            n = normalize($NF)
+            if (is_valid(n)) { print n; exit }
+        }
+        mode == "hosts" {
+            sub(/#.*/, "")
+            for (i = 2; i <= NF; i++) {
+                n = normalize($i)
+                if (is_valid(n)) { print n; exit }
+            }
+        }
+        mode == "any" {
+            for (i = 1; i <= NF; i++) {
+                n = normalize($i)
+                if (is_valid(n)) { print n; exit }
+            }
+        }
+    '
+}
+
+#----Resolve FQDN strictly from local /etc/hosts (0 ms, no network or NSS calls)
+LookupEtcHosts() {
+    local Resolved=""
+    if [[ -r /etc/hosts ]]; then
+        Resolved=$(ExtractFQDN hosts < /etc/hosts)
+    fi
+    if (( Debug )); then
+        {
+            echo "DEBUG: ---- etc-hosts (/etc/hosts) ----"
+            echo "DEBUG: => '$Resolved'"
+        } >&2
+    fi
+    printf '%s' "$Resolved"
+}
+
+#----Parse options (combined flags like -pr are allowed, options may appear anywhere)
+PrettyPrint=0
+Debug=0
+NoLookup=0
+LookupTimeout=2
+CPULimit=""
+WCLimit=""
+MemLimit=""
+TimeStamp=""
+LinePrefix=""
+Args=()
+while (( $# > 0 )); do
+    case "$1" in
+        --)
+            shift
+            Args+=("$@")
+            break
+            ;;
+        --help)
+            Usage 0
+            ;;
+        --no-lookup)
+            NoLookup=1
+            shift
+            ;;
+        --cpu-limit|--wc-limit|--mem-limit|--lookup-timeout)
+            if (( $# < 2 )); then
+                echo "ERROR: $1 needs an argument" >&2
+                Usage 1
+            fi
+            SetLimit "$1" "$2"
+            shift 2
+            ;;
+        --cpu-limit=*|--wc-limit=*|--mem-limit=*|--lookup-timeout=*)
+            SetLimit "${1%%=*}" "${1#*=}"
+            shift
+            ;;
+        --timestamp)
+            TimeStamp=$'0.00/0.00\t'
+            shift
+            ;;
+        --prefix|--prefix=*)
+            if [[ "$1" == --prefix=* ]]; then
+                Value="${1#*=}"
+                shift
+            elif (( $# < 2 )); then
+                echo "ERROR: --prefix needs an argument" >&2
+                Usage 1
+            else
+                Value="$2"
+                shift 2
+            fi
+            LinePrefix="$Value"
+            ;;
+        --*)
+            echo "ERROR: Unknown option $1" >&2
+            Usage 1
+            ;;
+        -?*)
+            Opts="${1#-}"
+            shift
+            for (( i = 0; i < ${#Opts}; i++ )); do
+                Opt="${Opts:i:1}"
+                case "$Opt" in
+                    h)   Usage 0 ;;
+                    p)   PrettyPrint=1 ;;
+                    d)   Debug=1 ;;
+                    a)
+                        if (( i + 1 < ${#Opts} )); then
+                            # Attached file argument, e.g. -afile
+                            break
+                        elif (( $# < 1 )); then
+                            echo "ERROR: -a needs a file argument" >&2
+                            Usage 1
+                        else
+                            shift
+                        fi
+                        ;;
+                    r|s) ;;
+                    *)
+                        echo "ERROR: Unknown option -$Opt" >&2
+                        Usage 1
+                        ;;
+                esac
+            done
+            ;;
+        *)
+            Args+=("$1")
+            shift
+            ;;
     esac
 done
 
-# Detect container environment
-in_container() {
-    [ -f /.dockerenv ] || [ -f /run/.containerenv ] || [ -n "${container:-}" ]
-}
+if (( ${#Args[@]} < 1 )); then
+    echo "ERROR: Missing ComputerName and RequiredFields" >&2
+    Usage 1
+fi
+if (( ${#Args[@]} < 2 )); then
+    echo "ERROR: At least one field must be specified" >&2
+    Usage 1
+fi
 
-# Get hostname (try FQDN first)
-get_hostname() {
-    local host=""
-
-    # Try hostname -f first
-    host=$(hostname -f 2>/dev/null) || host=$(hostname 2>/dev/null) || host="unknown"
-
-    # If in container and got a short hash, try to get more info
-    if in_container && [ ${#host} -le 12 ]; then
-        # Container ID as hostname is fine
-        echo "$host (container)"
+Requested="${Args[0]}"
+#----Expand ALL and drop repeated fields (case-insensitive), keeping the first occurrence
+Fields=()
+declare -A SeenField=()
+for Arg in "${Args[@]:1}"; do
+    if [[ "${Arg,,}" == "all" ]]; then
+        Expanded=("${AllFields[@]}")
     else
-        echo "$host"
+        Expanded=("$Arg")
     fi
-}
-
-# Get CPU model
-get_cpu_model() {
-    if [ -f /proc/cpuinfo ]; then
-        grep -m1 "model name" /proc/cpuinfo 2>/dev/null | cut -d: -f2 | sed 's/^ *//' || echo "Unknown"
-    else
-        echo "Unknown"
-    fi
-}
-
-# Get CPU count
-get_cpu_count() {
-    if [ -f /proc/cpuinfo ]; then
-        grep -c "^processor" /proc/cpuinfo 2>/dev/null || echo "1"
-    else
-        echo "1"
-    fi
-}
-
-# Get CPU frequency
-get_cpu_freq() {
-    if [ -f /proc/cpuinfo ]; then
-        local mhz=$(grep -m1 "cpu MHz" /proc/cpuinfo 2>/dev/null | cut -d: -f2 | sed 's/^ *//')
-        if [ -n "$mhz" ]; then
-            # Convert to GHz with 2 decimal places
-            echo "$mhz" | awk '{printf "%.2f GHz", $1/1000}'
-        else
-            echo "Unknown"
+    for Field in "${Expanded[@]}"; do
+        if [[ -z "${SeenField[${Field,,}]+set}" ]]; then
+            SeenField[${Field,,}]=1
+            Fields+=("$Field")
         fi
-    else
-        echo "Unknown"
-    fi
-}
+    done
+done
 
-# Get total memory
-get_memory() {
-    if [ -f /proc/meminfo ]; then
-        local kb=$(grep "MemTotal" /proc/meminfo 2>/dev/null | awk '{print $2}')
-        if [ -n "$kb" ]; then
-            # Convert to MB
-            echo "$((kb / 1024)) MB"
-        else
-            echo "Unknown"
+#----Short name of this computer
+ShortName=$(hostname -s 2>/dev/null | head -n 1)
+if [[ -z "$ShortName" ]]; then ShortName=$(uname -n); fi
+ShortName="${ShortName%%.*}"
+
+#----The target must be this computer - there is no remote access (case-insensitive)
+RequestedLower="${Requested,,}"
+RequestedShort="${RequestedLower%%.*}"
+LowerShort="${ShortName,,}"
+if [[ "$RequestedLower" != "this" && "$RequestedLower" != "localhost" && \
+      "$RequestedShort" != "$LowerShort" ]]; then
+    echo "ERROR: Cannot get information about $Requested - only THIS computer is supported" >&2
+    exit 1
+fi
+
+#----Find a fully qualified name, trying one method after another until one works:
+#----  1. nslookup of the short name (uses the DNS search domains) - the "Name:" line
+#----  2. nslookup of each of this machine's IP addresses (reverse) - the "name =" line
+#----  3. hostname -f
+#----  4. getent hosts of the short name (/etc/hosts, DNS, NIS, ...)
+#----  5. host of the short name
+#----  6. hostname -A
+#----  7. local /etc/hosts fallback (also used directly when --no-lookup is set)
+#----A name is accepted for ALL methods only if it has a domain part, starts with
+#----"<short_name>.", and is not localhost/localhost.*, *.localdomain, or an IP.
+#----Network lookups are bounded per command by LookupTimeout and overall by 3 * LookupTimeout.
+FullName=""
+if (( ! NoLookup )); then
+    HasTimeout=0
+    if command -v timeout >/dev/null 2>&1; then
+        HasTimeout=1
+    fi
+
+    LookupStart=$SECONDS
+    LookupBudget=$(( LookupTimeout * 3 ))
+
+    IPs=()
+    if command -v hostname >/dev/null 2>&1; then
+        mapfile -t IPs < <(hostname -I 2>/dev/null | \
+            awk '{for (i = 1; i <= NF; i++) if ($i ~ /^[0-9.]+$/) print $i}')
+    fi
+    if (( ${#IPs[@]} == 0 )) && command -v getent >/dev/null 2>&1; then
+        Remaining=$(( LookupBudget - (SECONDS - LookupStart) ))
+        if (( Remaining > 0 )); then
+            CmdTimeout=$(( Remaining < LookupTimeout ? Remaining : LookupTimeout ))
+            if (( HasTimeout )); then
+                mapfile -t IPs < <(timeout "$CmdTimeout" getent hosts "$ShortName" 2>/dev/null | \
+                    awk '$1 ~ /^[0-9.]+$/ && $1 !~ /^127\./ {print $1}')
+            else
+                mapfile -t IPs < <(getent hosts "$ShortName" 2>/dev/null | \
+                    awk '$1 ~ /^[0-9.]+$/ && $1 !~ /^127\./ {print $1}')
+            fi
         fi
+    fi
+
+    for Method in nslookup nslookup-reverse hostname-f getent host hostname-A; do
+        if [[ -n "$FullName" ]]; then break; fi
+        Remaining=$(( LookupBudget - (SECONDS - LookupStart) ))
+        if (( Remaining <= 0 )); then
+            if (( Debug )); then
+                echo "DEBUG: ---- budget exhausted (${LookupBudget}s), stopping network lookups ----" >&2
+            fi
+            break
+        fi
+        CmdTimeout=$(( Remaining < LookupTimeout ? Remaining : LookupTimeout ))
+        TimeLimit=()
+        if (( HasTimeout )); then TimeLimit=(timeout "$CmdTimeout"); fi
+
+        Output=""
+        Mode=""
+        RC=0
+        case "$Method" in
+            nslookup)
+                command -v nslookup >/dev/null 2>&1 || continue
+                Output=$("${TimeLimit[@]}" nslookup "$ShortName" 2>&1)
+                Mode="name"
+                ;;
+            nslookup-reverse)
+                command -v nslookup >/dev/null 2>&1 || continue
+                (( ${#IPs[@]} > 0 )) || continue
+                for IP in "${IPs[@]}"; do
+                    Remaining=$(( LookupBudget - (SECONDS - LookupStart) ))
+                    if (( Remaining <= 0 )); then break; fi
+                    CmdTimeout=$(( Remaining < LookupTimeout ? Remaining : LookupTimeout ))
+                    TimeLimit=()
+                    if (( HasTimeout )); then TimeLimit=(timeout "$CmdTimeout"); fi
+                    IPOut=$("${TimeLimit[@]}" nslookup "$IP" 2>&1)
+                    RC=$?
+                    Output+="${IPOut}"$'\n'
+                    FullName=$(printf '%s\n' "$IPOut" | ExtractFQDN ptr)
+                    if [[ -n "$FullName" ]]; then break; fi
+                    if (( RC == 124 )); then
+                        if (( Debug )); then
+                            echo "DEBUG: | reverse lookup timed out on $IP; skipping remaining IPs" >&2
+                        fi
+                        break
+                    fi
+                done
+                ;;
+            hostname-f)
+                command -v hostname >/dev/null 2>&1 || continue
+                Output=$("${TimeLimit[@]}" hostname -f 2>&1)
+                Mode="any"
+                ;;
+            getent)
+                command -v getent >/dev/null 2>&1 || continue
+                Output=$("${TimeLimit[@]}" getent hosts "$ShortName" 2>&1)
+                Mode="any"
+                ;;
+            host)
+                command -v host >/dev/null 2>&1 || continue
+                Output=$("${TimeLimit[@]}" host "$ShortName" 2>&1)
+                Mode="any"
+                ;;
+            hostname-A)
+                command -v hostname >/dev/null 2>&1 || continue
+                Output=$("${TimeLimit[@]}" hostname -A 2>&1)
+                Mode="any"
+                ;;
+        esac
+        if [[ -n "$Mode" ]]; then
+            FullName=$(printf '%s\n' "$Output" | ExtractFQDN "$Mode")
+        fi
+        if (( Debug )); then
+            {
+                echo "DEBUG: ---- $Method ----"
+                printf '%s\n' "$Output" | sed 's/^/DEBUG: | /'
+                echo "DEBUG: => '$FullName'"
+            } >&2
+        fi
+    done
+fi
+
+#----Local /etc/hosts lookup (used both with --no-lookup and as zero-cost fallback)
+if [[ -z "$FullName" ]]; then
+    FullName=$(LookupEtcHosts)
+fi
+
+#----Otherwise fall back to the name given (for THIS/localhost, the name from hostname)
+if [[ -z "$FullName" ]]; then
+    if [[ "$RequestedLower" == "this" || "$RequestedLower" == "localhost" ]]; then
+        FullName=$(hostname 2>/dev/null | head -n 1)
+        if [[ -z "$FullName" ]]; then FullName=$(uname -n); fi
     else
-        echo "Unknown"
+        FullName="$Requested"
     fi
-}
+fi
 
-# Get OS info
-get_os() {
-    if [ -f /etc/os-release ]; then
-        . /etc/os-release 2>/dev/null
-        echo "${PRETTY_NAME:-Linux}"
-    elif [ -f /etc/alpine-release ]; then
-        echo "Alpine Linux $(cat /etc/alpine-release)"
+#----Model (same as the old "uname -mp")
+Model=$(uname -m -p)
+
+#----CPU model and logical CPU count from /proc/cpuinfo, with lscpu/nproc fallbacks
+LogicalCPUs=$(awk '/^processor[ \t]*:/ {n++} END {print n+0}' /proc/cpuinfo 2>/dev/null)
+CPUModel=$(awk '/^model name[^:]*:/ {sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit}' \
+    /proc/cpuinfo 2>/dev/null)
+if [[ -z "$CPUModel" ]]; then
+    CPUModel=$(lscpu 2>/dev/null | \
+        awk '/^Model name[^:]*:/ {sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit}')
+fi
+if [[ -z "$CPUModel" ]]; then CPUModel="Unknown"; fi
+if [[ -z "$LogicalCPUs" || "$LogicalCPUs" == "0" ]]; then
+    LogicalCPUs=$(nproc --all 2>/dev/null | head -n 1)
+fi
+if [[ ! "$LogicalCPUs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: Cannot determine the number of CPUs" >&2
+    exit 1
+fi
+
+#----Sockets (CPU chips) and physical cores per socket. Counted from the distinct
+#----"physical id" values and distinct (physical id, core id) pairs in /proc/cpuinfo,
+#----then lscpu, and if neither has topology information, 1 socket with one core per
+#----logical CPU. Hyperthreading is on if there are more logical CPUs than physical cores.
+read -r Sockets PhysCores < <(awk -F: '
+    /^physical id/ {p = $2 + 0; if (!(p in S)) {S[p] = 1; ns++}}
+    /^core id/     {k = p SUBSEP ($2 + 0); if (!(k in C)) {C[k] = 1; nc++}}
+    /^processor/   {p = 0}
+    END {print ns + 0, nc + 0}' /proc/cpuinfo 2>/dev/null)
+if [[ ! "$Sockets" =~ ^[1-9][0-9]*$ || ! "$PhysCores" =~ ^[1-9][0-9]*$ ]]; then
+    read -r Sockets CoresPerSocket < <(lscpu 2>/dev/null | awk -F: '
+        /^Socket\(s\)/          {s = $2 + 0}
+        /^Core\(s\) per socket/ {c = $2 + 0}
+        END {print s + 0, c + 0}')
+    PhysCores=$(( Sockets * CoresPerSocket ))
+fi
+if [[ ! "$Sockets" =~ ^[1-9][0-9]*$ ]] || (( PhysCores < 1 )); then
+    Sockets=1
+    PhysCores=$LogicalCPUs
+fi
+CoresPerSocket=$(( PhysCores / Sockets ))
+if (( LogicalCPUs > PhysCores )); then HyperThreading="on"; else HyperThreading="off"; fi
+if (( Sockets == 1 )); then SocketWord="CPU"; else SocketWord="CPUs"; fi
+if (( CoresPerSocket == 1 )); then CoreWord="core"; else CoreWord="cores"; fi
+AllCPUs="$Sockets $SocketWord, $CoresPerSocket $CoreWord per CPU, hyperthreading $HyperThreading"
+
+#----Memory in MiB from /proc/meminfo ("kB" there means KiB).
+#----FreeRAM is MemFree, i.e. RAM not used for anything, so page cache and other
+#----reclaimable memory are not counted as free. SwapUsed subtracts in KiB before
+#----converting to MiB.
+read -r -a Mem < <(awk '
+    /^MemTotal:/     { t  = $2 + 0 }
+    /^MemFree:/      { mf = $2 + 0 }
+    /^SwapTotal:/    { st = $2 + 0 }
+    /^SwapFree:/     { sf = $2 + 0 }
+    END {
+        su = (st > sf) ? (st - sf) : 0
+        print int(t / 1024), int(mf / 1024), int(su / 1024), int(sf / 1024)
+    }' /proc/meminfo 2>/dev/null)
+if (( ${#Mem[@]} != 4 )) || [[ "${Mem[0]}" == "0" ]]; then
+    echo "ERROR: Cannot read memory information from /proc/meminfo" >&2
+    exit 1
+fi
+TotalRAM="${Mem[0]}MiB"
+FreeRAM="${Mem[1]}MiB"
+SwapUsed="${Mem[2]}MiB"
+FreeSwap="${Mem[3]}MiB"
+RAMPerCPU=$(awk -v t="${Mem[0]}" -v c="$Sockets" 'BEGIN {printf("%dMiB", int(t / c + 0.5))}')
+
+#----Memory limit rounded to whole MiB. A value ending in "MB" is in units of 10^6 bytes,
+#----so it is converted (1 MB = 10^6/2^20 MiB), otherwise it is already in MiB.
+if [[ -n "$MemLimit" ]]; then
+    MemFactor=1
+    if [[ "$MemLimit" == *MB ]]; then MemFactor=0.95367431640625; fi
+    MemLimit="${MemLimit%MB}"
+    MemLimit="${MemLimit%MiB}"
+    MemLimit=$(awk -v m="$MemLimit" -v f="$MemFactor" 'BEGIN {printf("%dMiB", int(m * f + 0.5))}')
+fi
+
+#----Operating system
+OS=$(uname -s -r)
+
+#----Current date and time, e.g. "Tue Nov  3 17:43:12 UTC 2026"
+DateTime=$(date '+%a %b %e %H:%M:%S %Z %Y')
+
+#----Idle CPUs, only measured if asked for because it takes a second.
+#----Counts idle ($5) + iowait ($6) as idle time and formats to 2 decimal places.
+FreeCPUs=""
+for Field in "${Fields[@]}"; do
+    if [[ "${Field,,}" == "freecpus" ]]; then
+        if [[ ! -r /proc/stat ]]; then
+            echo "ERROR: Cannot read CPU statistics from /proc/stat" >&2
+            exit 1
+        fi
+        read -r -a Stat1 < <(awk '/^cpu / {print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6; exit}' /proc/stat)
+        sleep 1
+        read -r -a Stat2 < <(awk '/^cpu / {print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6; exit}' /proc/stat)
+        FreeCPUs=$(awk -v t1="${Stat1[0]}" -v i1="${Stat1[1]}" \
+                       -v t2="${Stat2[0]}" -v i2="${Stat2[1]}" -v c="$LogicalCPUs" \
+            'BEGIN {
+                dt = t2 - t1
+                if (dt <= 0) { printf("%.2f\n", c); exit }
+                idle = (i2 - i1) / dt
+                if (idle < 0) idle = 0
+                if (idle > 1) idle = 1
+                printf("%.2f\n", c * idle)
+            }')
+        break
+    fi
+done
+
+#----Print it out
+if (( PrettyPrint )); then
+    printf '%s%s%-8s : %s\n' "$TimeStamp" "$LinePrefix" "Computer" "$FullName"
+else
+    printf '%s%s%-20s => ' "$TimeStamp" "$LinePrefix" "$FullName"
+fi
+for Field in "${Fields[@]}"; do
+    Value="NO INFORMATION"
+    Label="$Field"
+    case "${Field,,}" in
+        model)     Value="$Model"; Label="Model" ;;
+        cpumodel)  Value="$CPUModel"; Label="CPU" ;;
+        allcpus)   Value="$AllCPUs"; Label="AllCPUs" ;;
+        freecpus)  Value="$FreeCPUs"; Label="FreeCPUs" ;;
+        rampercpu) Value="$RAMPerCPU"; Label="Memory" ;;
+        totalram)  Value="$TotalRAM"; Label="TotalRAM" ;;
+        freeram)   Value="$FreeRAM"; Label="FreeRAM" ;;
+        swapused)  Value="$SwapUsed"; Label="SwapUsed" ;;
+        freeswap)  Value="$FreeSwap"; Label="FreeSwap" ;;
+        os)        Value="$OS"; Label="OS" ;;
+        cpulimit)  Value="${CPULimit:-0}"; Label="CPULimit" ;;
+        wclimit)   Value="${WCLimit:-0}"; Label="WCLimit" ;;
+        memlimit)  Value="${MemLimit:-0MiB}"; Label="MemLimit" ;;
+        datetime)  Value="$DateTime"; Label="DateTime" ;;
+    esac
+    if (( PrettyPrint )); then
+        printf '%s%s%-8s : %s\n' "$TimeStamp" "$LinePrefix" "$Label" "$Value"
     else
-        uname -sr 2>/dev/null || echo "Linux"
+        printf '%s; ' "$Value"
     fi
-}
-
-# Get kernel version
-get_kernel() {
-    uname -r 2>/dev/null || echo "Unknown"
-}
-
-# Output system information
-output_info() {
-    local hostname=$(get_hostname)
-    local cpu_model=$(get_cpu_model)
-    local cpu_count=$(get_cpu_count)
-    local cpu_freq=$(get_cpu_freq)
-    local memory=$(get_memory)
-    local os=$(get_os)
-    local kernel=$(get_kernel)
-
-    echo "% Computer   : $hostname"
-    echo "% Model      : $cpu_model"
-    echo "% CPU        : ${cpu_count}x @ ${cpu_freq}"
-    echo "% Memory     : $memory"
-    echo "% OS         : $os"
-    echo "% Kernel     : $kernel"
-
-    # Include StarExec limits if set
-    if [ -n "${STAREXEC_CPU_LIMIT:-}" ]; then
-        echo "% CPULimit   : ${STAREXEC_CPU_LIMIT}"
-    fi
-    if [ -n "${STAREXEC_WALLCLOCK_LIMIT:-}" ]; then
-        echo "% WCLimit    : ${STAREXEC_WALLCLOCK_LIMIT}"
-    fi
-    if [ -n "${STAREXEC_MEM_LIMIT:-}" ]; then
-        echo "% MemLimit   : ${STAREXEC_MEM_LIMIT}MB"
-    fi
-
-    # Mark container environment
-    if in_container; then
-        echo "% Container  : yes"
-    fi
-}
-
-# Main
-output_info
+done
+if (( ! PrettyPrint )); then printf '\n'; fi
+exit 0
