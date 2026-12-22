@@ -485,6 +485,7 @@
 				<h2>Delete User</h2>
 				<p class="warning">This action cannot be undone.</p>
 				<button id="deleteUser" type="button" class="btn btn-secondary">Delete User</button>
+				<p id="deleteUserStatus" class="hidden" role="status" aria-live="polite" aria-atomic="true"></p>
 			</section>
 		</c:if>
 

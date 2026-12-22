@@ -20,6 +20,11 @@ function setup(parseResult) {
       const listeners = {};
       elements.set(selector, {
         value: '',
+        textContent: selector === '#deleteUser' ? 'Delete User' : '',
+        props: {},
+        attrs: {},
+        classes: new Set(selector === '#deleteUserStatus' ? ['hidden'] : []),
+        visible: selector !== '#deleteUserStatus',
         listeners,
         ready(fn) { readyCallback = fn; },
         click(fn) {
@@ -36,7 +41,16 @@ function setup(parseResult) {
           this.value = v;
           return this;
         },
-        attr() { return ''; },
+        text(v) {
+          if (arguments.length === 0) return this.textContent;
+          this.textContent = v;
+          return this;
+        },
+        attr(k, v) {
+          if (arguments.length === 1) return this.attrs[k] || '';
+          this.attrs[k] = v;
+          return this;
+        },
         find() { return this; },
         each() { return this; },
         data() { return 42; },
@@ -44,11 +58,21 @@ function setup(parseResult) {
         dataTable() { return this; },
         validate() { return this; },
         submit() { return this; },
-        hide() { return this; },
-        show() { return this; },
-        prop() { return this; },
+        hide() { this.visible = false; return this; },
+        show() { this.visible = true; return this; },
+        addClass(c) { this.classes.add(c); return this; },
+        removeClass(c) { this.classes.delete(c); return this; },
+        prop(k, v) {
+          if (arguments.length === 1) return this.props[k];
+          this.props[k] = v;
+          return this;
+        },
         children() { return this; },
         dialog(opts) {
+          if (opts === 'close') {
+            this.dialogClosed = true;
+            return this;
+          }
           this.dialogOptions = opts;
           return this;
         },
@@ -137,11 +161,90 @@ test('sendDeleteUserRequest redirects only when parseReturnCode indicates succes
 });
 
 test('sendDeleteUserRequest reports internal error and does not redirect when request fails', () => {
-  const { context, posts, redirects, errors } = setup(true);
+  const { context, posts, redirects, errors, el } = setup(true);
   context.sendDeleteUserRequest(50);
+  assert.equal(el('#deleteUser').props.disabled, true);
+  assert.equal(el('#deleteUser').textContent, 'Deleting User...');
+  assert.equal(el('#deleteUserStatus').visible, true);
+  assert.equal(el('#deleteUserStatus').classes.has('hidden'), false);
   posts[0].reject();
   assert.deepEqual(redirects, []);
   assert.deepEqual(errors, [['error', 'Internal error deleting user', 5000]]);
+  assert.equal(el('#deleteUser').props.disabled, false);
+  assert.equal(el('#deleteUser').textContent, 'Delete User');
+  assert.equal(el('#deleteUserStatus').visible, false);
+  assert.equal(el('#deleteUserStatus').classes.has('hidden'), true);
+});
+
+test('sendDeleteUserRequest disables button, blocks duplicate submits, and keeps disabled on success', () => {
+  const { context, posts, redirects, el, initReady } = setup(code => Boolean(code && code.success));
+  initReady();
+
+  el('#deleteUser').click();
+  const dialog = el('#dialog-confirm-delete');
+  assert.ok(dialog.dialogOptions && dialog.dialogOptions.buttons && dialog.dialogOptions.buttons.yes);
+
+  // Confirm once -> sends request and disables controls
+  dialog.dialogOptions.buttons.yes.call(dialog);
+  assert.equal(posts.length, 1);
+  assert.equal(el('#deleteUser').props.disabled, true);
+  assert.equal(el('#deleteUser').attrs['aria-busy'], 'true');
+  assert.equal(el('#deleteUser').textContent, 'Deleting User...');
+  assert.equal(el('#deleteUserStatus').visible, true);
+
+  // Rapid duplicate clicks on confirm button, #deleteUser, or direct call must be ignored
+  dialog.dialogOptions.buttons.yes.call(dialog);
+  el('#deleteUser').click();
+  context.sendDeleteUserRequest(42);
+  assert.equal(posts.length, 1);
+
+  // On success: keep disabled during redirect
+  posts[0].callback({ success: true, message: 'The user has been successfully deleted.' });
+  assert.deepEqual(redirects, ['/starexec/']);
+  assert.equal(el('#deleteUser').props.disabled, true);
+});
+
+test('sendDeleteUserRequest restores button and hides status when server returns success=false', () => {
+  const { context, posts, redirects, el } = setup(code => Boolean(code && code.success));
+  context.sendDeleteUserRequest(44);
+  assert.equal(el('#deleteUser').props.disabled, true);
+  assert.equal(el('#deleteUserStatus').visible, true);
+
+  posts[0].callback({ success: false, message: 'Cannot delete this user yet.' });
+  assert.deepEqual(redirects, []);
+  assert.equal(el('#deleteUser').props.disabled, false);
+  assert.equal(el('#deleteUser').attrs['aria-busy'], 'false');
+  assert.equal(el('#deleteUser').textContent, 'Delete User');
+  assert.equal(el('#deleteUserStatus').visible, false);
+  assert.equal(el('#deleteUserStatus').classes.has('hidden'), true);
+
+  // Can retry after failure
+  context.sendDeleteUserRequest(44);
+  assert.equal(posts.length, 2);
+});
+
+test('sendDeleteUserRequest shows reload guidance on HTTP 504 or request timeout', () => {
+  const on504 = setup(true);
+  on504.context.sendDeleteUserRequest(51);
+  on504.posts[0].reject({ status: 504 }, 'error', 'Gateway Timeout');
+  assert.deepEqual(on504.redirects, []);
+  assert.equal(on504.el('#deleteUser').props.disabled, false);
+  assert.equal(on504.el('#deleteUserStatus').visible, false);
+  assert.equal(on504.errors.length, 1);
+  assert.equal(on504.errors[0][0], 'error');
+  assert.match(on504.errors[0][1], /timed out/i);
+  assert.match(on504.errors[0][1], /reload/i);
+
+  const onTimeout = setup(true);
+  onTimeout.context.sendDeleteUserRequest(52);
+  onTimeout.posts[0].reject({ status: 0 }, 'timeout', 'timeout');
+  assert.deepEqual(onTimeout.redirects, []);
+  assert.equal(onTimeout.el('#deleteUser').props.disabled, false);
+  assert.equal(onTimeout.el('#deleteUserStatus').visible, false);
+  assert.equal(onTimeout.errors.length, 1);
+  assert.equal(onTimeout.errors[0][0], 'error');
+  assert.match(onTimeout.errors[0][1], /timed out/i);
+  assert.match(onTimeout.errors[0][1], /reload/i);
 });
 
 test('#saveProfile validates via parseReturnCode, never hardcodes success toast, and handles failure', () => {
