@@ -55,6 +55,8 @@ uploads:
 # EmbeddedFlywayLauncher can finish long migrations (e.g. V0140/V0141).
 # Default budget: 15s + (60 - 1) * 10s = 605s (> 10 minutes).
 app:
+  # Application log level passed as LOG_LEVEL to logback.xml (override to DEBUG during incidents).
+  logLevel: "INFO"
   # Give Starexec.contextDestroyed() (up to 30s) and KubernetesNativeBackend.destroyIf()
   # room to drain terminal jobs before SIGKILL.
   terminationGracePeriodSeconds: 90

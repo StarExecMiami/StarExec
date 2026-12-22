@@ -359,8 +359,10 @@ spec:
               value: "{{ .Values.backend.local.gracefulShutdownSeconds }}"
             - name: FLYWAY_BASELINE_ON_MIGRATE
               value: "true"
+{{- if not (and .Values.env (hasKey .Values.env "LOG_LEVEL")) }}
             - name: LOG_LEVEL
-              value: "DEBUG"
+              value: {{ if and .Values.app (hasKey .Values.app "logLevel") }}{{ .Values.app.logLevel | quote }}{{ else }}"INFO"{{ end }}
+{{- end }}
             - name: STAREXEC_URL_PREFIX
               value: {{ .Values.web.urlPrefix | quote }}
             - name: STAREXEC_WEB_ADDRESS

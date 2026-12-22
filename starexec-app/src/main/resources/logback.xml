@@ -3,9 +3,8 @@
 
   <!-- Emit internal Logback status messages to console (helps verify pattern parsing) -->
   <statusListener class="ch.qos.logback.core.status.OnConsoleStatusListener"/>
-  <!-- Pattern: one line per event; short exception (root cause) on next line if present -->
-  <property name="APP_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{40} - %msg%n%ex{short}"/>
-  <property name="APP_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{40} - %msg%n%rEx%n"/>
+  <!-- Pattern: one line per event; exception stack trace (when present) follows with no blank separator line -->
+  <property name="APP_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{40} - %msg%n%rEx"/>
 
   <!-- The image sets STAREXEC_LOG_DIR=/var/log/starexec and creates that directory for the
        starexec user, and the documentation points operators there. Resolved at runtime, so a
@@ -14,8 +13,7 @@
        the file was never written and every start logged a FileNotFoundException. -->
   <property scope="context" name="STAREXEC_LOG_FILE" value="${STAREXEC_LOG_DIR:-/var/log/starexec}/starexec.log"/>
 
-  <!-- Bounded by size as well as age: the file sits in the container's writable layer, and
-       org.starexec logs at DEBUG below, so a day-only rotation had no ceiling on disk use. -->
+  <!-- Bounded by size as well as age with automatic gzip compression on rollover. -->
   <appender name="STAREXEC" class="ch.qos.logback.core.rolling.RollingFileAppender">
     <Append>true</Append>
     <File>${STAREXEC_LOG_FILE}</File>
@@ -23,10 +21,10 @@
       <pattern>${APP_PATTERN}</pattern>
     </encoder>
     <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-      <fileNamePattern>${STAREXEC_LOG_FILE}.%d.%i</fileNamePattern>
-      <maxFileSize>100MB</maxFileSize>
+      <fileNamePattern>${STAREXEC_LOG_FILE}.%d.%i.gz</fileNamePattern>
+      <maxFileSize>50MB</maxFileSize>
       <maxHistory>14</maxHistory>
-      <totalSizeCap>1GB</totalSizeCap>
+      <totalSizeCap>512MB</totalSizeCap>
     </rollingPolicy>
   </appender>
 
@@ -40,15 +38,18 @@
   <logger name="org.hibernate" level="WARN"/>
   <logger name="org.springframework" level="INFO"/>
 
-  <!-- Force app internal logging to DEBUG for richer diagnostics -->
-  <logger name="org.starexec" level="DEBUG" additivity="true"/>
+  <!-- Application log level defaults to INFO; override via LOG_LEVEL (e.g. DEBUG) during incidents -->
+  <logger name="org.starexec" level="${LOG_LEVEL:-INFO}" additivity="true"/>
+
+  <!-- Guard against per-stage DEBUG floods even if LOG_LEVEL=DEBUG is temporarily enabled -->
+  <logger name="org.starexec.data.to.pipelines.JoblineStage" level="${STAREXEC_PIPELINE_LOG_LEVEL:-INFO}"/>
 
   <!-- Suppress excessive per-request DEBUG noise from session/auth plumbing -->
   <logger name="org.starexec.app.SessionFilter" level="INFO"/>
   <logger name="org.starexec.util.SessionUtil" level="INFO"/>
   <logger name="org.starexec.data.database.Permissions" level="INFO"/>
 
-  <root level="@LOGGING_LEVEL@">
+  <root level="${LOG_LEVEL:-@LOGGING_LEVEL@}">
     <appender-ref ref="STAREXEC"/>
     <appender-ref ref="CONSOLE"/>
   </root>
