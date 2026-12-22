@@ -295,6 +295,79 @@ class UserSolverStorageDeletionSqlTest extends Common {
         }
     }
 
+    @Test void largeCandidatePathSetStillDetectsForeignOverlapQuickly() throws Exception {
+        otherUser = newUser();
+        // Insert 200 foreign solvers to exercise the Hash Semi Join path against a large candidate array.
+        try (PreparedStatement ins = connection.prepareStatement(
+                "INSERT INTO starexec.solvers(user_id,name,uploaded,path,disk_size,build_status) VALUES (?,?,now(),?,1,0)")) {
+            for (int i = 0; i < 200; i++) {
+                ins.setInt(1, otherUser);
+                ins.setString(2, "scale-solver-" + i);
+                ins.setString(3, files.resolve("foreign-pool/" + otherUser + "/s" + i).toString());
+                ins.addBatch();
+            }
+            ins.executeBatch();
+        }
+        String[] manyCandidates = new String[2000];
+        for (int i = 0; i < manyCandidates.length - 1; i++) {
+            manyCandidates[i] = files.resolve("pictures/benchmarks/Pic" + i + "_org.jpg").toString();
+        }
+        manyCandidates[manyCandidates.length - 1] = files.resolve("solvers/" + user).toString();
+
+        try (PreparedStatement guard = connection.prepareStatement(
+                "SELECT starexec.assert_user_solver_storage_deletable(?,?)")) {
+            guard.setInt(1, user);
+            guard.setArray(2, connection.createArrayOf("TEXT", manyCandidates));
+            guard.execute();
+        }
+
+        // Now add a candidate root that overlaps one of the foreign solvers and verify it is blocked with 55006.
+        manyCandidates[manyCandidates.length - 1] = files.resolve("foreign-pool/" + otherUser).toString();
+        SQLException blocked = assertThrows(SQLException.class, () -> {
+            try (PreparedStatement guard = connection.prepareStatement(
+                    "SELECT starexec.assert_user_solver_storage_deletable(?,?)")) {
+                guard.setInt(1, user);
+                guard.setArray(2, connection.createArrayOf("TEXT", manyCandidates));
+                guard.execute();
+            }
+        });
+        assertEquals("55006", blocked.getSQLState());
+    }
+
+    @Test void asyncCleanupDeletesPreResolvedFilesAfterSynchronousCommit() throws Exception {
+        Path ownedJob = Files.createDirectories(files.resolve("jobs/" + job));
+        Files.writeString(ownedJob.resolve("output"), "owned output");
+        Path benchDir = Files.createDirectories(files.resolve("benchmarks/" + user));
+        Files.writeString(benchDir.resolve("b.smt2"), "bench");
+        Path userPic = Files.createDirectories(files.resolve("pictures/users")).resolve("Pic" + user + "_org.jpg");
+        Files.writeString(userPic, "img");
+
+        boolean deleted;
+        try (var roots = mockStatic(R.class, CALLS_REAL_METHODS);
+             var jobs = mockStatic(Jobs.class, call -> {
+                 if (call.getMethod().getName().equals("getDirectory")) {
+                     return ownedJob.toString();
+                 }
+                 return CALLS_REAL_METHODS.answer(call);
+             })) {
+            roots.when(R::getSolverPath).thenReturn(files.resolve("solvers").toString());
+            roots.when(R::getBenchmarkPath).thenReturn(files.resolve("benchmarks").toString());
+            roots.when(R::getPicturePath).thenReturn(files.resolve("pictures").toString());
+            deleted = Users.deleteUserAsyncCleanup(user);
+        }
+        assertTrue(deleted);
+        // Database rows are already committed and gone synchronously.
+        assertEquals(0, number(connection, "SELECT count(*) FROM starexec.users WHERE id=?", user));
+        assertEquals(0, number(connection, "SELECT count(*) FROM starexec.solvers WHERE id=?", solver));
+        // Background cleanup finishes using pre-resolved paths even after mockStatic(R) has closed.
+        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() -> {
+            assertFalse(Files.exists(source));
+            assertFalse(Files.exists(ownedJob));
+            assertFalse(Files.exists(benchDir));
+            assertFalse(Files.exists(userPic));
+        });
+    }
+
     @AfterEach void cleanup() throws Exception {
         if (connection != null) {
             try {

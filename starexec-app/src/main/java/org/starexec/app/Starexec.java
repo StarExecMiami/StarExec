@@ -10,6 +10,7 @@ import org.starexec.backend.BackendInitializer;
 import org.starexec.constants.R;
 import org.starexec.constants.PaginationQueries;
 import org.starexec.data.database.Common;
+import org.starexec.data.database.Users;
 import org.starexec.logger.StarLogger;
 import org.starexec.util.Util;
 
@@ -141,6 +142,14 @@ public class Starexec implements ServletContextListener {
                 log.info("Pair log stream executor shut down successfully");
             } catch (Exception e) {
                 log.error("Error shutting down pair log stream executor", e);
+            }
+
+            try {
+                log.info("Shutting down user filesystem cleanup executor...");
+                Users.shutdownUserCleanupExecutor();
+                log.info("User filesystem cleanup executor shut down successfully");
+            } catch (Exception e) {
+                log.error("Error shutting down user filesystem cleanup executor", e);
             }
 
             // Cleanup backend resources via centralized backend getter

@@ -5712,7 +5712,7 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		}
 
 		try {
-			success = Users.deleteUser(userToDeleteId);
+			success = Users.deleteUserAsyncCleanup(userToDeleteId);
 			if (success) {
 				return gson.toJson(new ValidatorStatusCode(true, "The user has been successfully deleted."));
 			} else {

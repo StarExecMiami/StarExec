@@ -460,7 +460,7 @@ public class RESTServicesTest {
 			sessionUtil.when(() -> SessionUtil.getUserId(request)).thenReturn(adminId);
 			userSecurity.when(() -> UserSecurity.canDeleteUser(userToDelete, adminId))
 					.thenReturn(new ValidatorStatusCode(true));
-			users.when(() -> Users.deleteUser(userToDelete)).thenThrow(wrapped);
+			users.when(() -> Users.deleteUserAsyncCleanup(userToDelete)).thenThrow(wrapped);
 
 			String response = new RESTServices().deleteUser(userToDelete, request);
 			ValidatorStatusCode status = gson.fromJson(response, ValidatorStatusCode.class);
@@ -492,7 +492,7 @@ public class RESTServicesTest {
 			sessionUtil.when(() -> SessionUtil.getUserId(request)).thenReturn(adminId);
 			userSecurity.when(() -> UserSecurity.canDeleteUser(userToDelete, adminId))
 					.thenReturn(new ValidatorStatusCode(true));
-			users.when(() -> Users.deleteUser(userToDelete)).thenThrow(blocked);
+			users.when(() -> Users.deleteUserAsyncCleanup(userToDelete)).thenThrow(blocked);
 
 			String response = new RESTServices().deleteUser(userToDelete, request);
 			ValidatorStatusCode status = gson.fromJson(response, ValidatorStatusCode.class);
@@ -526,7 +526,7 @@ public class RESTServicesTest {
 			sessionUtil.when(() -> SessionUtil.getUserId(request)).thenReturn(adminId);
 			userSecurity.when(() -> UserSecurity.canDeleteUser(userToDelete, adminId))
 					.thenReturn(new ValidatorStatusCode(true));
-			users.when(() -> Users.deleteUser(userToDelete)).thenThrow(blocked);
+			users.when(() -> Users.deleteUserAsyncCleanup(userToDelete)).thenThrow(blocked);
 
 			String response = new RESTServices().deleteUser(userToDelete, request);
 			ValidatorStatusCode status = gson.fromJson(response, ValidatorStatusCode.class);
@@ -550,7 +550,7 @@ public class RESTServicesTest {
 				MockedStatic<Users> users = Mockito.mockStatic(Users.class)) {
 			sessionUtil.when(() -> SessionUtil.getUserId(request)).thenReturn(1);
 			userSecurity.when(() -> UserSecurity.canDeleteUser(99, 1)).thenReturn(new ValidatorStatusCode(true));
-			users.when(() -> Users.deleteUser(99)).thenThrow(blocked);
+			users.when(() -> Users.deleteUserAsyncCleanup(99)).thenThrow(blocked);
 			ValidatorStatusCode status = gson.fromJson(new RESTServices().deleteUser(99, request), ValidatorStatusCode.class);
 			assertFalse(status.isSuccess());
 			assertTrue(status.getMessage().contains("solver files or build records are still retained or in use"));
@@ -583,7 +583,7 @@ public class RESTServicesTest {
 			sessionUtil.when(() -> SessionUtil.getUserId(request)).thenReturn(adminId);
 			userSecurity.when(() -> UserSecurity.canDeleteUser(userToDelete, adminId))
 					.thenReturn(new ValidatorStatusCode(true));
-			users.when(() -> Users.deleteUser(userToDelete)).thenThrow(unexpected);
+			users.when(() -> Users.deleteUserAsyncCleanup(userToDelete)).thenThrow(unexpected);
 
 			String response = new RESTServices().deleteUser(userToDelete, request);
 			ValidatorStatusCode status = gson.fromJson(response, ValidatorStatusCode.class);
