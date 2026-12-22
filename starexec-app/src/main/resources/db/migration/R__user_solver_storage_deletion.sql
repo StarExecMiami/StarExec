@@ -1,8 +1,25 @@
 -- Acquire build identities only after the caller has completed its job-stop sweep.
 -- Refuse contention rather than wait while holding a different cascade lock order.
+-- Within a single transaction, repeated calls for the same user skip redundant
+-- full-table FOR UPDATE scans because LockUserJobLifecycle and row locks are
+-- already held until commit/rollback (or savepoint rollback, which also reverts
+-- the transaction-local GUC).
 CREATE OR REPLACE FUNCTION starexec.lock_user_solver_storage_for_deletion(_user INTEGER)
 RETURNS VOID AS $$
+DECLARE
+    _tx_token TEXT;
+    _locked_tokens TEXT;
 BEGIN
+    IF _user IS NULL THEN
+        RAISE EXCEPTION 'User % not found', _user USING ERRCODE='P0002';
+    END IF;
+    _tx_token := pg_current_xact_id()::text || ':' || _user::text;
+    _locked_tokens := COALESCE(current_setting('starexec.locked_user_storage_tx', true), '');
+    IF strpos(',' || _locked_tokens || ',', ',' || _tx_token || ',') > 0 THEN
+        PERFORM id FROM starexec.users WHERE id=_user FOR UPDATE NOWAIT;
+        IF NOT FOUND THEN RAISE EXCEPTION 'User % not found', _user USING ERRCODE='P0002'; END IF;
+        RETURN;
+    END IF;
     PERFORM starexec.LockUserJobLifecycle(_user);
     PERFORM id FROM starexec.jobs WHERE user_id=_user ORDER BY id FOR UPDATE NOWAIT;
     PERFORM jp.id FROM starexec.job_pairs jp JOIN starexec.jobs j ON j.id=jp.job_id
@@ -13,6 +30,11 @@ BEGIN
     PERFORM id FROM starexec.users WHERE id=_user FOR UPDATE NOWAIT;
     IF NOT FOUND THEN RAISE EXCEPTION 'User % not found', _user USING ERRCODE='P0002'; END IF;
     PERFORM id FROM starexec.solvers WHERE user_id=_user ORDER BY id FOR UPDATE NOWAIT;
+    PERFORM set_config(
+        'starexec.locked_user_storage_tx',
+        CASE WHEN _locked_tokens = '' THEN _tx_token ELSE _locked_tokens || ',' || _tx_token END,
+        true
+    );
 END;
 $$ LANGUAGE plpgsql;
 
