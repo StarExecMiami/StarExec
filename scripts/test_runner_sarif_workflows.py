@@ -273,6 +273,7 @@ class RunnerSarifWorkflowsTest(unittest.TestCase):
         self.assertEqual(self.workflow["on"]["release"]["types"], ["published"])
         self.assertEqual(self.workflow["on"]["push"]["paths"], [
             "docker/job-runner.Dockerfile", "docker/job-entrypoint.sh",
+            "scripts/GetComputerInfo",
             ".github/workflows/job-runner-publish.yml",
         ])
 
