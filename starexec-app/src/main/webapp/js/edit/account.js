@@ -326,6 +326,9 @@ function initUI() {
     e.preventDefault();
   });
   $("#deleteUser").click(function (e) {
+    if (deleteUserInProgress) {
+      return;
+    }
     $("#dialog-confirm-delete-txt").text(
       "Deleting a user will delete all their primitives.\nAre you sure you want to delete this user?"
     );
@@ -335,6 +338,9 @@ function initUI() {
       height: "auto",
       buttons: {
         yes: function () {
+          if (deleteUserInProgress) {
+            return;
+          }
           $("#dialog-confirm-delete").dialog("close");
           var userId = getUserIdAssociatedWithPage();
           log("userId: " + userId);
@@ -401,18 +407,57 @@ function getUserIdAssociatedWithPage() {
   return $("#infoTable").data("user-id");
 }
 
+var deleteUserInProgress = false;
+var deleteUserButtonLabel = "Delete User";
+
+function setDeleteUserPendingState(isPending) {
+  deleteUserInProgress = isPending;
+  var deleteBtn = $("#deleteUser");
+  var statusEl = $("#deleteUserStatus");
+  deleteBtn.prop("disabled", isPending);
+  deleteBtn.attr("aria-busy", isPending ? "true" : "false");
+  deleteBtn.text(isPending ? "Deleting User..." : deleteUserButtonLabel);
+  if (isPending) {
+    statusEl
+      .text("Deleting user account and data. Please wait...")
+      .removeClass("hidden")
+      .show();
+  } else {
+    statusEl.text("").addClass("hidden").hide();
+  }
+}
+
 function sendDeleteUserRequest(userId) {
+  if (deleteUserInProgress) {
+    return;
+  }
+  var currentLabel = $("#deleteUser").text();
+  if (currentLabel && currentLabel !== "Deleting User...") {
+    deleteUserButtonLabel = currentLabel;
+  }
+  setDeleteUserPendingState(true);
   $.post(
     starexecRoot + "services/delete/user/" + userId,
     {},
     function (validatorStatusCode) {
       if (parseReturnCode(validatorStatusCode)) {
         window.location.replace(starexecRoot);
+      } else {
+        setDeleteUserPendingState(false);
       }
     },
     "json"
-  ).fail(function () {
-    showMessage("error", "Internal error deleting user", 5000);
+  ).fail(function (xhr, textStatus) {
+    setDeleteUserPendingState(false);
+    if ((xhr && xhr.status === 504) || textStatus === "timeout") {
+      showMessage(
+        "error",
+        "The delete request timed out. The user deletion may still be completing on the server — please reload the page to verify before retrying.",
+        10000
+      );
+    } else {
+      showMessage("error", "Internal error deleting user", 5000);
+    }
   });
 }
 
