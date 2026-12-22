@@ -9,7 +9,10 @@
 				<tbody>
 					<tr>
 						<td><label   for="message">Message</label></td>
-						<td><textarea id="message" name="message"></textarea></td>
+						<td>
+							<textarea id="message" name="message" aria-describedby="message-hint"></textarea>
+							<p id="message-hint" class="field-hint">Plain text only; HTML tags are escaped and displayed literally.</p>
+						</td>
 					</tr>
 					<tr>
 						<td><label for="url">More Info URL</label></td>
