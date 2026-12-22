@@ -173,9 +173,31 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+CREATE OR REPLACE FUNCTION starexec.guard_active_job_storage_pair_deletion() RETURNS trigger AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM starexec.execution_storage_claims c
+        JOIN old_rows o ON o.id = c.origin_pair_id
+        WHERE c.lease_kind = 'JOB' AND c.released_at IS NULL
+    ) OR EXISTS (
+        SELECT 1
+        FROM starexec.job_output_storage_reservations r
+        JOIN old_rows o ON o.id = r.origin_pair_id
+        WHERE r.released_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Active job storage must be settled before deletion';
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
 DROP TRIGGER IF EXISTS active_job_storage_pair_deletion ON starexec.job_pairs;
-CREATE TRIGGER active_job_storage_pair_deletion BEFORE DELETE ON starexec.job_pairs
-    FOR EACH ROW EXECUTE FUNCTION starexec.guard_active_job_storage_deletion();
+CREATE TRIGGER active_job_storage_pair_deletion
+    AFTER DELETE ON starexec.job_pairs
+    REFERENCING OLD TABLE AS old_rows
+    FOR EACH STATEMENT
+    EXECUTE FUNCTION starexec.guard_active_job_storage_pair_deletion();
 DROP TRIGGER IF EXISTS active_job_storage_owner_deletion ON starexec.users;
 CREATE TRIGGER active_job_storage_owner_deletion BEFORE DELETE ON starexec.users
     FOR EACH ROW EXECUTE FUNCTION starexec.guard_active_job_storage_deletion();

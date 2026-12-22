@@ -233,6 +233,41 @@ class JobStorageLeaseSqlTest extends Common {
                 "DELETE FROM starexec.execution_storage_claims WHERE execution_token=?", token));
     }
 
+    @Test void statementLevelPairDeletionGuardBlocksCascadingAndMultiRowDeletes() throws Exception {
+        // Confirm active_job_storage_pair_deletion is registered as a statement-level trigger
+        // (tgtype bit 0 == 0 means FOR EACH STATEMENT rather than FOR EACH ROW).
+        assertEquals(0, number(connection,
+                "SELECT (t.tgtype & 1) FROM pg_trigger t"
+                        + " JOIN pg_class c ON c.oid = t.tgrelid"
+                        + " JOIN pg_namespace n ON n.oid = c.relnamespace"
+                        + " WHERE n.nspname = 'starexec' AND c.relname = 'job_pairs'"
+                        + "   AND t.tgname = 'active_job_storage_pair_deletion' AND NOT t.tgisinternal"));
+
+        int jobId = (int) number(connection, "SELECT job_id FROM starexec.job_pairs WHERE id=?", pair);
+        for (int i = 0; i < 4; i++) {
+            execute(connection, "INSERT INTO starexec.job_pairs(job_id,status_code,primary_jobpair_data) VALUES (?,7,1)", jobId);
+        }
+        assertEquals(5, number(connection, "SELECT count(*) FROM starexec.job_pairs WHERE job_id=?", jobId));
+
+        assertTrue(reserve());
+
+        SQLException batchFailure = assertThrows(SQLException.class,
+                () -> execute(connection, "DELETE FROM starexec.job_pairs WHERE job_id=?", jobId));
+        assertTrue(batchFailure.getMessage().contains("Active job storage must be settled before deletion"));
+        assertEquals(5, number(connection, "SELECT count(*) FROM starexec.job_pairs WHERE job_id=?", jobId));
+
+        SQLException cascadeFailure = assertThrows(SQLException.class,
+                () -> execute(connection, "DELETE FROM starexec.jobs WHERE id=?", jobId));
+        assertTrue(cascadeFailure.getMessage().contains("Active job storage must be settled before deletion"));
+        assertEquals(1, number(connection, "SELECT count(*) FROM starexec.jobs WHERE id=?", jobId));
+        assertEquals(5, number(connection, "SELECT count(*) FROM starexec.job_pairs WHERE job_id=?", jobId));
+
+        assertTrue(JobStorageLeases.releaseUnstarted(connection, token, resource));
+        execute(connection, "DELETE FROM starexec.jobs WHERE id=?", jobId);
+        assertEquals(0, number(connection, "SELECT count(*) FROM starexec.jobs WHERE id=?", jobId));
+        assertEquals(0, number(connection, "SELECT count(*) FROM starexec.job_pairs WHERE job_id=?", jobId));
+    }
+
     @Test void quotaCorruptionKeepsEveryExistingReservationUnavailable() throws Exception {
         assertTrue(reserve()); execute(connection, "UPDATE starexec.users SET disk_size=63 WHERE id=?", owner);
         assertThrows(SQLException.class, () -> JobStorageLeases.beginUse(connection, token, resource));

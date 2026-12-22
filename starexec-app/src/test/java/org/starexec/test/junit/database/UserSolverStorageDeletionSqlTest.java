@@ -368,6 +368,57 @@ class UserSolverStorageDeletionSqlTest extends Common {
         });
     }
 
+    @Test void lockUserSolverStorageDeduplicatesWithinTransactionAndResetsAcrossBoundaries() throws Exception {
+        otherUser = newUser();
+        connection.setAutoCommit(false);
+        try {
+            execute(connection, "SELECT starexec.lock_user_solver_storage_for_deletion(?)", user);
+            String afterFirst = text(connection, "SELECT COALESCE(current_setting('starexec.locked_user_storage_tx', true), '')");
+            assertTrue(afterFirst.endsWith(":" + user), "expected tx-local token for user, got: " + afterFirst);
+
+            // Second call in the same transaction takes the fast path without duplicating the token.
+            execute(connection, "SELECT starexec.lock_user_solver_storage_for_deletion(?)", user);
+            assertEquals(afterFirst, text(connection, "SELECT COALESCE(current_setting('starexec.locked_user_storage_tx', true), '')"));
+
+            // Savepoint rollback must clear lock tokens recorded inside the rolled-back savepoint.
+            var sp = connection.setSavepoint("lock_other");
+            execute(connection, "SELECT starexec.lock_user_solver_storage_for_deletion(?)", otherUser);
+            String withBoth = text(connection, "SELECT COALESCE(current_setting('starexec.locked_user_storage_tx', true), '')");
+            assertTrue(withBoth.contains(":" + user) && withBoth.contains(":" + otherUser),
+                    "expected both users in tx-local lock token list, got: " + withBoth);
+            connection.rollback(sp);
+            assertEquals(afterFirst, text(connection, "SELECT COALESCE(current_setting('starexec.locked_user_storage_tx', true), '')"));
+
+            // Missing user still fails with P0002 (inside a savepoint so the outer transaction stays usable).
+            var missingSp = connection.setSavepoint("missing_user");
+            SQLException missing = assertThrows(SQLException.class,
+                    () -> execute(connection, "SELECT starexec.lock_user_solver_storage_for_deletion(?)", -999999));
+            assertEquals("P0002", missing.getSQLState());
+            connection.rollback(missingSp);
+
+            // Deleting the user and re-calling the lock in the same transaction still detects P0002.
+            execute(connection, "SELECT starexec.DeleteUser(?)", user);
+            var deletedSp = connection.setSavepoint("deleted_user");
+            SQLException afterDelete = assertThrows(SQLException.class,
+                    () -> execute(connection, "SELECT starexec.lock_user_solver_storage_for_deletion(?)", user));
+            assertEquals("P0002", afterDelete.getSQLState());
+            connection.rollback(deletedSp);
+
+            connection.rollback();
+            assertEquals("", text(connection, "SELECT COALESCE(current_setting('starexec.locked_user_storage_tx', true), '')"));
+        } finally {
+            connection.rollback();
+            connection.setAutoCommit(true);
+        }
+    }
+
+    private static String text(Connection con, String sql, Object... args) throws SQLException {
+        try (PreparedStatement statement = con.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i]);
+            try (var result = statement.executeQuery()) { assertTrue(result.next()); return result.getString(1); }
+        }
+    }
+
     @AfterEach void cleanup() throws Exception {
         if (connection != null) {
             try {
