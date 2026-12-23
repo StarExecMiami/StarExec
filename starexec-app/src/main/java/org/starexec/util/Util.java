@@ -1712,22 +1712,22 @@ public class Util {
 
     private static void chmodFileTree(File file, String permission)
         throws IOException {
-        if (file == null || !file.exists()) {
+        chmodFileTree(file, permission, Util::chmodSinglePathForTree);
+    }
+
+    static void chmodFileTree(File root, String permission, ChmodOperation operation)
+        throws IOException {
+        if (root == null || !root.exists()) {
             return;
         }
-        if (Files.isSymbolicLink(file.toPath())
-                || file.isFile() && ((Number) Files.getAttribute(file.toPath(), "unix:nlink", LinkOption.NOFOLLOW_LINKS)).longValue() > 1) {
-            return;
-        }
-        chmodSinglePath(file, permission);
-        if (file.isDirectory()) {
-            File[] children = file.listFiles();
-            if (children != null) {
-                for (File child : children) {
-                    chmodFileTree(child, permission);
-                }
-            }
-        }
+        ChmodTreeFailureTracker tracker = new ChmodTreeFailureTracker(root, permission);
+        chmodFileTreeRecursive(root, permission, operation, tracker);
+        tracker.logSummaryIfSuppressed();
+    }
+
+    private static void chmodSinglePathForTree(Path target, String permission)
+        throws IOException {
+        applyChmodWithSandboxFallback(target, permission);
     }
 
     private static void chmodSinglePath(File target, String permission)
@@ -2272,5 +2272,126 @@ public class Util {
         cookie.setPath("/" + R.STAREXEC_APPNAME);
         cookie.setSecure(secure);
         return cookie;
+    }
+
+    static final int MAX_CHMOD_TREE_FAILURE_LOGS = 3;
+
+    @FunctionalInterface
+    interface ChmodOperation {
+        void apply(Path path, String permission) throws IOException;
+    }
+
+    private static void applyChmodWithSandboxFallback(Path target, String permission)
+        throws IOException {
+        String[] chmod = { "chmod", permission, target.toAbsolutePath().toString() };
+        try {
+            Util.executeCommand(chmod);
+        } catch (IOException e) {
+            if (isPermissionDenied(e)) {
+                log.debug(
+                    "Permission denied chmodding as current user, retrying as sandbox for " +
+                        target.toAbsolutePath()
+                );
+                Util.executeSandboxCommand(chmod);
+            } else {
+                throw e;
+            }
+        }
+    }
+
+    private static void chmodFileTreeRecursive(
+        File file,
+        String permission,
+        ChmodOperation operation,
+        ChmodTreeFailureTracker tracker
+    ) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        Path path = file.toPath();
+        try {
+            if (Files.isSymbolicLink(path)
+                    || (file.isFile()
+                        && ((Number) Files.getAttribute(path, "unix:nlink", LinkOption.NOFOLLOW_LINKS)).longValue() > 1)) {
+                return;
+            }
+        } catch (IOException e) {
+            tracker.recordFailure(path, e);
+            return;
+        }
+        try {
+            operation.apply(path, permission);
+        } catch (IOException e) {
+            tracker.recordFailure(path, e);
+        }
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    chmodFileTreeRecursive(child, permission, operation, tracker);
+                }
+            }
+        }
+    }
+
+    private static String formatChmodFailureCause(IOException e) {
+        String message = e.getMessage();
+        if (message != null && !message.isBlank()) {
+            int stderrIdx = message.indexOf("STDERR:");
+            if (stderrIdx >= 0) {
+                String stderrPart = message.substring(stderrIdx + "STDERR:".length()).trim();
+                if (!stderrPart.isEmpty()) {
+                    String firstStderrLine = stderrPart.split("\\R", 2)[0].trim();
+                    if (!firstStderrLine.isEmpty()) {
+                        return firstStderrLine.length() > 200
+                            ? firstStderrLine.substring(0, 200)
+                            : firstStderrLine;
+                    }
+                }
+            }
+            String firstLine = message.trim().split("\\R", 2)[0].trim();
+            if (!firstLine.isEmpty()) {
+                String summary = e.getClass().getSimpleName() + ": " + firstLine;
+                return summary.length() > 200 ? summary.substring(0, 200) : summary;
+            }
+        }
+        return e.getClass().getSimpleName();
+    }
+
+    private static final class ChmodTreeFailureTracker {
+        private final File root;
+        private final String permission;
+        private int failureCount;
+        private int loggedCount;
+        private String sampleCause;
+
+        private ChmodTreeFailureTracker(File root, String permission) {
+            this.root = root;
+            this.permission = permission;
+        }
+
+        private void recordFailure(Path path, IOException e) {
+            failureCount++;
+            String cause = formatChmodFailureCause(e);
+            if (sampleCause == null) {
+                sampleCause = cause;
+            }
+            if (loggedCount < MAX_CHMOD_TREE_FAILURE_LOGS) {
+                loggedCount++;
+                log.warn("Failed to chmod (" + permission + ") " + path + ": " + cause);
+                log.debug("Detailed chmod failure for " + path, e);
+            }
+        }
+
+        private void logSummaryIfSuppressed() {
+            int suppressed = failureCount - loggedCount;
+            if (suppressed > 0) {
+                log.warn(
+                    "chmodFileTree(" + permission + ") on " + root.getAbsolutePath() +
+                        " encountered " + failureCount + " failures (" + suppressed +
+                        " additional warnings suppressed; sample cause: " + sampleCause + ")"
+                );
+            }
+        }
     }
 }
