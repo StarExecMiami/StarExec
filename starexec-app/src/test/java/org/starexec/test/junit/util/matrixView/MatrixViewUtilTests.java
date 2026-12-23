@@ -10,7 +10,7 @@ import org.starexec.data.security.ValidatorStatusCode;
 import org.starexec.exceptions.StarExecException;
 import org.starexec.util.matrixView.MatrixViewUtil;
 
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 
 import static org.junit.jupiter.api.Assertions.fail;
 

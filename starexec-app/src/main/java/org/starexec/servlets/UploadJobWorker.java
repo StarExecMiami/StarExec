@@ -18,8 +18,8 @@ import org.starexec.util.UploadArtifactFileSystem;
 import org.starexec.util.UploadArtifactPathGuard;
 import org.starexec.util.Util;
 
-import javax.servlet.ServletContextEvent;
-import javax.servlet.ServletContextListener;
+import jakarta.servlet.ServletContextEvent;
+import jakarta.servlet.ServletContextListener;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;

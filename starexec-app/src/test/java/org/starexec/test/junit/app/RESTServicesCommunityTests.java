@@ -17,7 +17,7 @@ import org.starexec.data.to.User;
 import org.starexec.util.SessionUtil;
 import org.starexec.util.Util;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;

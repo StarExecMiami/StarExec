@@ -45,8 +45,8 @@ StarExec is a web-based platform for running solver benchmarks and competitions.
 | Layer | Technology | Purpose |
 |-------|------------|---------|
 | **Runtime** | Java 17+ (`eclipse-temurin:17-jre-noble`, `glibc`) | Application runtime with native `SecureDirectoryStream` support |
-| **Web Framework** | Servlets / JSP / RESTEasy | HTTP request handling and REST API |
-| **Application Server** | Tomcat 9.0.124 (WAR deployment) | Web container |
+| **Web Framework** | Jakarta Servlet 6.0 / JSP 3.1 / RESTEasy 6.2 (Jakarta REST 3.1) | HTTP request handling and REST API |
+| **Application Server** | Tomcat 10.1.62 (WAR deployment, Jakarta EE 10) | Web container |
 | **Database** | PostgreSQL 15+ | Persistent storage |
 | **Migrations** | Flyway (`V0001`–`V0137` + repeatable `R__*.sql`) | Database schema management |
 | **Frontend** | JSP, jQuery 3.8.0, jQuery UI 1.14.2, DataTables 2.3.8, jsTree 3.3.17 | User interface |

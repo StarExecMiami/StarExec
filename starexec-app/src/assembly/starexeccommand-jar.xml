@@ -30,8 +30,11 @@
                     <exclude>META-INF/*.DSA</exclude>
                     <exclude>META-INF/*.RSA</exclude>
                     <!-- Container APIs: the command-line client runs outside any servlet
-                         container and only uses compile-time constants from javax.servlet. -->
+                         container and only uses compile-time constants from jakarta.servlet.
+                         The javax entries keep any stray transitive copy out as well. -->
                     <exclude>javax/servlet/**</exclude>
+                    <exclude>jakarta/servlet/**</exclude>
+                    <exclude>jakarta/ws/rs/**</exclude>
                     <exclude>javax/ws/rs/**</exclude>
                     <exclude>org/apache/jasper/**</exclude>
                     <exclude>org/apache/tomcat/**</exclude>

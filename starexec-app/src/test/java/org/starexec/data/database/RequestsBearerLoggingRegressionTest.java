@@ -17,9 +17,9 @@ import org.starexec.exceptions.StarExecDatabaseException;
 import org.starexec.logger.StarLevel;
 import org.starexec.util.SessionUtil;
 
-import javax.servlet.ReadListener;
-import javax.servlet.ServletInputStream;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.ReadListener;
+import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;

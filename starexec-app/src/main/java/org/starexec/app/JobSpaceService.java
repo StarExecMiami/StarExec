@@ -11,7 +11,7 @@ import org.starexec.data.to.JobSpace;
 import org.starexec.logger.StarLogger;
 import org.starexec.data.to.JSTreeItem;
 
-import javax.ws.rs.core.Response;
+import jakarta.ws.rs.core.Response;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;

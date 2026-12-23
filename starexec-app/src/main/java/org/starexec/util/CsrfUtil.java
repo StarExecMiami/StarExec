@@ -2,8 +2,8 @@ package org.starexec.util;
 
 import org.starexec.logger.StarLogger;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import java.security.MessageDigest;
 import java.util.UUID;
 

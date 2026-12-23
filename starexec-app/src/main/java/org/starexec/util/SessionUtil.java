@@ -7,8 +7,8 @@ import org.starexec.data.to.Permission;
 import org.starexec.data.to.User;
 import org.starexec.logger.StarLogger;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.concurrent.ConcurrentHashMap;

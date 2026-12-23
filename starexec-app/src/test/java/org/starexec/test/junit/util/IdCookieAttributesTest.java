@@ -1,6 +1,6 @@
 package org.starexec.test.junit.util;
 
-import javax.servlet.http.Cookie;
+import jakarta.servlet.http.Cookie;
 import org.apache.tomcat.util.http.Rfc6265CookieProcessor;
 import org.junit.jupiter.api.Test;
 import org.starexec.constants.R;
