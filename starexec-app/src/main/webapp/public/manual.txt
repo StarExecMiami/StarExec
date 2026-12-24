@@ -178,7 +178,7 @@ EXAMPLES:
 By default, StarExecCommand attempts to log into www.starexec.org, but an alternative instance can also be specified.
 An example for connecting to an alternate instance of starexec would be
 
-'login u=fake@example.com p=password addr=http://stardev.cs.uiowa.edu/starexec/'
+'login u=fake@example.com p=password addr=https://starexec.example.org/starexec/'
 
 In this case, 'addr' must be in this exact format-- it should point to the home page, not to any
 deeper page, and it should end with a '/'

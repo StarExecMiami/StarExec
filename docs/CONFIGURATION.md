@@ -96,6 +96,10 @@ export STAREXEC_DB_PASSWORD_FILE=/run/secrets/starexec-db-password
 | `STAREXEC_UPLOAD_HISTORY_RETENTION_DAYS` | `30` | No | `30` | Days to keep terminal upload history rows in PostgreSQL once staged PVC artifacts are cleaned (`0` disables automatic pruning). |
 | `STAREXEC_VALIDATE_AT_STARTUP` | `false` (`true` in K8s/prod templates) | No | `true` | Validates required DB credentials and startup invariants before serving traffic. |
 | `STAREXEC_URL_DOWNLOAD_ALLOW_PRIVATE_NETWORKS` | `false` | No | `false` | Blocks SSRF to loopback/private/link-local addresses on URL uploads unless explicitly enabled. |
+| `LOG_LEVEL` | `INFO` | No | `DEBUG` | Runtime log level for both `org.starexec` and the root logger (`logback.xml`). In Helm, `app.logLevel` (default `"INFO"`) sets `LOG_LEVEL` unless `env.LOG_LEVEL` is explicitly set. When `LOG_LEVEL` is unset, `<root>` falls back to build-time `@LOGGING_LEVEL@` (`INFO` in `pom.xml`). |
+| `STAREXEC_PIPELINE_LOG_LEVEL` | `INFO` | No | `DEBUG` | Independent log level for `org.starexec.data.to.pipelines.JoblineStage` (`logback.xml`) to avoid per-stage debug floods when `LOG_LEVEL=DEBUG`. |
+| `STAREXEC_PROCESSOR_MEMORY_LIMIT_MB` | `1536` | No | `0` | Virtual memory limit (MiB) applied to sandboxed processor subprocesses via `prlimit --as`. Set to `0` to disable (for example, for JVM-based processors). |
+| `STAREXEC_PROCESSOR_TIMEOUT_SECONDS` | `120` | No | `300` | Timeout (seconds) applied to sandboxed processor subprocesses before terminating the process tree. |
 
 #### Async benchmark upload extraction
 

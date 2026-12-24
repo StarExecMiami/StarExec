@@ -23,8 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * ships with the application as {@code public/StarExecUserGuide.pdf}, and development docs live on
  * GitHub ({@code StarExecMiami/StarExec}). The retired virtual machine image link
  * ({@code www.starexec.org/vmimage/}) was removed, and NSF award pages moved from FastLane to nsf.gov.
- *
- * <p>Remaining legacy reference not enforced here: the historical video tag on {@code secure/details/job.help}.
  */
 public class DocumentationLinksTest {
 

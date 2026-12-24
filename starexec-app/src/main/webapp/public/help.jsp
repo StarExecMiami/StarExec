@@ -75,10 +75,10 @@
 						<div class="link-card__content">
 							<h3 class="link-card__title">
 								User Guide
-								<span class="badge badge--success">PDF</span>
+								<span class="badge badge--warning">Legacy PDF</span>
 							</h3>
 							<p class="link-card__description">
-								Comprehensive guide to all StarExec features
+								Archived revision R9339 guide; see GitHub docs for current guidance
 							</p>
 							<span class="link-card__arrow">→</span>
 						</div>
@@ -169,7 +169,9 @@
 						</div>
 						<p class="tool-card__description">
 							Make direct HTTP calls to StarExec for custom integrations 
-							and automation.
+							and automation. The bundled PDF is from October 2017; see 
+							<a href="https://github.com/StarExecMiami/StarExec/blob/containerised/docs/API_GUIDE.md" target="_blank" rel="noopener noreferrer">API_GUIDE.md</a> 
+							for current documentation.
 						</p>
 						<div class="tool-card__features">
 							<span class="feature-tag">REST API</span>
@@ -185,7 +187,7 @@
 									<path d="M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 016.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z" 
 										stroke="currentColor" stroke-width="2"/>
 								</svg>
-								API Documentation
+								API Documentation (Legacy 2017 PDF)
 							</a>
 						</div>
 					</div>
@@ -205,8 +207,30 @@
 				</h2>
 				
 				<div class="community-grid">
+					<!-- Documentation -->
+					<a href="https://github.com/StarExecMiami/StarExec/tree/containerised/docs" 
+						class="community-card"
+						target="_blank"
+						rel="noopener noreferrer">
+						<div class="community-card__icon">
+							<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 016.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z"/>
+							</svg>
+						</div>
+						<div class="community-card__content">
+							<h3 class="community-card__title">Current Documentation</h3>
+							<p class="community-card__description">
+								Up-to-date setup, API, configuration, and operations guides on GitHub
+							</p>
+						</div>
+						<svg class="external-link-icon" width="16" height="16" viewBox="0 0 24 24">
+							<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" 
+								stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+						</svg>
+					</a>
+
 					<!-- GitHub -->
-					<a href="https://github.com/StarExec/StarExec" 
+					<a href="https://github.com/StarExecMiami/StarExec" 
 						class="community-card"
 						target="_blank"
 						rel="noopener noreferrer">

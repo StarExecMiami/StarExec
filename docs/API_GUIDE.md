@@ -2,7 +2,11 @@
 
 This guide documents how to interact with StarExec programmatically via HTTP requests.
 
-**Base URL**: `https://starexec.ccs.miami.edu/starexec/`
+**Base URL (`STAREXEC_BASE_URL`)**: Set this variable to your StarExec instance URL without a trailing slash, for example:
+
+```bash
+export STAREXEC_BASE_URL="https://starexec.acorn.miami.edu/starexec"
+```
 
 ---
 
@@ -34,7 +38,7 @@ StarExec uses **cookie-based session authentication**. You must:
 # Get initial JSESSIONID
 curl -c cookies.txt -b cookies.txt \
   -H "StarExecCommand: StarExecCommand" \
-  "https://starexec.ccs.miami.edu/starexec/secure/index.jsp"
+  "$STAREXEC_BASE_URL/secure/index.jsp"
 ```
 
 #### Step 2: Submit Credentials
@@ -45,7 +49,7 @@ curl -c cookies.txt -b cookies.txt \
   -H "StarExecCommand: StarExecCommand" \
   -L \
   -d "j_username=YOUR_EMAIL&j_password=YOUR_PASSWORD&cookieexists=false" \
-  "https://starexec.ccs.miami.edu/starexec/secure/j_security_check"
+  "$STAREXEC_BASE_URL/secure/j_security_check"
 ```
 
 #### Step 3: Verify Login
@@ -54,7 +58,7 @@ curl -c cookies.txt -b cookies.txt \
 # Check if logged in (should return "true")
 curl -c cookies.txt -b cookies.txt \
   -H "StarExecCommand: StarExecCommand" \
-  "https://starexec.ccs.miami.edu/starexec/services/session/logged-in"
+  "$STAREXEC_BASE_URL/services/session/logged-in"
 ```
 
 **Expected response**: `true` (plain text)
@@ -122,7 +126,7 @@ curl -X POST \
   -d "cpuTimeout=60" \
   -d "maxMem=1.0" \
   -d "benchmarkingFramework=RUNSOLVER" \
-  "https://starexec.ccs.miami.edu/starexec/secure/add/job"
+  "$STAREXEC_BASE_URL/secure/add/job"
 ```
 
 ### Success Response
@@ -221,7 +225,7 @@ curl -X POST \
   -H "StarExecCommand: StarExecCommand" \
   -F "space=12345" \
   -F "f=@job.zip" \
-  "https://starexec.ccs.miami.edu/starexec/secure/upload/jobXML"
+  "$STAREXEC_BASE_URL/secure/upload/jobXML"
 ```
 
 ---
@@ -257,7 +261,7 @@ ID `0` and starts again from the beginning.
 ```bash
 curl -N -b cookies.txt \
   -H "StarExecCommand: StarExecCommand" \
-  "https://starexec.ccs.miami.edu/starexec/services/jobs/pairs/123456/log/stream"
+  "$STAREXEC_BASE_URL/services/jobs/pairs/123456/log/stream"
 ```
 
 ### Notes
@@ -309,7 +313,7 @@ For the full state model and precedence rules, see [REPRO_MANIFEST_CONTRACT.md](
 1. **Verify session is active**:
    ```bash
    curl -b cookies.txt \
-     "https://starexec.ccs.miami.edu/starexec/services/session/logged-in"
+     "$STAREXEC_BASE_URL/services/session/logged-in"
    ```
    Should return `true`.
 
@@ -349,7 +353,7 @@ For the full state model and precedence rules, see [REPRO_MANIFEST_CONTRACT.md](
 #!/bin/bash
 
 # Configuration
-STAREXEC_URL="https://starexec.ccs.miami.edu/starexec"
+STAREXEC_BASE_URL="${STAREXEC_BASE_URL:-https://starexec.acorn.miami.edu/starexec}"
 USERNAME="your-email@example.com"
 PASSWORD="your-password"
 SPACE_ID="12345"
@@ -364,19 +368,19 @@ rm -f "$COOKIES"
 echo "=== Step 1: Getting initial session ==="
 curl -s -c "$COOKIES" -b "$COOKIES" \
   -H "StarExecCommand: StarExecCommand" \
-  "$STAREXEC_URL/secure/index.jsp" > /dev/null
+  "$STAREXEC_BASE_URL/secure/index.jsp" > /dev/null
 
 echo "=== Step 2: Logging in ==="
 curl -s -c "$COOKIES" -b "$COOKIES" \
   -H "StarExecCommand: StarExecCommand" \
   -L \
   -d "j_username=$USERNAME&j_password=$PASSWORD&cookieexists=false" \
-  "$STAREXEC_URL/secure/j_security_check" > /dev/null
+  "$STAREXEC_BASE_URL/secure/j_security_check" > /dev/null
 
 echo "=== Step 3: Verifying login ==="
 LOGGED_IN=$(curl -s -b "$COOKIES" \
   -H "StarExecCommand: StarExecCommand" \
-  "$STAREXEC_URL/services/session/logged-in")
+  "$STAREXEC_BASE_URL/services/session/logged-in")
 
 if [ "$LOGGED_IN" != "true" ]; then
   echo "ERROR: Login failed!"
@@ -404,14 +408,14 @@ RESPONSE=$(curl -s -D - -c "$COOKIES" -b "$COOKIES" \
   --data-urlencode "cpuTimeout=60" \
   --data-urlencode "maxMem=1.0" \
   --data-urlencode "benchmarkingFramework=RUNSOLVER" \
-  "$STAREXEC_URL/secure/add/job")
+  "$STAREXEC_BASE_URL/secure/add/job")
 
 # Extract job ID from New_ID cookie
 JOB_ID=$(echo "$RESPONSE" | grep -i "Set-Cookie.*New_ID" | sed 's/.*New_ID=\([0-9]*\).*/\1/')
 
 if [ -n "$JOB_ID" ]; then
   echo "Job created successfully! Job ID: $JOB_ID"
-  echo "View at: $STAREXEC_URL/secure/details/job.jsp?id=$JOB_ID"
+  echo "View at: $STAREXEC_BASE_URL/secure/details/job.jsp?id=$JOB_ID"
 else
   echo "Job creation may have failed. Check response:"
   echo "$RESPONSE" | head -50
@@ -420,7 +424,7 @@ fi
 echo "=== Step 5: Logging out ==="
 curl -s -X POST -b "$COOKIES" \
   -H "StarExecCommand: StarExecCommand" \
-  "$STAREXEC_URL/services/session/logout" > /dev/null
+  "$STAREXEC_BASE_URL/services/session/logout" > /dev/null
 
 echo "Done!"
 ```
@@ -448,7 +452,7 @@ echo "Done!"
 
 ## Notes for StarExec Miami Instance
 
-- **Base URL**: `https://starexec.ccs.miami.edu/starexec/`
+- **Base URL (production example)**: `https://starexec.acorn.miami.edu/starexec`
 - **Session timeout**: 60 minutes
 - **Max upload size**: 50MB for job XML
 - **Supported archive formats**: .zip, .tar, .tgz

@@ -268,7 +268,7 @@ kubectl get pods -n starexec
 
 ### 3. Test Job Submission
 
-Follow the in-app manual (`/starexec/public/help.jsp`, or the [hosted User Manual](https://starexec.ccs.miami.edu/starexec/public/help.jsp)) to submit your first benchmark job.
+Follow the in-app manual (`/starexec/public/help.jsp`, or the [hosted User Manual](https://starexec.acorn.miami.edu/starexec/public/help.jsp)) to submit your first benchmark job.
 
 ## Next Steps
 
@@ -313,4 +313,4 @@ kubectl logs -n starexec -l app.kubernetes.io/name=starexec # View logs
 - **Documentation:** Check the [docs/](.) directory
 - **Troubleshooting:** See [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
 - **Issues:** [GitHub Issues](https://github.com/StarExecMiami/StarExec/issues)
-- **User Manual:** [StarExec Help](https://starexec.ccs.miami.edu/starexec/public/help.jsp)
+- **User Manual:** [StarExec Help](https://starexec.acorn.miami.edu/starexec/public/help.jsp)
