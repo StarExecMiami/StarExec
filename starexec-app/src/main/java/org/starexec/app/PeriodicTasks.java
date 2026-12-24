@@ -88,7 +88,13 @@ class PeriodicTasks {
             () -> 3,
             TimeUnit.HOURS
         ),
-        SEND_ERROR_LOGS(true, SEND_ERROR_LOGS_TASK, 0, () -> 1, TimeUnit.DAYS),
+        SEND_ERROR_LOGS(
+            true,
+            SEND_ERROR_LOGS_TASK,
+            10,
+            () -> 1440,
+            TimeUnit.MINUTES
+        ),
         CLEAR_TEMPORARY_FILES(
             false,
             CLEAR_TEMPORARY_FILES_TASK,
@@ -260,10 +266,14 @@ class PeriodicTasks {
                         )
                         .collect(Collectors.toList());
 
-                    // Gather the error logs and send them.
-                    List<ErrorLog> allLogs = ErrorLogs.getAll();
+                    // Gather a bounded snapshot of error logs and send them.
+                    ErrorLogs.ErrorLogSnapshot snapshot =
+                        ErrorLogs.getReportSnapshot(
+                            ErrorLogs.MAX_LOGS_PER_REPORT
+                        );
                     int accepted = Mail.sendErrorLogEmails(
-                        allLogs,
+                        snapshot.getLogs(),
+                        snapshot.getTotalCount(),
                         usersSubscribedToErrorLogs
                     );
 
@@ -279,31 +289,34 @@ class PeriodicTasks {
                         Timestamp giveUpBefore = new Timestamp(
                             giveUp.getTime().getTime()
                         );
-                        List<ErrorLog> givenUp = allLogs
-                            .stream()
-                            .filter(l -> l.getTime().before(giveUpBefore))
-                            .collect(Collectors.toList());
-                        ErrorLogs.delete(givenUp);
+                        int deleted = ErrorLogs.deleteBeforeUpToId(
+                            snapshot.getMaxId(),
+                            giveUpBefore
+                        );
+                        long keptCount = Math.max(
+                            0L,
+                            snapshot.getTotalCount() - deleted
+                        );
                         String kept =
                             "The error log report reached no one; " +
-                            (allLogs.size() - givenUp.size()) +
+                            keptCount +
                             " of its " +
-                            allLogs.size() +
+                            snapshot.getTotalCount() +
                             " line(s) are kept for the next report";
                         log.warn(
-                            givenUp.isEmpty()
+                            deleted == 0
                                 ? kept
                                 : kept +
                                     ", and " +
-                                    givenUp.size() +
+                                    deleted +
                                     " line(s) older than " +
                                     R.DAYS_TO_KEEP_UNSENT_ERROR_LOGS +
                                     " days are deleted unsent"
                         );
                     } else {
-                        // Only the lines the report contained. A line logged since, such as a
+                        // Only rows present in the snapshot. A line logged since, such as a
                         // failure to send the report, waits for the next one.
-                        ErrorLogs.delete(allLogs);
+                        ErrorLogs.deleteUpToId(snapshot.getMaxId());
                     }
                 } else {
                     log.info(

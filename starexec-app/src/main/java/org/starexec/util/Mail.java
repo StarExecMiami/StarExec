@@ -445,6 +445,8 @@ public class Mail {
 	}
 
 
+	public static final int MAX_ERROR_LOG_MESSAGE_CHARS = 4096;
+
 	/**
 	 * Emails the error log report to each of the given users.
 	 *
@@ -454,9 +456,35 @@ public class Mail {
 	 *     {@link #mail(String, String, Collection)})
 	 */
 	public static int sendErrorLogEmails(List<ErrorLog> errorLogs, List<User> usersToEmail) {
+		return sendErrorLogEmails(errorLogs, errorLogs.size(), usersToEmail);
+	}
+
+	/**
+	 * Emails a bounded error log report to each of the given users, prepending a summary header
+	 * when {@code totalLogCount} exceeds {@code errorLogs.size()} and truncating individual
+	 * messages beyond {@link #MAX_ERROR_LOG_MESSAGE_CHARS}.
+	 *
+	 * @param errorLogs the error logs included in the report
+	 * @param totalLogCount total number of rows present in the snapshot before truncation
+	 * @param usersToEmail the users to email it to
+	 * @return how many of the users' addresses the SMTP server accepted the report for (see
+	 *     {@link #mail(String, String, Collection)})
+	 */
+	public static int sendErrorLogEmails(List<ErrorLog> errorLogs, long totalLogCount, List<User> usersToEmail) {
 		StringBuilder message = new StringBuilder();
 
 		message.append(getYesterdayRunscriptErrors());
+
+		long omitted = Math.max(0L, totalLogCount - errorLogs.size());
+		if (omitted > 0L) {
+			message.append("Summary: showing the most recent ")
+				.append(errorLogs.size())
+				.append(" of ")
+				.append(totalLogCount)
+				.append(" error log(s) (")
+				.append(omitted)
+				.append(" omitted).\n\n");
+		}
 
 		for (ErrorLog log : errorLogs) {
 			message.append("Time: ");
@@ -464,7 +492,7 @@ public class Mail {
 			message.append("\nLevel: ");
 			message.append(log.getLevel().toString());
 			message.append("\n");
-			message.append(log.getMessage());
+			message.append(truncateErrorLogMessage(log.getMessage()));
 			message.append("\n\n");
 		}
 		List<String> emails = usersToEmail.stream().map(User::getEmail).collect(Collectors.toList());
@@ -475,6 +503,18 @@ public class Mail {
 			log.warn("The error log report was emailed to " + sent + " of " + emails.size() + " recipient(s)");
 		}
 		return sent;
+	}
+
+	private static String truncateErrorLogMessage(String rawMessage) {
+		if (rawMessage == null) {
+			return "";
+		}
+		if (rawMessage.length() <= MAX_ERROR_LOG_MESSAGE_CHARS) {
+			return rawMessage;
+		}
+		int omittedChars = rawMessage.length() - MAX_ERROR_LOG_MESSAGE_CHARS;
+		return rawMessage.substring(0, MAX_ERROR_LOG_MESSAGE_CHARS)
+			+ "\n... [truncated " + omittedChars + " chars]";
 	}
 
 	private static String getYesterdayRunscriptErrors() {
