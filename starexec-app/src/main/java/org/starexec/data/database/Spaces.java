@@ -3361,6 +3361,16 @@ public class Spaces {
 			usesDeps, depRootSpaceId, linked, progressListener, resumeAfterPath, null);
 	}
 
+	/**
+	 * Internal abort signal used inside {@link #traverseAndAddBenchmarks} to stop
+	 * {@link Files#walkFileTree} immediately when batch dependency validation fails.
+	 */
+	private static final class BatchValidationAbortException extends IOException {
+		BatchValidationAbortException(String message) {
+			super(message);
+		}
+	}
+
 	public static void traverseAndAddBenchmarks(
 			File directory, int spaceId, int userId, int typeId, boolean downloadable, Permission perm, Integer statusId,
 			Boolean usesDeps, Integer depRootSpaceId, Boolean linked, TraversalProgressListener progressListener,
@@ -3405,12 +3415,27 @@ public class Spaces {
 				if (batch != null && !batch.isEmpty()) {
 					String lastProcessedPath = batch.get(batch.size() - 1).getPath();
 					int processed = batch.size();
-					if (persistentRootPath != null) {
-						String unresolved = Benchmarks.validateForUpload(batch, depRootSpaceId, linked, usesDeps, statusId);
-						if (unresolved != null) {
-							Uploads.setBenchmarkErrorMessage(statusId, "Benchmark dependencies failed to validate: " + unresolved);
-							return;
+					if (progressListener != null) {
+						progressListener.onProgress(
+							directoriesVisited.get(),
+							filesFound.get(),
+							filesProcessed.get(),
+							spacesCreated.get()
+						);
+					}
+					String unresolved = Benchmarks.validateForUpload(batch, depRootSpaceId, linked, usesDeps, statusId);
+					if (unresolved != null) {
+						String errorMessage = "Benchmark dependencies failed to validate: " + unresolved;
+						batch.clear();
+						if (statusId != null) {
+							Uploads.setBenchmarkErrorMessage(statusId, errorMessage);
 						}
+						if (progressListener != null) {
+							progressListener.onError(errorMessage);
+						}
+						throw new BatchValidationAbortException(errorMessage);
+					}
+					if (persistentRootPath != null) {
 						List<Path> promotedTargets = new ArrayList<>(batch.size());
 						try {
 							for (Benchmark b : batch) {
@@ -3433,7 +3458,7 @@ public class Spaces {
 							throw e;
 						}
 					} else {
-						Benchmarks.processAndAdd(batch, spaceToFlush, depRootSpaceId, linked, statusId, usesDeps, con);
+						Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, con);
 					}
 					filesProcessed.addAndGet(processed);
 					batch.clear();
@@ -3566,6 +3591,8 @@ public class Spaces {
 					if (batch.size() >= batchSize) {
 						try {
 							flushBatch(currentSpaceId);
+						} catch (BatchValidationAbortException e) {
+							throw e;
 						} catch (Exception e) {
 							log.error("Error flushing batch for space " + currentSpaceId, e);
 							if (progressListener != null) {
@@ -3592,6 +3619,8 @@ public class Spaces {
 				if (spaceIdForDir != null) {
 					try {
 						flushBatch(spaceIdForDir);
+					} catch (BatchValidationAbortException e) {
+						throw e;
 					} catch (Exception e) {
 						log.error("Error flushing batch for directory: " + dir, e);
 					}
