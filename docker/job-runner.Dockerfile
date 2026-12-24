@@ -125,6 +125,8 @@ RUN apk add --no-cache \
     gcompat \
     libstdc++ \
     libgcc \
+    # Java runtime for JVM-based solvers (e.g., Leo-III)
+    openjdk21-jre-headless \
     # Process control and monitoring
     procps-ng \
     # runsolver dependency (libnuma)
@@ -148,6 +150,16 @@ RUN adduser -D -s /bin/bash -h /home/starexec_user starexec_user \
     && mkdir -p /starexec/output /starexec/input /starexec/solver \
     /starexec/pre-processor /starexec/post-processor \
     && chown -R starexec_user:starexec_user /starexec
+
+# Ensure java is directly on PATH for all users (including non-root solver runs)
+# and fail the build if the headless JRE is missing or unusable.
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk \
+    PATH="/usr/lib/jvm/java-21-openjdk/bin:${PATH}"
+RUN set -eux; \
+    test -x "${JAVA_HOME}/bin/java"; \
+    ln -sf "${JAVA_HOME}/bin/java" /usr/local/bin/java; \
+    java -version; \
+    su -s /bin/sh starexec_user -c 'command -v java && java -version'
 
 # Copy runsolver binary compiled natively on Alpine (musl libc) from the vendored source.
 COPY --from=runsolver-builder --chmod=755 /tmp/runsolver-output/runsolver /usr/local/bin/runsolver
