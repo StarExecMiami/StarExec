@@ -890,4 +890,36 @@ public class EnvironmentConfig {
     public static String getContainerDbHost() {
         return getEnv("STAREXEC_CONTAINER_DB_HOST", "postgres");
     }
+
+    /** Default virtual memory limit (MiB) enforced on sandboxed processor subprocesses via prlimit. */
+    public static final int DEFAULT_PROCESSOR_MEMORY_LIMIT_MB = 1536;
+
+    /** Default wallclock timeout (seconds) for a single sandboxed processor invocation. */
+    public static final long DEFAULT_PROCESSOR_TIMEOUT_SECONDS = 120L;
+
+    /**
+     * Virtual memory limit (MiB) applied to sandboxed processor subprocesses via {@code prlimit --as}.
+     * Set {@code STAREXEC_PROCESSOR_MEMORY_LIMIT_MB=0} to disable the limit (for example, for JVM-based processors).
+     */
+    public static int getProcessorMemoryLimitMb() {
+        int configured = getEnvInt(
+            "STAREXEC_PROCESSOR_MEMORY_LIMIT_MB",
+            DEFAULT_PROCESSOR_MEMORY_LIMIT_MB
+        );
+        return Math.max(0, configured);
+    }
+
+    /**
+     * Wallclock timeout (seconds) for a single sandboxed processor invocation.
+     * Defaults to 120 seconds when unset or non-positive.
+     */
+    public static long getProcessorTimeoutSeconds() {
+        long configured = getEnvLong(
+            "STAREXEC_PROCESSOR_TIMEOUT_SECONDS",
+            DEFAULT_PROCESSOR_TIMEOUT_SECONDS
+        );
+        return configured > 0L
+            ? configured
+            : DEFAULT_PROCESSOR_TIMEOUT_SECONDS;
+    }
 }

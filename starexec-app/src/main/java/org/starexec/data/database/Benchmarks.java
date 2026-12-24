@@ -879,7 +879,7 @@ public class Benchmarks {
 			procCmd[1] = benchPath;
 			String propstr = null;
 			try {
-				propstr = Util.executeSandboxCommand(procCmd, null, working);
+				propstr = Util.executeProcessorSandboxCommand(procCmd, null, working);
 				checkProcessorOutput(propstr);
 			} catch (Exception e) {
 				FileUtils.deleteQuietly(sandbox);

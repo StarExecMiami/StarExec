@@ -740,10 +740,12 @@ public class Util {
      *                     to higher levels is the desired behavior.
      */
 
-    public static String executeCommand(
+    static String executeCommand(
         String[] command,
         String[] envp,
-        File workingDirectory
+        File workingDirectory,
+        long timeoutSeconds,
+        int maxOutputBytes
     ) throws IOException {
         ProcessBuilder pb = buildProcess(command);
         if (workingDirectory != null) {
@@ -753,19 +755,20 @@ public class Util {
 
         Process process = pb.start();
         Future<String> stdoutFuture = threadPool.submit(() ->
-            readStream(process.getInputStream())
+            readStream(process.getInputStream(), maxOutputBytes)
         );
         Future<String> stderrFuture = threadPool.submit(() ->
-            readStream(process.getErrorStream())
+            readStream(process.getErrorStream(), maxOutputBytes)
         );
         boolean finished;
         try {
             finished = process.waitFor(
-                COMMAND_TIMEOUT_SECONDS,
+                timeoutSeconds,
                 TimeUnit.SECONDS
             );
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            destroyProcessTree(process);
             cancelFuture(stdoutFuture);
             cancelFuture(stderrFuture);
             throw new IOException(
@@ -774,12 +777,12 @@ public class Util {
             );
         }
         if (!finished) {
-            process.destroyForcibly();
+            destroyProcessTree(process);
             cancelFuture(stdoutFuture);
             cancelFuture(stderrFuture);
             throw new IOException(
                 "Command timed out after " +
-                    COMMAND_TIMEOUT_SECONDS +
+                    timeoutSeconds +
                     " seconds: " +
                     Arrays.toString(command)
             );
@@ -835,23 +838,20 @@ public class Util {
         }
     }
 
-    private static String readStream(InputStream inputStream)
-        throws IOException {
-        try (
-            InputStream in = inputStream;
-            InputStreamReader isr = new InputStreamReader(
-                in,
-                StandardCharsets.UTF_8
-            );
-            BufferedReader reader = new BufferedReader(isr)
-        ) {
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line).append(System.lineSeparator());
+    private static String readStream(InputStream inputStream, int maxBytes) throws IOException {
+        int limit = Math.max(0, maxBytes);
+        ByteArrayOutputStream captured = new ByteArrayOutputStream(Math.min(limit, 8192));
+        long discarded = 0L;
+        byte[] buffer = new byte[8192];
+        try (InputStream in = inputStream) {
+            for (int n; (n = in.read(buffer)) != -1; ) {
+                int take = Math.min(n, Math.max(0, limit - captured.size()));
+                if (take > 0) captured.write(buffer, 0, take);
+                discarded += (n - take);
             }
-            return sb.toString();
         }
+        String text = captured.toString(StandardCharsets.UTF_8);
+        return formatBoundedOutput(text, limit, discarded);
     }
 
     private static void cancelFuture(Future<?> future) {
@@ -2393,5 +2393,140 @@ public class Util {
                 );
             }
         }
+    }
+
+    /** Maximum number of bytes captured from each subprocess stream before draining and truncating. */
+    public static final int MAX_COMMAND_OUTPUT_BYTES = 1024 * 1024;
+    static final Path DEFAULT_PRLIMIT_BINARY = Path.of("/usr/bin/prlimit");
+
+    /**
+     * Runs a command with the default timeout and bounded stdout/stderr capture.
+     */
+    public static String executeCommand(
+        String[] command,
+        String[] envp,
+        File workingDirectory
+    ) throws IOException {
+        return executeCommand(
+            command,
+            envp,
+            workingDirectory,
+            COMMAND_TIMEOUT_SECONDS,
+            MAX_COMMAND_OUTPUT_BYTES
+        );
+    }
+
+    /**
+     * Runs a user-supplied processor script inside the sandbox with bounded wallclock timeout,
+     * descendant-tree termination on timeout, bounded stdout/stderr capture, and optional
+     * {@code prlimit --as} virtual memory enforcement.
+     */
+    public static String executeProcessorSandboxCommand(
+        String[] command,
+        String[] envp,
+        File workingDirectory
+    ) throws IOException {
+        return executeProcessorSandboxCommand(
+            command,
+            envp,
+            workingDirectory,
+            org.starexec.config.EnvironmentConfig.getProcessorTimeoutSeconds(),
+            org.starexec.config.EnvironmentConfig.getProcessorMemoryLimitMb(),
+            MAX_COMMAND_OUTPUT_BYTES,
+            DEFAULT_PRLIMIT_BINARY
+        );
+    }
+
+    static String executeProcessorSandboxCommand(
+        String[] command,
+        String[] envp,
+        File workingDirectory,
+        long timeoutSeconds,
+        int memoryLimitMb,
+        int maxOutputBytes,
+        Path prlimitBinary
+    ) throws IOException {
+        // Validate argv shape before prlimit wrapping so 1-element arrays are still refused.
+        buildProcess(command);
+        String[] boundedCommand = wrapWithMemoryLimit(
+            command,
+            memoryLimitMb,
+            prlimitBinary
+        );
+        if (isSudoAvailable()) {
+            log.debug(
+                "sudo is available, executing processor command with sudo: " +
+                    Arrays.toString(boundedCommand)
+            );
+            String[] sudoCommand = new String[boundedCommand.length + 3];
+            sudoCommand[0] = "sudo";
+            sudoCommand[1] = "-u";
+            sudoCommand[2] = R.SANDBOX_USER_ONE;
+            System.arraycopy(boundedCommand, 0, sudoCommand, 3, boundedCommand.length);
+            return executeCommand(
+                sudoCommand,
+                envp,
+                workingDirectory,
+                timeoutSeconds,
+                maxOutputBytes
+            );
+        }
+        log.debug(
+            "sudo not available, executing processor command directly: " +
+                Arrays.toString(boundedCommand)
+        );
+        return executeCommand(
+            boundedCommand,
+            envp,
+            workingDirectory,
+            timeoutSeconds,
+            maxOutputBytes
+        );
+    }
+
+    static String[] wrapWithMemoryLimit(
+        String[] command,
+        int memoryLimitMb,
+        Path prlimitBinary
+    ) {
+        if (command == null || command.length == 0 || memoryLimitMb <= 0) {
+            return command;
+        }
+        if (prlimitBinary == null || !Files.isExecutable(prlimitBinary)) {
+            return command;
+        }
+        long limitBytes = (long) memoryLimitMb * 1024L * 1024L;
+        String[] wrapped = new String[command.length + 3];
+        wrapped[0] = prlimitBinary.toString();
+        wrapped[1] = "--as=" + limitBytes;
+        wrapped[2] = "--";
+        System.arraycopy(command, 0, wrapped, 3, command.length);
+        return wrapped;
+    }
+
+    static void destroyProcessTree(Process process) {
+        if (process == null) {
+            return;
+        }
+        try {
+            process.toHandle().descendants().forEach(ProcessHandle::destroyForcibly);
+        } catch (UnsupportedOperationException ignored) {
+            // Best-effort fallback when ProcessHandle descendants are unsupported
+        }
+        process.destroyForcibly();
+    }
+
+    private static String formatBoundedOutput(String text, int limit, long discarded) {
+        if (discarded <= 0L) {
+            return text;
+        }
+        return text
+            + System.lineSeparator()
+            + "# [output truncated after "
+            + limit
+            + " bytes; "
+            + discarded
+            + " bytes discarded]"
+            + System.lineSeparator();
     }
 }
