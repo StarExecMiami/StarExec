@@ -194,7 +194,7 @@
 				       href="${starexecRoot}/secure/add/benchmarks.jsp"><span class="ui-icon ui-icon-arrowthick-1-n"></span> upload
 					benchmarks</a></li>
 				<li><a class="btn btn-primary btnRun" id="processBenchmarks"
-				       href="${starexecRoot}/edit/processBenchmarks.jsp"><span class="ui-icon ui-icon-gear"></span> process
+				       href="${starexecRoot}/secure/edit/processBenchmarks.jsp"><span class="ui-icon ui-icon-gear"></span> process
 					benchmarks</a></li>
 			</ul>
 			<table id="benchmarks">

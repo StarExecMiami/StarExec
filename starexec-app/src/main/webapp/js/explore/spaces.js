@@ -1542,7 +1542,7 @@ function updateButtonIds(id) {
 		});
 	});
 
-	$('#showUpdateDialog').click(function() {
+	$('#showUpdateDialog').off('click').on('click', function() {
 		$("#dialog-spaceUpdateXml").dialog();
 		$('#dialog-spacexml').dialog("close");
 		$('#dialog-spacexml-updates-txt')

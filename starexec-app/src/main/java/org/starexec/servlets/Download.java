@@ -1350,7 +1350,8 @@ public class Download extends HttpServlet {
 				HashMap<String, Boolean> benchmarkNameDuplicateMap = createNameDuplicateMap(benchNameList);
 
 				for (Benchmark b : benchList) {
-					if (b.isDownloadable() || b.getUserId() == uid) {
+					if (b.isDownloadable() || b.getUserId() == uid
+							|| org.starexec.data.security.GeneralSecurity.hasAdminReadPrivileges(uid)) {
 						File benchmarkFile = new File(b.getPath());
 						/*ArchiveUtil.addFileToArchive(stream, benchmarkFile, dest+File.separator+b.getId()+File
 						.separator+b.getName());*/
@@ -1361,7 +1362,7 @@ public class Download extends HttpServlet {
 							boolean isDuplicate = benchmarkNameDuplicateMap.get(b.getName());
 							zipFileName = dest + File.separator;
 							if (isDuplicate) {
-								zipFileName += "__starexex_disambiguate" + File.separator + b.getId() + File.separator;
+								zipFileName += "__starexec_disambiguate" + File.separator + b.getId() + File.separator;
 							}
 							zipFileName += b.getName();
 						}
@@ -1391,7 +1392,8 @@ public class Download extends HttpServlet {
 
 				log.debug(method + ": Number of solvers in space=" + solverList.size());
 				for (Solver s : solverList) {
-					if (s.isDownloadable() || s.getUserId() == uid) {
+					if (s.isDownloadable() || s.getUserId() == uid
+							|| org.starexec.data.security.GeneralSecurity.hasAdminReadPrivileges(uid)) {
 						File solverFile = new File(s.getPath());
 						String zipFileName;
 						// Use a different file structure based on whether we're using id directories or not

@@ -34,6 +34,54 @@ public class Common {
     private static final AtomicInteger connectionsOpened = new AtomicInteger();
     private static final AtomicInteger connectionsDrift = new AtomicInteger();
     private static final AtomicInteger connectionsDriftObserved = new AtomicInteger();
+    private static final ThreadLocal<Boolean> TRACKING_BORROW = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> IN_SAFE_CLOSE = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> DECREMENTED_ON_CLOSE = new ThreadLocal<>();
+
+    /**
+     * Tomcat JDBC Pool interceptor that decrements {@link #connectionsOpened} when a
+     * connection borrowed through {@link #getConnection()} is closed — including callers
+     * using try-with-resources instead of {@link #safeClose(Connection)} and abandoned
+     * connections evicted by the pool.
+     */
+    public static final class ConnectionTrackingInterceptor extends org.apache.tomcat.jdbc.pool.JdbcInterceptor {
+        private final java.util.concurrent.atomic.AtomicBoolean trackedBorrow =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+
+        public ConnectionTrackingInterceptor() {}
+
+        @Override
+        public void reset(
+                org.apache.tomcat.jdbc.pool.ConnectionPool parent,
+                org.apache.tomcat.jdbc.pool.PooledConnection con) {
+            trackedBorrow.set(con != null && Boolean.TRUE.equals(TRACKING_BORROW.get()));
+        }
+
+        @Override
+        public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+            if (compare(CLOSE_VAL, method)) {
+                releaseTrackedBorrow();
+            }
+            return super.invoke(proxy, method, args);
+        }
+
+        @Override
+        public void disconnected(
+                org.apache.tomcat.jdbc.pool.ConnectionPool parent,
+                org.apache.tomcat.jdbc.pool.PooledConnection con,
+                boolean finalizing) {
+            releaseTrackedBorrow();
+        }
+
+        private void releaseTrackedBorrow() {
+            if (trackedBorrow.compareAndSet(true, false)) {
+                connectionsOpened.decrementAndGet();
+                if (Boolean.TRUE.equals(IN_SAFE_CLOSE.get())) {
+                    DECREMENTED_ON_CLOSE.set(Boolean.TRUE);
+                }
+            }
+        }
+    }
 
     // args to append to the database URL
     private static final String POSTGRES_URL_ARGUMENTS =
@@ -631,6 +679,7 @@ public class Common {
      * @author Tyler Jensen
      */
     protected static Connection getConnection() throws SQLException {
+        TRACKING_BORROW.set(Boolean.TRUE);
         try {
             Connection c = dataPool.getConnection();
             connectionsOpened.incrementAndGet();
@@ -639,6 +688,8 @@ public class Common {
         } catch (SQLException e) {
             log.error("getConnection", "connectionsOpened: " + connectionsOpened.get(), e);
             throw e;
+        } finally {
+            TRACKING_BORROW.remove();
         }
     }
 
@@ -774,6 +825,7 @@ public class Common {
             // PostgreSQL-specific optimizations
             poolProp.setDefaultTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             poolProp.setMaxWait(10000); // Max wait time for a connection (10 seconds)
+            poolProp.setJdbcInterceptors(ConnectionTrackingInterceptor.class.getName());
 
             log.debug("Creating new datapool with supplied properties (Postgres)");
             dataPool = new DataSource(poolProp); // Create the connection pool with the supplied properties
@@ -1112,8 +1164,18 @@ public class Common {
                 // Per connection, so two threads closing the same connection decrement once.
                 synchronized (c) {
                     if (!c.isClosed()) {
-                        c.close();
-                        connectionsOpened.decrementAndGet();
+                        IN_SAFE_CLOSE.set(Boolean.TRUE);
+                        DECREMENTED_ON_CLOSE.remove();
+                        try {
+                            c.close();
+                        } finally {
+                            boolean alreadyDecremented = Boolean.TRUE.equals(DECREMENTED_ON_CLOSE.get());
+                            DECREMENTED_ON_CLOSE.remove();
+                            IN_SAFE_CLOSE.remove();
+                            if (!alreadyDecremented) {
+                                connectionsOpened.decrementAndGet();
+                            }
+                        }
                     }
                 }
             }

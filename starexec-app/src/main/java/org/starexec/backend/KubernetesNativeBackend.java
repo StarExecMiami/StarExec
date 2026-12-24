@@ -6528,11 +6528,16 @@ public class KubernetesNativeBackend implements Backend {
         private JsonObject readStatusRecord(ExecutionRef execution)
                 throws StageStatusSnapshots.InvalidSnapshotException, IOException {
             Path statusPath = resolveStatusPath(execution);
-            if (statusPath == null || !Files.exists(statusPath)) {
+            if (statusPath == null || !Files.exists(statusPath, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 return null;
             }
             try {
-                return JsonParser.parseString(Files.readString(statusPath)).getAsJsonObject();
+                String raw = SafeArtifactFiles.readBoundedUtf8(
+                    statusPath, SafeArtifactFiles.MAX_STATUS_JSON_BYTES);
+                return JsonParser.parseString(raw).getAsJsonObject();
+            } catch (SafeArtifactFiles.UnsafeArtifactException e) {
+                throw new StageStatusSnapshots.InvalidSnapshotException(
+                    "status.json for " + execution + " is unsafe: " + e.getMessage(), e);
             } catch (IOException e) {
                 // Storage, not contents. Stays retryable.
                 throw e;
@@ -6593,9 +6598,10 @@ public class KubernetesNativeBackend implements Backend {
             boolean memProse = false;
 
             Path varOut = outputDir.resolve("var.out");
-            if (Files.exists(varOut)) {
+            if (Files.exists(varOut, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 try {
-                    for (String line : Files.readAllLines(varOut)) {
+                    for (String line : SafeArtifactFiles.readBoundedLines(
+                            varOut, SafeArtifactFiles.MAX_VAR_OUT_BYTES)) {
                         if (line.startsWith("TIMEOUT=")) {
                             timeout = Boolean.parseBoolean(
                                 line.substring("TIMEOUT=".length()).trim());
@@ -6610,9 +6616,10 @@ public class KubernetesNativeBackend implements Backend {
             }
 
             Path watcherOut = outputDir.resolve("watcher.out");
-            if (Files.exists(watcherOut)) {
+            if (Files.exists(watcherOut, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 try {
-                    for (String line : Files.readAllLines(watcherOut)) {
+                    for (String line : SafeArtifactFiles.readBoundedLines(
+                            watcherOut, SafeArtifactFiles.MAX_WATCHER_OUT_BYTES)) {
                         if (line.contains("wall clock time exceeded")) {
                             wallclockProse = true;
                         } else if (line.contains("CPU time exceeded")) {

@@ -106,12 +106,23 @@ public class ErrorLogsSnapshotSqlTest extends Common {
             Timestamp.from(Instant.now().minus(5, ChronoUnit.DAYS))
         );
         assertTrue(deletedExpired >= 1);
-        assertFalse(ErrorLogs.getById(oldId).isPresent());
-        assertTrue(ErrorLogs.getById(nullLevelId).isPresent());
+        assertFalse(rowExists(oldId));
+        assertTrue(rowExists(nullLevelId));
+        assertTrue(ErrorLogs.getById(newestId).isPresent());
 
         int deletedAll = ErrorLogs.deleteUpToId(snapshot.getMaxId());
         assertTrue(deletedAll >= 2);
-        assertFalse(ErrorLogs.getById(nullLevelId).isPresent());
-        assertFalse(ErrorLogs.getById(newestId).isPresent());
+        assertFalse(rowExists(nullLevelId));
+        assertFalse(rowExists(newestId));
+    }
+
+    private boolean rowExists(int id) throws SQLException {
+        try (Connection con = Common.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT 1 FROM starexec.error_logs WHERE id = ?")) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 }

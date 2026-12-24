@@ -76,9 +76,10 @@ public final class KubernetesCpuAttestation {
         CpuTopologyArtifact artifact = null;
         String parseError = null;
         Path topologyPath = outputDir != null ? outputDir.resolve(TOPOLOGY_FILENAME) : null;
-        if (topologyPath != null && Files.exists(topologyPath)) {
+        if (topologyPath != null && Files.exists(topologyPath, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             try {
-                String rawJson = Files.readString(topologyPath, StandardCharsets.UTF_8);
+                String rawJson = SafeArtifactFiles.readBoundedUtf8(
+                        topologyPath, SafeArtifactFiles.MAX_TOPOLOGY_JSON_BYTES);
                 artifact = GSON.fromJson(rawJson, CpuTopologyArtifact.class);
                 if (artifact == null) {
                     parseError = "Empty " + TOPOLOGY_FILENAME + " artifact";
