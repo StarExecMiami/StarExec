@@ -346,8 +346,10 @@
 				window.benchmarkIds = JSON.parse('${benchDependencyIds}').concat(['${pair.bench.id}']);
 
 				function findProof(output){
-					let lines = output.split("\n");
-					lines = lines.map(l => l.split("\t")[1]);
+					let lines = output.split("\n").map(l => {
+						let tabIdx = l.indexOf("\t");
+						return tabIdx >= 0 ? l.slice(tabIdx + 1) : l;
+					});
 					window.lines = lines;
 
 					let hasProof = false;
@@ -364,9 +366,8 @@
 							end = i;
 					}
 
-					if(hasProof){
-						lines = lines.splice(start, end-start);
-						return lines.join("\n");
+					if(hasProof && start >= 0 && end >= start){
+						return lines.slice(start, end).join("\n");
 					}
 					else{
 						return null;
@@ -383,7 +384,7 @@
 					let proofInput = document.createElement("textarea");
 					proofInput.value = proof
 					proofInput.name = "proof"
-					proofInput.form = "form"
+					proofInput.setAttribute("form", "form")
 
 					let button = document.createElement("input");
 					button.type = "submit"
@@ -396,14 +397,14 @@
 
 				function submitProofToGDV(proof){
 
-					textContent = [
+					let textContent = [
 						"% SZS output start ListOfFormulae",
 						benchmarkContents.join("\n\n"),
 						"% SZS output end ListOfFormulae",
 						"% SZS output start Proof",
 						proof,
 						"% SZS output end Proof"
-					].join("\n\n")
+					].join("\n\n");
 
 					let form = document.createElement("form");
 					form.id = "form";
@@ -411,29 +412,38 @@
 					form.enctype = "multipart/form-data";
 					form.action = "http://www.tptp.org/cgi-bin/SystemOnTPTPFormReply";
 
-					
 					let textContentInput = document.createElement("textarea");
 					textContentInput.name = "FORMULAEProblem";
 					textContentInput.value = textContent;
-					textContentInput.innerHTML = textContent;
-					textContentInput.form = "form";
-
-					let GDVInputs = `
-						<input type="radio" name="ProblemSource" value="FORMULAE" checked>
-						<input type="radio" name="QuietFlag" value="-q01" checked>
-						<input type="checkbox" name="System___GDV---0.0" value="GDV---0.0" checked>
-						<input type="text" name="TimeLimit___GDV---0.0" tabindex="20" value="300" size="3" maxlength="3" />
-						<input type="text" name="Transform___GDV---0.0" tabindex="20" value="fofify:!" size="20" />
-						<input type="text" name="Format___GDV---0.0" tabindex="20" value="tptp:raw" size="20" />
-						<input type="text" name="Command___GDV---0.0" tabindex="20" value="run_GDV %s" size="20" />
-						<input id="GDVSubmitButton" type="submit" name="SubmitButton" value="ProcessSolution" form="form">
-					`;
-
+					textContentInput.setAttribute("form", "form");
 					form.appendChild(textContentInput);
-					form.innerHTML += GDVInputs;
+
+					function addField(attrs) {
+						let el = document.createElement("input");
+						Object.keys(attrs).forEach(function (k) {
+							if (k === "checked") {
+								el.checked = attrs[k];
+							} else if (k === "id" || k === "type" || k === "name" || k === "value") {
+								el[k] = attrs[k];
+							} else {
+								el.setAttribute(k, attrs[k]);
+							}
+						});
+						form.appendChild(el);
+						return el;
+					}
+
+					addField({ type: "radio", name: "ProblemSource", value: "FORMULAE", checked: true });
+					addField({ type: "radio", name: "QuietFlag", value: "-q01", checked: true });
+					addField({ type: "checkbox", name: "System___GDV---0.0", value: "GDV---0.0", checked: true });
+					addField({ type: "text", name: "TimeLimit___GDV---0.0", tabindex: "20", value: "300", size: "3", maxlength: "3" });
+					addField({ type: "text", name: "Transform___GDV---0.0", tabindex: "20", value: "fofify:!", size: "20" });
+					addField({ type: "text", name: "Format___GDV---0.0", tabindex: "20", value: "tptp:raw", size: "20" });
+					addField({ type: "text", name: "Command___GDV---0.0", tabindex: "20", value: "run_GDV %s", size: "20" });
+					let submitBtn = addField({ id: "GDVSubmitButton", type: "submit", name: "SubmitButton", value: "ProcessSolution", form: "form" });
 
 					document.body.appendChild(form);
-					document.querySelector("#GDVSubmitButton").click()
+					submitBtn.click();
 				}
 
 				// Fetch the complete output from this job pair.

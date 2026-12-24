@@ -48,7 +48,7 @@ import org.xml.sax.SAXException;
 @MultipartConfig(
         fileSizeThreshold = 1024 * 1024,
         maxFileSize = UploadSolver.MAX_ARCHIVE_BYTES,
-        maxRequestSize = UploadSolver.MAX_ARCHIVE_BYTES)
+        maxRequestSize = UploadSolver.MAX_ARCHIVE_BYTES + 10L * 1024L * 1024L)
 public class UploadSolver extends HttpServlet {
 
     private static final StarLogger log = StarLogger.getLogger(UploadSolver.class);
@@ -88,7 +88,7 @@ public class UploadSolver extends HttpServlet {
                     form = Util.parseMultipartRequest(request);
                 } catch (Exception ex) {
                     log.error("Exception while parsing multipart request", ex);
-                    response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Failed to parse multipart request");
+                    response.sendError(HttpServletResponse.SC_BAD_REQUEST, MultipartRequests.isSizeLimitExceeded(ex) ? "Uploaded solver exceeds the maximum allowed size" : "Failed to parse multipart request");
                     return;
                 }
 
@@ -98,10 +98,10 @@ public class UploadSolver extends HttpServlet {
                     return;
                 }
 
-                // Backward compatibility: some clients send 'type' instead of 'execType'
-                if (!form.containsKey(SOLVER_TYPE) && form.containsKey("type")) {
-                    form.put(SOLVER_TYPE, form.get("type"));
-                }
+                // Backward compatibility: some clients send 'type' or legacy 'setting'
+                if (!form.containsKey(SOLVER_TYPE) && form.containsKey("type")) { form.put(SOLVER_TYPE, form.get("type")); }
+                if (!form.containsKey(SETTING_ID) && form.containsKey("setting")) { form.put(SETTING_ID, form.get("setting")); }
+
                 ValidatorStatusCode status = this.isValidRequest(form, request);
                 if (!status.isSuccess()) {
                     response.addCookie(Util.createEncodedCookie(R.STATUS_MESSAGE_COOKIE, status.getMessage()));

@@ -65,24 +65,28 @@ star.startPagePolling = function (refresh, delay) {
 
   function injectCsrfToken(form) {
     var $form = $(form);
+    var action = $form.attr("action") || "";
+    var resolvedUrl;
+    try {
+      resolvedUrl = new URL(action || window.location.href, window.location.href);
+    } catch (e) {
+      return; // fail closed: never attach CSRF token to an unparseable action URL
+    }
+    if (resolvedUrl.origin !== window.location.origin) {
+      return; // never leak the session CSRF token to cross-origin form targets
+    }
+
     var enctype = ($form.attr("enctype") || "").toLowerCase();
     var isMultipart = enctype.indexOf("multipart") >= 0;
 
     if (isMultipart) {
-      var action = $form.attr("action") || "";
-      try {
-        var url = new URL(action, window.location.origin);
-        if (!url.searchParams.has("csrfToken")) {
-          url.searchParams.append("csrfToken", csrfToken);
-          var isAbsolute = action.indexOf("://") > 0 || action.indexOf("//") === 0;
-          var newAction = isAbsolute ? url.href : url.pathname + url.search + url.hash;
-          $form.attr("action", newAction);
-        }
-      } catch (e) {
-        if (action.indexOf("csrfToken=") < 0) {
-          var sep = action.indexOf("?") >= 0 ? "&" : "?";
-          $form.attr("action", action + sep + "csrfToken=" + encodeURIComponent(csrfToken));
-        }
+      if (!resolvedUrl.searchParams.has("csrfToken")) {
+        resolvedUrl.searchParams.append("csrfToken", csrfToken);
+        var isAbsolute = action.indexOf("://") > 0 || action.indexOf("//") === 0;
+        var newAction = isAbsolute
+          ? resolvedUrl.href
+          : resolvedUrl.pathname + resolvedUrl.search + resolvedUrl.hash;
+        $form.attr("action", newAction);
       }
     } else {
       if ($form.find('input[name="csrfToken"]').length === 0) {

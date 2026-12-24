@@ -51,7 +51,8 @@ public class UploadJobXML extends HttpServlet {
                 log.info(method, "Got request to upload job xml from user with id=" + userId);
 
                 log.info(method, "Parsing job xml upload request.");
-                HashMap<String, Object> form = Util.parseMultipartRequest(request);
+                HashMap<String, Object> form = MultipartRequests.parseOrSendBadRequest(request, response);
+                if (form == null) { return; }
                 log.info(method, "Finished parsing job xml upload request.");
 
                 // Make sure the request is valid

@@ -55,7 +55,9 @@ public class PartWrapper {
 	 * @throws IOException 
 	 */
 	public String getString() throws IOException {
-		return IOUtils.toString(this.p.getInputStream(), StandardCharsets.UTF_8);
+		try (java.io.InputStream input = this.p.getInputStream()) {
+			return IOUtils.toString(input, StandardCharsets.UTF_8);
+		}
 	}
 	
 	/**
@@ -64,8 +66,9 @@ public class PartWrapper {
 	 * @throws IOException
 	 */
 	public void write(File f) throws IOException {
-		try (FileOutputStream output = new FileOutputStream(f)) {
-			IOUtils.copy(this.p.getInputStream(), output);
+		try (java.io.InputStream input = this.p.getInputStream();
+				FileOutputStream output = new FileOutputStream(f)) {
+			IOUtils.copy(input, output);
 		}
 	}
 	

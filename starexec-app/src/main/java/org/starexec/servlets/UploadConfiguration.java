@@ -64,7 +64,8 @@ public class UploadConfiguration extends HttpServlet {
             if (MultipartRequests.isMultipart(request)) {
 
                 // Get the configuration form attributes from add/configuration.jsp
-                HashMap<String, Object> configAttrMap = Util.parseMultipartRequest(request);
+                HashMap<String, Object> configAttrMap = MultipartRequests.parseOrSendBadRequest(request, response);
+                if (configAttrMap == null) { return; }
 
                 // Parameter validation
                 ValidatorStatusCode status = isValidRequest(configAttrMap);

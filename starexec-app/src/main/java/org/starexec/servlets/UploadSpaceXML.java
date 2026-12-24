@@ -43,7 +43,8 @@ public class UploadSpaceXML extends HttpServlet {
         try {
             // If we're dealing with an upload request...
             if (MultipartRequests.isMultipart(request)) {
-                HashMap<String, Object> form = Util.parseMultipartRequest(request);
+                HashMap<String, Object> form = MultipartRequests.parseOrSendBadRequest(request, response);
+                if (form == null) { return; }
 
                 ValidatorStatusCode status = this.isValidRequest(form);
                 // Make sure the request is valid

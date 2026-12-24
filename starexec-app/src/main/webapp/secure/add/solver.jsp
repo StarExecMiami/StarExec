@@ -162,7 +162,7 @@
 				    title="what default settings profile would you like to use?">
 					<td>setting profile</td>
 					<td>
-						<select name="setting" id="settingProfile">
+						<select name="settingId" id="settingProfile">
 							<c:forEach var="setting" items="${defaultSettings}">
 								<option value="${setting.getId()}"><c:out value="${setting.name}"/></option>
 							</c:forEach>

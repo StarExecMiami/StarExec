@@ -600,15 +600,33 @@ public class Download extends HttpServlet {
 	private static void addJobPairsToZipOutput(
 			List<JobPair> pairs, HttpServletResponse response, String baseName, boolean useSpacePath, Long earlyDate
 	) throws IOException {
-		long lastModified;
-		if (earlyDate != null) {
-			lastModified = earlyDate;
-		} else {
-			lastModified = -1;
+		long lastModified = earlyDate != null ? earlyDate : -1L;
+		List<List<File>> resolvedPairFiles = new ArrayList<>(pairs.size());
+		for (JobPair p : pairs) {
+			List<File> files = JobPairs.getOutputPaths(p);
+			resolvedPairFiles.add(files);
+			boolean running = p.getStatus().getCode().running();
+			for (File file : files) {
+				if (file.exists()) {
+					long modified = scanPathLastModified(file, running ? earlyDate : null);
+					if (modified > lastModified) {
+						lastModified = modified;
+					}
+				}
+			}
 		}
-		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-		try (ZipArchiveOutputStream stream = new ZipArchiveOutputStream(buffer)) {
-			for (JobPair p : pairs) {
+		boolean hasCompletedPairs = pairs.stream().anyMatch(p -> p.getStatus().getCode().finishedRunning());
+		if (lastModified == -1L
+				|| (earlyDate != null && lastModified == earlyDate.longValue() && !hasCompletedPairs)) {
+			response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
+			response.getOutputStream().close();
+			return;
+		}
+		response.setDateHeader("Last-Modified", lastModified);
+		ZipArchiveOutputStream stream = new ZipArchiveOutputStream(new java.io.BufferedOutputStream(response.getOutputStream(), 65536));
+		try {
+			for (int pairIdx = 0; pairIdx < pairs.size(); pairIdx++) {
+				JobPair p = pairs.get(pairIdx);
 				String zipFileNameParent;
 				StringBuilder zipFileName = new StringBuilder(baseName);
 				zipFileName.append(File.separator);
@@ -621,44 +639,34 @@ public class Download extends HttpServlet {
 					zipFileName.append(p.getId());
 					zipFileNameParent = zipFileName.toString();
 				}
-				List<File> files = JobPairs.getOutputPaths(p);
+				List<File> files = resolvedPairFiles.get(pairIdx);
 				boolean running = p.getStatus().getCode().running();
 				for (int fileIdx = 0; fileIdx < files.size(); fileIdx++) {
 					File file = files.get(fileIdx);
 					if (file.exists()) {
-						long modified;
 						StringBuilder singleFileName;
 						if (file.isDirectory()) {
 							singleFileName = new StringBuilder(zipFileNameParent);
-							//means this is adjacent to a stdout file
 							if (files.size() > 1) {
 								singleFileName.append(File.separator);
 								singleFileName.append(p.getId()).append("_output");
 							}
 							if (!running || earlyDate == null) {
-								modified = ArchiveUtil.addDirToArchive(stream, file, singleFileName.toString());
+								ArchiveUtil.addDirToArchive(stream, file, singleFileName.toString());
 							} else {
-								modified =
-										ArchiveUtil.addDirToArchive(stream, file, singleFileName.toString(),
-										                            earlyDate);
+								ArchiveUtil.addDirToArchive(stream, file, singleFileName.toString(), earlyDate);
 							}
 						} else {
 							singleFileName = new StringBuilder(zipFileNameParent);
 							singleFileName.append(File.separator);
 							singleFileName.append(file.getName());
 							if (!running || earlyDate == null) {
-								modified = ArchiveUtil.addFileToArchive(stream, file, singleFileName.toString());
+								ArchiveUtil.addFileToArchive(stream, file, singleFileName.toString());
 							} else {
-								modified = ArchiveUtil
-										.addFileToArchive(stream, file, singleFileName.toString(), earlyDate);
+								ArchiveUtil.addFileToArchive(stream, file, singleFileName.toString(), earlyDate);
 							}
 						}
-
-						if (modified > lastModified) {
-							lastModified = modified;
-						}
 					} else {
-						//if we can't find output for the pair, just put an empty file there
 						String missingName = (fileIdx == 0)
 								? zipFileName.toString() + ".txt"
 								: zipFileName.toString() + "_" + file.getName() + ".txt";
@@ -666,16 +674,8 @@ public class Download extends HttpServlet {
 					}
 				}
 			}
-			boolean hasCompletedPairs = pairs.stream().anyMatch(p -> p.getStatus().getCode().finishedRunning());
-			if (lastModified == -1
-					|| (earlyDate != null && lastModified == earlyDate.longValue() && !hasCompletedPairs)) {
-				response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
-			} else {
-				response.setDateHeader("Last-Modified", lastModified);
-				stream.finish();
-				buffer.writeTo(response.getOutputStream());
-			}
-			response.getOutputStream().close();
+			stream.finish();
+			stream.close();
 		} catch (ClientAbortException e) {
 			throw e;
 		} catch (Exception e) {
@@ -1434,5 +1434,35 @@ public class Download extends HttpServlet {
  */
 private static Cookie counterCookie(String name, String value) {
     return Util.withSecurityAttributes(new Cookie(name, value), R.SECURE_COOKIES);
+}
+
+/**
+ * Recursively computes the latest modification timestamp of a file or directory
+ * matching {@link ArchiveUtil#addDirToArchive} / {@link ArchiveUtil#addFileToArchive}
+ * without buffering any file contents in memory.
+ */
+private static long scanPathLastModified(File file, Long earlyDate) {
+    long maxTime = earlyDate != null ? earlyDate : -1L;
+    if (file == null || !file.exists()) {
+        return maxTime;
+    }
+    if (file.isDirectory()) {
+        File[] children = file.listFiles();
+        if (children == null) {
+            return maxTime;
+        }
+        for (File child : children) {
+            long t = scanPathLastModified(child, earlyDate);
+            if (t > maxTime) {
+                maxTime = t;
+            }
+        }
+        return maxTime;
+    }
+    long t = file.lastModified();
+    if (earlyDate != null && t <= earlyDate) {
+        return earlyDate;
+    }
+    return t;
 }
 }

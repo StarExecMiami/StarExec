@@ -114,7 +114,11 @@ public class CsrfFilter implements Filter {
 
         String submitted = request.getHeader(CSRF_HEADER);
         if (submitted == null) {
-            submitted = request.getParameter(CsrfUtil.CSRF_TOKEN_PARAM);
+            if (org.starexec.servlets.MultipartRequests.isMultipart(request)) {
+                submitted = extractQueryParam(request.getQueryString(), CsrfUtil.CSRF_TOKEN_PARAM);
+            } else {
+                submitted = request.getParameter(CsrfUtil.CSRF_TOKEN_PARAM);
+            }
         }
 
         if (submitted == null) {
@@ -148,5 +152,33 @@ public class CsrfFilter implements Filter {
 
     private boolean isApiClient(HttpServletRequest request) {
         return request.getHeader(STAREXEC_COMMAND_HEADER) != null;
+    }
+
+    /**
+     * Reads a query-string parameter directly without triggering servlet container
+     * multipart body parsing (which would otherwise run before upload servlets'
+     * size-limit error handling).
+     */
+    private static String extractQueryParam(String queryString, String name) {
+        if (queryString == null || queryString.isEmpty()) {
+            return null;
+        }
+        for (String pair : queryString.split("&")) {
+            int eq = pair.indexOf('=');
+            String rawKey = eq >= 0 ? pair.substring(0, eq) : pair;
+            String decodedKey = decodeQueryComponent(rawKey);
+            if (name.equals(decodedKey)) {
+                return eq >= 0 ? decodeQueryComponent(pair.substring(eq + 1)) : "";
+            }
+        }
+        return null;
+    }
+
+    private static String decodeQueryComponent(String raw) {
+        try {
+            return java.net.URLDecoder.decode(raw, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return raw;
+        }
     }
 }
