@@ -225,6 +225,12 @@ public class ErrorLogReportTaskTest {
 
 		assertTrue(table.executedSql.contains("SELECT 1 FROM starexec.error_logs WHERE time < ? LIMIT 1"),
 				"existBefore should use bounded LIMIT 1 query");
+		assertTrue(table.executedSql.contains(
+				"SELECT el.id, el.time, COALESCE(ll.name, 'ERROR') AS level, el.message "
+					+ "FROM starexec.error_logs el "
+					+ "LEFT JOIN starexec.log_levels ll ON el.log_level_id = ll.id "
+					+ "WHERE el.id <= ? ORDER BY el.time DESC, el.id DESC LIMIT ?"),
+				"getReportSnapshot must join starexec.log_levels instead of selecting nonexistent error_logs.level");
 		assertTrue(table.executedSql.contains("DELETE FROM starexec.error_logs WHERE id <= ?"),
 				"delivery cleanup should use SQL id <= ? delete");
 		assertFalse(table.executedSql.stream().anyMatch(s -> s.contains("GetAllErrorLogs") || s.contains("GetErrorLogsBefore")),
@@ -458,7 +464,11 @@ public class ErrorLogReportTaskTest {
 				long count = rows.size();
 				int maxId = rows.stream().mapToInt(r -> r.id).max().orElse(0);
 				answer.add(Map.of("1", count, "2", maxId));
-			} else if (sql.equals("SELECT id, time, level, message FROM starexec.error_logs WHERE id <= ? ORDER BY time DESC, id DESC LIMIT ?")) {
+			} else if (sql.equals(
+					"SELECT el.id, el.time, COALESCE(ll.name, 'ERROR') AS level, el.message "
+						+ "FROM starexec.error_logs el "
+						+ "LEFT JOIN starexec.log_levels ll ON el.log_level_id = ll.id "
+						+ "WHERE el.id <= ? ORDER BY el.time DESC, el.id DESC LIMIT ?")) {
 				int maxId = (Integer) parameters.get(1);
 				int limit = (Integer) parameters.get(2);
 				rows.stream()

@@ -36,8 +36,10 @@
 			}
 			stringChain.delete(stringChain.length() - 1, stringChain.length());
 			request.setAttribute("spaceChain", stringChain.toString());
+			request.setAttribute("explicitSpaceRequest", true);
 		} else {
 			request.setAttribute("spaceChain", "1");
+			request.setAttribute("explicitSpaceRequest", false);
 		}
 	} catch (Exception e) {
 		response.sendError(
@@ -50,7 +52,7 @@
                css="jstree/default-dark/style.min, common/delaySpinner, common/table, explore/common, explore/spaces, edit/spacePermissions">
 	<span id="userId" value="${userId}"></span>
 	<span id="isAdmin" value="${isAdmin}"></span>
-	<span id="spaceChain" value="${spaceChain}"></span>
+	<span id="spaceChain" value="${spaceChain}" data-explicit-space="${explicitSpaceRequest}"></span>
 	<span id="communityIdList" value="${communityIdList}"></span>
 	<div id="explorer">
 		<h3>spaces</h3>

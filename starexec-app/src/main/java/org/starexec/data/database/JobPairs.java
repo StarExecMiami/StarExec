@@ -759,16 +759,17 @@ public class JobPairs {
                 stageNumber,
                 processorId
             );
+            int targetStatus = props != null
+                ? StatusCode.STATUS_COMPLETE.getVal()
+                : StatusCode.ERROR_POST_PROCESSOR.getVal();
             Common.inTransaction(con -> {
-                JobPairs.addJobPairAttributes(pairId, stageNumber, props, con);
-                JobPairs.setPairStatus(
-                    pairId,
-                    StatusCode.STATUS_COMPLETE.getVal(),
-                    con
-                );
+                if (props != null) {
+                    JobPairs.addJobPairAttributes(pairId, stageNumber, props, con);
+                }
+                JobPairs.setPairStatus(pairId, targetStatus, con);
                 JobPairs.setPairStageStatus(
                     pairId,
-                    StatusCode.STATUS_COMPLETE.getVal(),
+                    targetStatus,
                     stageNumber,
                     con
                 );
@@ -792,16 +793,16 @@ public class JobPairs {
         int stageNumber,
         int processorId
     ) {
+        File sandbox = null;
         try {
             JobPair pair = JobPairs.getPairDetailed(pairId);
             File output = new File(JobPairs.getFilePath(pair, stageNumber));
             Processor p = Processors.get(processorId);
-            // Run the processor on the benchmark file
             List<File> files = new ArrayList<>();
             files.add(new File(p.getFilePath()));
             files.add(new File(pair.getBench().getPath()));
             files.add(output);
-            File sandbox = Util.copyFilesToNewSandbox(files);
+            sandbox = Util.copyFilesToNewSandbox(files);
             String benchPath = new File(
                 sandbox,
                 new File(pair.getBench().getPath()).getName()
@@ -817,20 +818,18 @@ public class JobPairs {
 
             String[] procCmd = new String[3];
             procCmd[0] = "./" + R.PROCESSOR_RUN_SCRIPT;
-
             procCmd[1] = outputPath;
-
             procCmd[2] = benchPath;
             String propstr = Util.executeProcessorSandboxCommand(procCmd, null, working);
-            FileUtils.deleteQuietly(sandbox);
 
             // Load results into a properties file
             Properties prop = new Properties();
             prop.load(new StringReader(propstr));
-
             return prop;
         } catch (Exception e) {
             log.error("runPostProcessorOnPair", e);
+        } finally {
+            if (sandbox != null) { FileUtils.deleteQuietly(sandbox); }
         }
         return null;
     }
@@ -876,28 +875,29 @@ public class JobPairs {
         Integer attemptNo
     ) {
         PreparedStatement ps = null;
+        java.sql.Savepoint savepoint = createAttrSavepoint(con);
         try {
             ps = con.prepareStatement("CALL starexec.AddJobAttr(?, ?, ?, ?, ?)");
             ps.setInt(1, pairId);
-
             ps.setString(2, key);
             ps.setString(3, val);
             ps.setInt(4, stageId);
             setNullableInt(ps, 5, attemptNo);
-            boolean hasResultSet = ps.execute();
-            if (hasResultSet) {
-                ResultSet rs = ps.getResultSet();
-                while (rs.next()) {
-                    // consume the result set
+            if (ps.execute()) {
+                try (ResultSet rs = ps.getResultSet()) {
+                    while (rs != null && rs.next()) {
+                        // consume the result set
+                    }
                 }
-                Common.safeClose(rs);
             }
+            releaseAttrSavepoint(con, savepoint);
         } catch (Exception e) {
             if (namesStaleAttempt(e)) {
                 log.info("Pair " + pairId + ": attribute '" + key + "' refused as stale (attempt "
                         + attemptNo + "); nothing written: " + e.getMessage());
                 return false;
             }
+            rollbackAttrSavepoint(con, savepoint, pairId);
             log.error("addJobPairAttr", e);
         } finally {
             Common.safeClose(ps);
@@ -5220,5 +5220,39 @@ public class JobPairs {
     private static Integer getNullableInt(ResultSet rs, String column) throws SQLException {
         int val = rs.getInt(column);
         return rs.wasNull() ? null : val;
+    }
+
+    private static java.sql.Savepoint createAttrSavepoint(Connection con) {
+        try {
+            if (con != null && !con.getAutoCommit()) {
+                return con.setSavepoint();
+            }
+        } catch (SQLException | UnsupportedOperationException ignored) {
+            // best effort when driver/mock does not support savepoints
+        }
+        return null;
+    }
+
+    private static void releaseAttrSavepoint(Connection con, java.sql.Savepoint savepoint) {
+        if (con == null || savepoint == null) {
+            return;
+        }
+        try {
+            con.releaseSavepoint(savepoint);
+        } catch (SQLException ignored) {
+            // best effort
+        }
+    }
+
+    private static void rollbackAttrSavepoint(Connection con, java.sql.Savepoint savepoint, int pairId) {
+        if (con == null || savepoint == null) {
+            return;
+        }
+        try {
+            con.rollback(savepoint);
+            con.releaseSavepoint(savepoint);
+        } catch (SQLException rollbackEx) {
+            log.warn("addJobPairAttr: failed to roll back savepoint for pair " + pairId, rollbackEx);
+        }
     }
 }

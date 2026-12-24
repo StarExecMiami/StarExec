@@ -323,4 +323,120 @@ public class SpacesUploadBatchValidationTest {
                 "Expected per-batch heartbeat/progress notifications, got " + progressCalls.get());
         }
     }
+
+    @Test
+    public void clearsBatchAndRestoresPathsOnProcessorFailureWithoutQuadraticRetries() throws Exception {
+        createBenchFiles(55); // First batch of 50 fails in processor/addAndAssociate, remaining 5 must flush cleanly
+        Connection con = mock(Connection.class);
+        List<Integer> observedBatchSizes = new ArrayList<>();
+        List<String> listenerErrors = new ArrayList<>();
+        AtomicInteger addCalls = new AtomicInteger(0);
+
+        TraversalProgressListener listener = new TraversalProgressListener() {
+            @Override public void onSpaceCreated(int spaceId, String spacePath) {}
+            @Override public void onBenchmarksProcessed(int processedCount, int totalProcessed) {}
+            @Override public void onProgress(int dirs, int found, int processed, int spaces) {}
+            @Override public void onComplete(int found, int processed, int spaces) {}
+            @Override public void onError(String errorMessage) { listenerErrors.add(errorMessage); }
+        };
+
+        try (MockedStatic<Common> common = Mockito.mockStatic(Common.class);
+             MockedStatic<Validator> validator = Mockito.mockStatic(Validator.class);
+             MockedStatic<Benchmarks> benchmarks = Mockito.mockStatic(Benchmarks.class)) {
+
+            common.when(Common::getConnection).thenReturn(con);
+            validator.when(() -> Validator.shouldIgnoreFile(anyString())).thenReturn(false);
+            validator.when(() -> Validator.isValidBenchName(anyString())).thenReturn(true);
+            benchmarks.when(() -> Benchmarks.constructBenchmark(any(File.class), anyInt(), anyBoolean(), anyInt()))
+                .thenAnswer(inv -> makeBenchmark(inv.getArgument(0)));
+            benchmarks.when(() -> Benchmarks.validateForUpload(anyList(), any(), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    List<Benchmark> batch = inv.getArgument(0);
+                    observedBatchSizes.add(batch.size());
+                    return null;
+                });
+            benchmarks.when(() -> Benchmarks.isBenchValid(any())).thenReturn(true);
+            benchmarks.when(() -> Benchmarks.addAndAssociate(anyList(), anyInt(), any(), any()))
+                .thenAnswer(inv -> {
+                    if (addCalls.incrementAndGet() == 1) {
+                        throw new StarExecException("Processor timed out after 120 seconds");
+                    }
+                    return List.of(1);
+                });
+
+            Spaces.traverseAndAddBenchmarks(
+                extractDir.toFile(),
+                29883,
+                5,
+                32,
+                true,
+                new Permission(),
+                null,
+                false,
+                29883,
+                false,
+                listener,
+                null,
+                persistentDir.toFile()
+            );
+
+            assertEquals(List.of(50, 5), observedBatchSizes,
+                "Failed batch must be cleared in finally so remaining files do not retry in O(N^2)");
+            assertEquals(1, listenerErrors.size());
+            assertTrue(listenerErrors.get(0).contains("Processor timed out after 120 seconds"));
+            try (Stream<Path> persisted = Files.list(persistentDir)) {
+                assertEquals(5, persisted.count(), "Rolled-back first batch must be removed; second batch kept");
+            }
+        }
+    }
+
+    @Test
+    public void reportsPostVisitDirectoryFlushErrorToProgressListener() throws Exception {
+        createBenchFiles(3); // < batchSize so flush happens in postVisitDirectory
+        Connection con = mock(Connection.class);
+        List<String> listenerErrors = new ArrayList<>();
+
+        TraversalProgressListener listener = new TraversalProgressListener() {
+            @Override public void onSpaceCreated(int spaceId, String spacePath) {}
+            @Override public void onBenchmarksProcessed(int processedCount, int totalProcessed) {}
+            @Override public void onProgress(int dirs, int found, int processed, int spaces) {}
+            @Override public void onComplete(int found, int processed, int spaces) {}
+            @Override public void onError(String errorMessage) { listenerErrors.add(errorMessage); }
+        };
+
+        try (MockedStatic<Common> common = Mockito.mockStatic(Common.class);
+             MockedStatic<Validator> validator = Mockito.mockStatic(Validator.class);
+             MockedStatic<Benchmarks> benchmarks = Mockito.mockStatic(Benchmarks.class)) {
+
+            common.when(Common::getConnection).thenReturn(con);
+            validator.when(() -> Validator.shouldIgnoreFile(anyString())).thenReturn(false);
+            validator.when(() -> Validator.isValidBenchName(anyString())).thenReturn(true);
+            benchmarks.when(() -> Benchmarks.constructBenchmark(any(File.class), anyInt(), anyBoolean(), anyInt()))
+                .thenAnswer(inv -> makeBenchmark(inv.getArgument(0)));
+            benchmarks.when(() -> Benchmarks.validateForUpload(anyList(), any(), any(), any(), any()))
+                .thenReturn(null);
+            benchmarks.when(() -> Benchmarks.isBenchValid(any())).thenReturn(true);
+            benchmarks.when(() -> Benchmarks.addAndAssociate(anyList(), anyInt(), any(), any()))
+                .thenThrow(new StarExecException("Post-visit processor failure"));
+
+            Spaces.traverseAndAddBenchmarks(
+                extractDir.toFile(),
+                29883,
+                5,
+                32,
+                true,
+                new Permission(),
+                null,
+                false,
+                29883,
+                false,
+                listener,
+                null,
+                persistentDir.toFile()
+            );
+
+            assertEquals(1, listenerErrors.size());
+            assertTrue(listenerErrors.get(0).contains("Post-visit processor failure"));
+        }
+    }
 }

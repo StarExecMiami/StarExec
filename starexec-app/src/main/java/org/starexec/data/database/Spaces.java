@@ -3415,63 +3415,72 @@ public class Spaces {
 				if (batch != null && !batch.isEmpty()) {
 					String lastProcessedPath = batch.get(batch.size() - 1).getPath();
 					int processed = batch.size();
-					if (progressListener != null) {
-						progressListener.onProgress(
-							directoriesVisited.get(),
-							filesFound.get(),
-							filesProcessed.get(),
-							spacesCreated.get()
-						);
-					}
-					String unresolved = Benchmarks.validateForUpload(batch, depRootSpaceId, linked, usesDeps, statusId);
-					if (unresolved != null) {
-						String errorMessage = "Benchmark dependencies failed to validate: " + unresolved;
-						batch.clear();
-						if (statusId != null) {
-							Uploads.setBenchmarkErrorMessage(statusId, errorMessage);
-						}
+					try {
 						if (progressListener != null) {
-							progressListener.onError(errorMessage);
+							progressListener.onProgress(
+								directoriesVisited.get(),
+								filesFound.get(),
+								filesProcessed.get(),
+								spacesCreated.get()
+							);
 						}
-						throw new BatchValidationAbortException(errorMessage);
-					}
-					if (persistentRootPath != null) {
-						List<Path> promotedTargets = new ArrayList<>(batch.size());
-						try {
+						String unresolved = Benchmarks.validateForUpload(batch, depRootSpaceId, linked, usesDeps, statusId);
+						if (unresolved != null) {
+							String errorMessage = "Benchmark dependencies failed to validate: " + unresolved;
+							if (statusId != null) {
+								Uploads.setBenchmarkErrorMessage(statusId, errorMessage);
+							}
+							if (progressListener != null) {
+								progressListener.onError(errorMessage);
+							}
+							throw new BatchValidationAbortException(errorMessage);
+						}
+						if (persistentRootPath != null) {
+							List<Path> promotedTargets = new ArrayList<>(batch.size());
+							List<String> originalPaths = new ArrayList<>(batch.size());
 							for (Benchmark b : batch) {
-								if (Benchmarks.isBenchValid(b.getAttributes())) {
-									Path target = UploadArtifactFileSystem.copyRegularFileToRoot(
-										Paths.get(b.getPath()), extractRootPath, persistentRootPath);
-									b.setPath(target.toAbsolutePath().toString());
-									promotedTargets.add(target);
-								}
+								originalPaths.add(b.getPath());
 							}
+							try {
+								for (Benchmark b : batch) {
+									if (Benchmarks.isBenchValid(b.getAttributes())) {
+										Path target = UploadArtifactFileSystem.copyRegularFileToRoot(
+											Paths.get(b.getPath()), extractRootPath, persistentRootPath);
+										b.setPath(target.toAbsolutePath().toString());
+										promotedTargets.add(target);
+									}
+								}
+								Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, con);
+							} catch (SQLException | IOException | StarExecException | RuntimeException e) {
+								for (int i = 0; i < batch.size(); i++) {
+									batch.get(i).setPath(originalPaths.get(i));
+								}
+								for (Path target : promotedTargets) {
+									try {
+										UploadArtifactFileSystem.deleteFileWithoutFollowingLinks(target);
+									} catch (IOException cleanupEx) {
+										log.warn("Failed to remove rolled-back benchmark copy " + target, cleanupEx);
+									}
+								}
+								throw e;
+							}
+						} else {
 							Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, con);
-						} catch (SQLException | IOException | StarExecException | RuntimeException e) {
-							for (Path target : promotedTargets) {
-								try {
-									UploadArtifactFileSystem.deleteFileWithoutFollowingLinks(target);
-								} catch (IOException cleanupEx) {
-									log.warn("Failed to remove rolled-back benchmark copy " + target, cleanupEx);
-								}
-							}
-							throw e;
 						}
-					} else {
-						Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, con);
-					}
-					filesProcessed.addAndGet(processed);
-					batch.clear();
-					
-					// Notify listener
-					if (progressListener != null) {
-						progressListener.onBenchmarksProcessed(processed, filesProcessed.get());
-						progressListener.onBatchCommitted(lastProcessedPath, filesProcessed.get());
-					}
-					
-					// Update upload status
-					if (uploadTimer.getTime() > R.UPLOAD_STATUS_TIME_BETWEEN_UPDATES) {
-						uploadTimer.reset();
+						filesProcessed.addAndGet(processed);
+
+						// Notify listener
+						if (progressListener != null) {
+							progressListener.onBenchmarksProcessed(processed, filesProcessed.get());
+							progressListener.onBatchCommitted(lastProcessedPath, filesProcessed.get());
+						}
+
+						// Update upload status
+						if (uploadTimer.getTime() > R.UPLOAD_STATUS_TIME_BETWEEN_UPDATES) {
+							uploadTimer.reset();
+						}
+					} finally {
+						batch.clear();
 					}
 				}
 			}
@@ -3623,6 +3632,9 @@ public class Spaces {
 						throw e;
 					} catch (Exception e) {
 						log.error("Error flushing batch for directory: " + dir, e);
+						if (progressListener != null) {
+							progressListener.onError("Error flushing batch for directory " + dir + ": " + e.getMessage());
+						}
 					}
 				}
 				
