@@ -1,5 +1,5 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"
-        import="org.starexec.data.database.Spaces,org.starexec.data.database.Users,org.starexec.data.security.GeneralSecurity, org.starexec.data.security.SpaceSecurity, org.starexec.util.SessionUtil, org.starexec.logger.StarLogger, java.util.List, jakarta.servlet.http.Cookie" %>
+        import="org.starexec.constants.R,org.starexec.data.database.Spaces,org.starexec.data.database.Users,org.starexec.data.security.GeneralSecurity, org.starexec.data.security.SpaceSecurity, org.starexec.util.SessionUtil, org.starexec.logger.StarLogger, java.util.List, jakarta.servlet.http.Cookie" %>
 <%@taglib prefix="star" tagdir="/WEB-INF/tags" %>
 <%@taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
@@ -17,14 +17,18 @@
 	if (contextPath == null || contextPath.isEmpty()) {
 		contextPath = "/";
 	}
+	String secureCookieAttr = (R.SECURE_COOKIES || request.isSecure()
+		|| "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"))) ? "; Secure" : "";
 
-	String spaceChain = "1";
+	String spaceChain = "";
+	boolean explicitSpaceRequest = false;
 	int effectiveSpaceId = -1;
 	try {
 		String idParam = request.getParameter("id");
 		if (idParam != null && !idParam.isEmpty()) {
 			int spaceId = Integer.parseInt(idParam);
 			if (SpaceSecurity.canUserSeeSpace(spaceId, uid).isSuccess() && spaceId > 0) {
+				explicitSpaceRequest = true;
 				effectiveSpaceId = spaceId;
 				List<Integer> idChain = Spaces.getChainToRoot(spaceId);
 				StringBuilder stringChain = new StringBuilder();
@@ -35,12 +39,12 @@
 				stringChain.delete(stringChain.length() - 1, stringChain.length());
 				spaceChain = stringChain.toString();
 				pageTitle = Spaces.get(spaceId).getName();
-				// Set cookie so future requests without id can fall back to this space (plan 1.2: HttpOnly, Secure, SameSite=Lax).
-				String cookieValue = COOKIE_LAST_SPACE_ID + "=" + spaceId + "; Path=" + contextPath + "; Max-Age=" + (365 * 24 * 60 * 60) + "; HttpOnly; Secure; SameSite=Lax";
+				// Keep this non-auth UI preference cookie writable by spaces.js so client-side tree navigation stays in sync.
+				String cookieValue = COOKIE_LAST_SPACE_ID + "=" + spaceId + "; Path=" + contextPath + "; Max-Age=" + (365 * 24 * 60 * 60) + "; SameSite=Lax" + secureCookieAttr;
 				response.addHeader("Set-Cookie", cookieValue);
 			}
 		} else {
-			// No id in URL: use cookie if valid (plan 1). Note: cookie is domain-wide, not per-tab (plan 1.1).
+			// No id in URL: expose cookie chain only as a non-explicit fallback for subspaces when localStorage is empty.
 			Cookie[] cookies = request.getCookies();
 			if (cookies != null) {
 				for (Cookie c : cookies) {
@@ -51,15 +55,17 @@
 								int cookieSpaceId = Integer.parseInt(val.trim());
 								if (cookieSpaceId > 0 && SpaceSecurity.canUserSeeSpace(cookieSpaceId, uid).isSuccess()) {
 									effectiveSpaceId = cookieSpaceId;
-									List<Integer> idChain = Spaces.getChainToRoot(cookieSpaceId);
-									StringBuilder stringChain = new StringBuilder();
-									for (Integer id : idChain) {
-										stringChain.append(id);
-										stringChain.append(",");
+									if (cookieSpaceId > 1) {
+										List<Integer> idChain = Spaces.getChainToRoot(cookieSpaceId);
+										StringBuilder stringChain = new StringBuilder();
+										for (Integer id : idChain) {
+											stringChain.append(id);
+											stringChain.append(",");
+										}
+										stringChain.delete(stringChain.length() - 1, stringChain.length());
+										spaceChain = stringChain.toString();
+										pageTitle = Spaces.get(cookieSpaceId).getName();
 									}
-									stringChain.delete(stringChain.length() - 1, stringChain.length());
-									spaceChain = stringChain.toString();
-									pageTitle = Spaces.get(cookieSpaceId).getName();
 								}
 								break;
 							} catch (NumberFormatException nfe) {
@@ -68,7 +74,7 @@
 						}
 						// If we did not use it (invalid or no permission), clear the cookie
 						if (effectiveSpaceId <= 0) {
-							String clearCookieHeader = COOKIE_LAST_SPACE_ID + "=; Path=" + contextPath + "; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
+							String clearCookieHeader = COOKIE_LAST_SPACE_ID + "=; Path=" + contextPath + "; Max-Age=0; SameSite=Lax" + secureCookieAttr;
 							response.addHeader("Set-Cookie", clearCookieHeader);
 						}
 						break;
@@ -80,6 +86,7 @@
 		log.error("Exception", e);
 	}
 	request.setAttribute("spaceChain", spaceChain);
+	request.setAttribute("explicitSpaceRequest", explicitSpaceRequest);
 
 	request.setAttribute("userId", uid);
 	boolean canViewPermissions = !Users.isPublicUser(uid);
@@ -91,7 +98,7 @@
                js="util/draggable, util/spaceTree, util/sortButtons, common/delaySpinner, lib/dataTables.min, lib/jstree.min, util/tree, explore/spaces, util/datatablesUtility, common/heatcolor, lib/jquery.ba-throttle-debounce.min, shared/sharedFunctions, util/selectInDatatable"
                css="jstree/default-dark/style.min, common/delaySpinner, common/table, explore/common, explore/spaces">
 	<span id="userId" value="${userId}"></span>
-	<span id="spaceChain" value="${spaceChain}"></span>
+	<span id="spaceChain" value="${spaceChain}" data-explicit-space="${explicitSpaceRequest}"></span>
 	<div id="explorer">
 		<h3>Spaces</h3>
 		<div id="exploreList" aria-label="Spaces"></div>

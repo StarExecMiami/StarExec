@@ -571,6 +571,21 @@ function doSolverCopyPost(ids, destSpace, spaceId, hierarchy, copy) {
 	});
 }
 
+function persistLastSpaceCookie(spaceId) {
+	var numericId = parseInt(String(spaceId), 10);
+	if (!Number.isInteger(numericId) || numericId <= 0) {
+		return;
+	}
+	var cookiePath = (typeof starexecRoot === "string" && starexecRoot) ? starexecRoot : "/";
+	if (cookiePath.length > 1 && cookiePath.endsWith("/")) {
+		cookiePath = cookiePath.slice(0, -1);
+	}
+	var secureAttr = (window.location && window.location.protocol === "https:") ? "; Secure" : "";
+	document.cookie = "starexec_last_space_id=" + numericId
+		+ "; Path=" + cookiePath
+		+ "; Max-Age=31536000; SameSite=Lax" + secureAttr;
+}
+
 function spaceIsLeaf(spaceId) {
 	var tree = $('#exploreList').jstree(true);
 	return Boolean(tree && tree.is_leaf(String(spaceId)));
@@ -607,6 +622,7 @@ function initSpaceExplorer() {
 			// We replace rather than push so the Back button still navigates away
 			//   from the Space Explorer
 			window.history.replaceState(null, "Space Explorer", permalink);
+			persistLastSpaceCookie(id);
 		}
 	});
 
