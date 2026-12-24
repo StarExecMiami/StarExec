@@ -22,12 +22,16 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+
+import org.starexec.data.database.ErrorLogs;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -191,6 +195,79 @@ public class ErrorLogReportTaskTest {
 		assertRanThroughSince(loggedBefore);
 	}
 
+	@Test
+	public void moreThanTwoHundredLogsCapsDigestTruncatesLargeMessagesAndDeletesByMaxId() {
+		int totalRows = ErrorLogs.MAX_LOGS_PER_REPORT + 35;
+		Instant base = Instant.now().minus(2, ChronoUnit.DAYS);
+		for (int i = 1; i <= totalRows; i++) {
+			String msg = (i == totalRows)
+					? "BIG-" + "x".repeat(Mail.MAX_ERROR_LOG_MESSAGE_CHARS + 500) + "-TAIL_MARKER"
+					: "error-row-" + i;
+			table.insert(msg, StarLevel.ERROR, Timestamp.from(base.plusSeconds(i)));
+		}
+		subscribe(7, "root@example.org", true);
+		accepted = 1;
+		whileSending = () -> table.insert("post-snapshot-row", StarLevel.WARN, Timestamp.from(Instant.now()));
+
+		runTheTask();
+
+		assertEquals(1, reports.size());
+		String report = reports.get(0);
+		assertTrue(report.contains("showing the most recent " + ErrorLogs.MAX_LOGS_PER_REPORT
+				+ " of " + totalRows + " error log(s) (35 omitted)"),
+				"report should include omitted-count summary header: " + report.substring(0, Math.min(300, report.length())));
+		assertTrue(report.contains("BIG-"), "newest oversized row should be present");
+		assertTrue(report.contains("[truncated 516 chars]"),
+				"oversized message should be truncated at 4 KiB");
+		assertFalse(report.contains("-TAIL_MARKER"), "tail beyond 4 KiB must be truncated");
+		assertFalse(report.contains("error-row-1\n"), "oldest omitted rows must not be fetched into the digest");
+		assertTrue(report.contains("error-row-" + (totalRows - 1)), "recent rows within limit should appear");
+
+		assertTrue(table.executedSql.contains("SELECT 1 FROM starexec.error_logs WHERE time < ? LIMIT 1"),
+				"existBefore should use bounded LIMIT 1 query");
+		assertTrue(table.executedSql.contains("DELETE FROM starexec.error_logs WHERE id <= ?"),
+				"delivery cleanup should use SQL id <= ? delete");
+		assertFalse(table.executedSql.stream().anyMatch(s -> s.contains("GetAllErrorLogs") || s.contains("GetErrorLogsBefore")),
+				"unbounded stored procedures must not be used");
+		assertEquals(List.of("post-snapshot-row"), table.messages(),
+				"all snapshot rows deleted in SQL while post-snapshot row survives");
+		assertRanThrough();
+	}
+
+	@Test
+	public void unsentPurgeDeletesExpiredRowsBeyondDigestCapInSqlUpToMaxId() {
+		int expiredCount = ErrorLogs.MAX_LOGS_PER_REPORT + 20;
+		Instant sixDaysAgo = Instant.now().minus(6, ChronoUnit.DAYS);
+		Instant twoDaysAgo = Instant.now().minus(2, ChronoUnit.DAYS);
+		for (int i = 1; i <= expiredCount; i++) {
+			table.insert("expired-" + i, StarLevel.ERROR, Timestamp.from(sixDaysAgo.plusSeconds(i)));
+		}
+		table.insert("recent-kept", StarLevel.WARN, Timestamp.from(twoDaysAgo));
+		subscribe(7, "root@example.org", true);
+		accepted = 0;
+		whileSending = () -> table.insert("old-timestamp-after-snapshot", StarLevel.ERROR,
+				Timestamp.from(sixDaysAgo));
+
+		runTheTask();
+
+		assertTrue(table.executedSql.contains("DELETE FROM starexec.error_logs WHERE id <= ? AND time < ?"),
+				"unsent purge should use SQL id <= ? AND time < ? delete");
+		assertTrue(table.messages().stream().noneMatch(m -> m.startsWith("expired-")),
+				"all expired rows within snapshot must be purged in SQL");
+		assertTrue(table.messages().containsAll(List.of("recent-kept", "old-timestamp-after-snapshot")),
+				"recent and post-snapshot rows must survive: " + table.messages());
+		assertTrue(table.added().stream().anyMatch(m -> m.contains(expiredCount + " line(s) older than 5 days are deleted unsent")),
+				"log should report exact SQL-deleted count: " + table.added());
+		assertRanThrough();
+	}
+
+	@Test
+	public void sendErrorLogsTaskHasTenMinuteStartupDelayAndDailyPeriod() {
+		assertEquals(10, PeriodicTasks.PeriodicTask.SEND_ERROR_LOGS.delay);
+		assertEquals(1440, PeriodicTasks.PeriodicTask.SEND_ERROR_LOGS.period.get());
+		assertEquals(TimeUnit.MINUTES, PeriodicTasks.PeriodicTask.SEND_ERROR_LOGS.unit);
+	}
+
 	/** The task neither failed, nor sent a statement the fake table does not know, nor left anything open. */
 	private void assertRanThrough() {
 		assertRanThroughSince(0);
@@ -272,6 +349,7 @@ public class ErrorLogReportTaskTest {
 	private static final class FakeErrorLogTable {
 		private final List<Row> rows = new ArrayList<>();
 		private final List<String> added = new ArrayList<>();
+		final List<String> executedSql = new ArrayList<>();
 		final List<String> unexpected = new ArrayList<>();
 		private int nextId = 1;
 		int refuseDeletes;
@@ -370,8 +448,26 @@ public class ErrorLogReportTaskTest {
 		}
 
 		private List<Map<String, Object>> query(String sql, Map<Integer, Object> parameters) {
+			executedSql.add(sql);
 			List<Map<String, Object>> answer = new ArrayList<>();
-			if (sql.equals("SELECT * FROM starexec.GetAllErrorLogs()")) {
+			if (sql.equals("SELECT 1 FROM starexec.error_logs WHERE time < ? LIMIT 1")) {
+				Timestamp before = (Timestamp) parameters.get(1);
+				rows.stream().filter(r -> r.time.before(before)).findFirst()
+						.ifPresent(r -> answer.add(Map.of("1", 1)));
+			} else if (sql.equals("SELECT COUNT(*), COALESCE(MAX(id), 0) FROM starexec.error_logs")) {
+				long count = rows.size();
+				int maxId = rows.stream().mapToInt(r -> r.id).max().orElse(0);
+				answer.add(Map.of("1", count, "2", maxId));
+			} else if (sql.equals("SELECT id, time, level, message FROM starexec.error_logs WHERE id <= ? ORDER BY time DESC, id DESC LIMIT ?")) {
+				int maxId = (Integer) parameters.get(1);
+				int limit = (Integer) parameters.get(2);
+				rows.stream()
+						.filter(r -> r.id <= maxId)
+						.sorted(Comparator.comparing((Row r) -> r.time).reversed()
+								.thenComparing(Comparator.comparingInt((Row r) -> r.id).reversed()))
+						.limit(limit)
+						.forEach(r -> answer.add(columns(r)));
+			} else if (sql.equals("SELECT * FROM starexec.GetAllErrorLogs()")) {
 				rows.forEach(r -> answer.add(columns(r)));
 			} else if (sql.equals("SELECT * FROM starexec.GetErrorLogsBefore(?)")) {
 				Timestamp before = (Timestamp) parameters.get(1);
@@ -388,8 +484,11 @@ public class ErrorLogReportTaskTest {
 		}
 
 		private int update(String sql, Map<Integer, Object> parameters) throws Exception {
+			executedSql.add(sql);
 			boolean delete = sql.equals("SELECT starexec.DeleteErrorLogsBefore(?)")
-					|| sql.equals("DELETE FROM starexec.error_logs WHERE id = ANY(?)");
+					|| sql.equals("DELETE FROM starexec.error_logs WHERE id = ANY(?)")
+					|| sql.equals("DELETE FROM starexec.error_logs WHERE id <= ?")
+					|| sql.equals("DELETE FROM starexec.error_logs WHERE id <= ? AND time < ?");
 			if (delete && refuseDeletes > 0) {
 				refuseDeletes--;
 				throw new SQLException("the database refused the delete");
@@ -401,6 +500,13 @@ public class ErrorLogReportTaskTest {
 			} else if (sql.equals("DELETE FROM starexec.error_logs WHERE id = ANY(?)")) {
 				Set<Object> ids = new HashSet<>(Arrays.asList((Object[]) ((Array) parameters.get(1)).getArray()));
 				rows.removeIf(r -> ids.contains(r.id));
+			} else if (sql.equals("DELETE FROM starexec.error_logs WHERE id <= ?")) {
+				int maxId = (Integer) parameters.get(1);
+				rows.removeIf(r -> r.id <= maxId);
+			} else if (sql.equals("DELETE FROM starexec.error_logs WHERE id <= ? AND time < ?")) {
+				int maxId = (Integer) parameters.get(1);
+				Timestamp cutoff = (Timestamp) parameters.get(2);
+				rows.removeIf(r -> r.id <= maxId && r.time.before(cutoff));
 			} else {
 				unexpected.add(sql);
 			}
@@ -418,6 +524,7 @@ public class ErrorLogReportTaskTest {
 					case "next":
 						return ++at[0] < answer.size();
 					case "getInt":
+					case "getLong":
 					case "getString":
 					case "getTimestamp":
 						Object key = invocation.getArgument(0);
@@ -435,6 +542,9 @@ public class ErrorLogReportTaskTest {
 			}
 			if (type == int.class) {
 				return 0;
+			}
+			if (type == long.class) {
+				return 0L;
 			}
 			return null;
 		}

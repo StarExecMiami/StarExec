@@ -15,6 +15,32 @@ import java.util.Optional;
 
 public class ErrorLogs {
 
+	public static final int MAX_LOGS_PER_REPORT = 200;
+
+	public static final class ErrorLogSnapshot {
+		private final long totalCount;
+		private final int maxId;
+		private final List<ErrorLog> logs;
+
+		public ErrorLogSnapshot(long totalCount, int maxId, List<ErrorLog> logs) {
+			this.totalCount = totalCount;
+			this.maxId = maxId;
+			this.logs = logs;
+		}
+
+		public long getTotalCount() {
+			return totalCount;
+		}
+
+		public int getMaxId() {
+			return maxId;
+		}
+
+		public List<ErrorLog> getLogs() {
+			return logs;
+		}
+	}
+
 	// We have to use NonSavingStarLogger here to prevent us from attempting to save errors that occur in this class.
 	// If we tried to save an error that occurred in this class to the error_logs table it would call us to recursively
 	// call the methods in this class again potentially leading to infinite recursion.
@@ -125,12 +151,112 @@ public class ErrorLogs {
 		java.sql.ResultSet rs = null;
 		try {
 			con = Common.getConnection();
-			ps = con.prepareStatement("SELECT * FROM starexec.GetErrorLogsBefore(?)");
+			ps = con.prepareStatement("SELECT 1 FROM starexec.error_logs WHERE time < ? LIMIT 1");
 			ps.setTimestamp(1, time);
 			rs = ps.executeQuery();
-			return getFirst(rs).isPresent();
+			return rs.next();
 		} finally {
 			Common.safeClose(rs);
+			Common.safeClose(ps);
+			Common.safeClose(con);
+		}
+	}
+
+	/**
+	 * Captures a bounded snapshot of error_logs for reporting: total row count, snapshot high-water mark id,
+	 * and at most {@code maxLogs} most recent rows with {@code id <= maxId}.
+	 *
+	 * @param maxLogs maximum number of recent error logs to materialize.
+	 * @return bounded snapshot of error logs.
+	 * @throws SQLException on database error.
+	 */
+	public static ErrorLogSnapshot getReportSnapshot(final int maxLogs) throws SQLException {
+		if (maxLogs < 0) {
+			throw new IllegalArgumentException("maxLogs must be non-negative");
+		}
+		Connection con = null;
+		PreparedStatement summaryPs = null;
+		ResultSet summaryRs = null;
+		PreparedStatement logsPs = null;
+		ResultSet logsRs = null;
+		try {
+			con = Common.getConnection();
+			summaryPs = con.prepareStatement(
+				"SELECT COUNT(*), COALESCE(MAX(id), 0) FROM starexec.error_logs"
+			);
+			summaryRs = summaryPs.executeQuery();
+			long totalCount = 0L;
+			int maxId = 0;
+			if (summaryRs.next()) {
+				totalCount = summaryRs.getLong(1);
+				maxId = summaryRs.getInt(2);
+			}
+			if (totalCount == 0L || maxId <= 0 || maxLogs == 0) {
+				return new ErrorLogSnapshot(totalCount, maxId, new ArrayList<>());
+			}
+			logsPs = con.prepareStatement(
+				"SELECT id, time, level, message FROM starexec.error_logs "
+					+ "WHERE id <= ? ORDER BY time DESC, id DESC LIMIT ?"
+			);
+			logsPs.setInt(1, maxId);
+			logsPs.setInt(2, maxLogs);
+			logsRs = logsPs.executeQuery();
+			List<ErrorLog> logs = ErrorLogs.resultsToErrorLogs(logsRs);
+			return new ErrorLogSnapshot(totalCount, maxId, logs);
+		} finally {
+			Common.safeClose(logsRs);
+			Common.safeClose(logsPs);
+			Common.safeClose(summaryRs);
+			Common.safeClose(summaryPs);
+			Common.safeClose(con);
+		}
+	}
+
+	/**
+	 * Deletes all error logs with {@code id <= maxId}, preserving any logs written after the snapshot.
+	 *
+	 * @param maxId inclusive upper bound on id to delete.
+	 * @return number of rows deleted.
+	 * @throws SQLException on database error.
+	 */
+	public static int deleteUpToId(final int maxId) throws SQLException {
+		if (maxId <= 0) {
+			return 0;
+		}
+		Connection con = null;
+		PreparedStatement ps = null;
+		try {
+			con = Common.getConnection();
+			ps = con.prepareStatement("DELETE FROM starexec.error_logs WHERE id <= ?");
+			ps.setInt(1, maxId);
+			return ps.executeUpdate();
+		} finally {
+			Common.safeClose(ps);
+			Common.safeClose(con);
+		}
+	}
+
+	/**
+	 * Deletes error logs with {@code id <= maxId} and {@code time < cutoff}.
+	 *
+	 * @param maxId inclusive upper bound on id to consider.
+	 * @param cutoff exclusive upper bound on timestamp to delete.
+	 * @return number of rows deleted.
+	 * @throws SQLException on database error.
+	 */
+	public static int deleteBeforeUpToId(final int maxId, final Timestamp cutoff) throws SQLException {
+		if (maxId <= 0) {
+			return 0;
+		}
+		Connection con = null;
+		PreparedStatement ps = null;
+		try {
+			con = Common.getConnection();
+			ps = con.prepareStatement("DELETE FROM starexec.error_logs WHERE id <= ? AND time < ?");
+			ps.setInt(1, maxId);
+			ps.setTimestamp(2, cutoff);
+			return ps.executeUpdate();
+		} finally {
 			Common.safeClose(ps);
 			Common.safeClose(con);
 		}
