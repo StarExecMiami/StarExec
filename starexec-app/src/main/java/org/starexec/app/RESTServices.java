@@ -7437,12 +7437,12 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 	public String removeQueue(@PathParam("id") int queueId, @Context HttpServletRequest request) {
 		log.debug("starting removeQueue");
 		int userId = SessionUtil.getUserId(request);
-		ValidatorStatusCode status = QueueSecurity.canUserEditQueue(userId, queueId);
+		ValidatorStatusCode status = QueueSecurity.canUserDeleteQueue(userId, queueId);
 		if (!status.isSuccess()) {
 			return gson.toJson(status);
 		}
-		Queues.removeQueue(queueId);
-		return gson.toJson(new ValidatorStatusCode(true, "Queue removed successfully"));
+		return Queues.removeQueue(queueId) ? gson.toJson(new ValidatorStatusCode(true, "Queue removed successfully"))
+				: gson.toJson(ERROR_DATABASE);
 	}
 
 	/**
@@ -8078,7 +8078,7 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 	@Produces("application/json")
 	public String removeQueueGlobal(@PathParam("queueId") int queueId, @Context HttpServletRequest request) {
 		int userId = SessionUtil.getUserId(request);
-		ValidatorStatusCode status = QueueSecurity.canUserEditQueue(userId, queueId);
+		ValidatorStatusCode status = QueueSecurity.canUserRemoveQueueGlobal(userId, queueId);
 		if (!status.isSuccess()) {
 			return gson.toJson(status);
 		}

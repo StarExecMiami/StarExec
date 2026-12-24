@@ -1853,12 +1853,32 @@ public class KubernetesNativeBackend implements Backend {
                 Set<String> labelled = new HashSet<>();
                 Set<String> schedulable = new HashSet<>();
                 Map<String, Long> maxCpu = new HashMap<>();
-                List<Node> nodes = kubernetesClient
-                    .nodes()
-                    .withLabel(workerNodeSelectorKey, workerNodeSelectorValue)
-                    .list()
-                    .getItems();
+                List<Node> nodes = new ArrayList<>(listCandidateWorkerNodes());
+                String pinnedNode = getPinnedAppNodeName();
+                if (pinnedNode != null) {
+                    boolean alreadyPresent = false;
+                    for (Node n : nodes) {
+                        if (n != null && n.getMetadata() != null
+                                && pinnedNode.equals(n.getMetadata().getName())) {
+                            alreadyPresent = true;
+                            break;
+                        }
+                    }
+                    if (!alreadyPresent) {
+                        Node appNode = kubernetesClient.nodes().withName(pinnedNode).get();
+                        if (appNode != null) {
+                            nodes.add(appNode);
+                        }
+                    }
+                }
                 for (Node node : nodes) {
+                    boolean isPinnedAppNode = pinnedNode != null
+                        && node != null
+                        && node.getMetadata() != null
+                        && pinnedNode.equals(node.getMetadata().getName());
+                    if (!isPinnedAppNode && !matchesWorkerNodeSelector(node)) {
+                        continue;
+                    }
                     String queue = node.getMetadata() != null && node.getMetadata().getLabels() != null
                         ? node.getMetadata().getLabels().get(queueLabelKey)
                         : null;
@@ -2716,6 +2736,10 @@ public class KubernetesNativeBackend implements Backend {
                             .addNewEnv()
                                 .withName("STAREXEC_K8S_EPHEMERAL_POD")
                                 .withValue("1")
+                            .endEnv()
+                            .addNewEnv()
+                                .withName("STAREXEC_PAIR_HAS_OWN_CGROUP")
+                                .withValue("true")
                             .endEnv()
                             .addNewEnv()
                                 .withName("STAREXEC_OUTPUT_DIR")
@@ -5878,6 +5902,12 @@ public class KubernetesNativeBackend implements Backend {
                 if (earlier == EarlierStages.STALE_ATTEMPT) {
                     return releaseStaleExecution(execution, pairId, "earlier stage statuses");
                 }
+                if (earlier == EarlierStages.UNRECOVERABLE) {
+                    releaseAccountingIfSafe(
+                        execution, "unrecoverable earlier-stage snapshots for " + execution
+                    );
+                    return true;
+                }
                 if (earlier == EarlierStages.RETRY) {
                     return false;
                 }
@@ -5905,11 +5935,14 @@ public class KubernetesNativeBackend implements Backend {
                 // legitimate here either and the strict predicate is the right one.
                 if (!StatusCode.toStatusCode(terminalStatus).isTerminalExecutionResult()) {
                     log.error(
-                        "Refusing to record non-terminal status " + terminalStatus +
-                        " as the result of pair " + pairId + " (" + execution +
-                        "); the output is retained for diagnosis"
+                        "INGESTION INTERVENTION REQUIRED: refusing to record non-terminal status " +
+                        terminalStatus + " as the result of pair " + pairId + " (" + execution +
+                        "); the pair is left unresolved and its output is retained for diagnosis"
                     );
-                    return false;
+                    releaseAccountingIfSafe(
+                        execution, "refused non-terminal status for " + execution
+                    );
+                    return true;
                 }
 
                 PairStatusResult updated =
@@ -6038,7 +6071,7 @@ public class KubernetesNativeBackend implements Backend {
         }
 
         /** Outcome of recording the earlier stages of a finished execution. */
-        private enum EarlierStages { RECORDED, RETRY, STALE_ATTEMPT }
+        private enum EarlierStages { RECORDED, RETRY, STALE_ATTEMPT, UNRECOVERABLE }
 
         /**
          * The attempt this execution was submitted for, or null when it is unfenced.
@@ -6663,11 +6696,12 @@ public class KubernetesNativeBackend implements Backend {
                 StageStatusSnapshots.lastContradiction().ifPresent(log::warn);
             } catch (StageStatusSnapshots.InvalidSnapshotException e) {
                 log.error(
-                    "Refusing the stage snapshots for pair " + pairId + " (" + execution +
-                    "); nothing was written and the output is retained for diagnosis",
+                    "INGESTION INTERVENTION REQUIRED: refusing malformed stage snapshots for pair " +
+                    pairId + " (" + execution + "); nothing was written and the output is retained" +
+                    " for diagnosis",
                     e
                 );
-                return EarlierStages.RETRY;
+                return EarlierStages.UNRECOVERABLE;
             } catch (Exception e) {
                 log.error(
                     "Could not read the stage snapshots for pair " + pairId + " (" + execution +
@@ -6706,6 +6740,14 @@ public class KubernetesNativeBackend implements Backend {
                 // Not a failure and not applied: the pair was rerun, so this execution's
                 // stages are not its stages any more. Retrying cannot change that.
                 return EarlierStages.STALE_ATTEMPT;
+            }
+            if (result == StageStatusBatchResult.REJECTED_UNKNOWN_STAGE) {
+                log.error(
+                    "INGESTION INTERVENTION REQUIRED: refusing earlier stage statuses " + earlier +
+                    " for pair " + pairId + " (" + execution + "): stage number names no stage of" +
+                    " that pair. Nothing was written and the output is retained for diagnosis."
+                );
+                return EarlierStages.UNRECOVERABLE;
             }
             log.error(
                 "Could not record earlier stage statuses " + earlier + " for pair " + pairId +

@@ -55,19 +55,27 @@ replaced=0
 install_dir "$dst"
 for rel in "${files[@]}"; do
     rel="${rel#./}"
-    if [ -f "$dst/$rel" ] && cmp -s "$src/$rel" "$dst/$rel"; then
+    if [ -f "$dst/$rel" ] && [ ! -L "$dst/$rel" ] && cmp -s "$src/$rel" "$dst/$rel"; then
         continue
-    fi
-    if [ -e "$dst/$rel" ] || [ -L "$dst/$rel" ]; then
-        mkdir -p "$(dirname "$backup/$rel")"
-        mv "$dst/$rel" "$backup/$rel"
-        echo "  replaced $rel (previous copy kept in $backup/$rel)"
-        replaced=$((replaced + 1))
     fi
     install_dir "$(dirname "$dst/$rel")"
     tmp="$dst/$rel.tmp.$$"
     cp "$src/$rel" "$tmp"
     chmod 755 "$tmp"
+    if [ -d "$dst/$rel" ] && [ ! -L "$dst/$rel" ]; then
+        # A directory cannot be atomically replaced by rename(2); move it aside first.
+        mkdir -p "$(dirname "$backup/$rel")"
+        mv "$dst/$rel" "$backup/$rel"
+        echo "  replaced $rel (previous copy kept in $backup/$rel)"
+        replaced=$((replaced + 1))
+    elif [ -e "$dst/$rel" ] || [ -L "$dst/$rel" ]; then
+        # Copy the previous file or symlink to backup before atomic rename so the live
+        # path on shared storage is never transiently absent for running worker pods.
+        mkdir -p "$(dirname "$backup/$rel")"
+        cp -P -p "$dst/$rel" "$backup/$rel"
+        echo "  replaced $rel (previous copy kept in $backup/$rel)"
+        replaced=$((replaced + 1))
+    fi
     mv -f "$tmp" "$dst/$rel"
     tmp=""
     installed=$((installed + 1))

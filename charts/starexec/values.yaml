@@ -137,6 +137,8 @@ postgres:
     tag: "15"
   # Optional extra CLI arguments passed to the postgres:15 container (e.g. -c shared_buffers=1GB).
   extraArgs: []
+  # Memory-backed /dev/shm size limit for PostgreSQL dynamic shared memory (DSM) and parallel queries.
+  shmSizeLimit: "256Mi"
 
   # Connection configuration
   host: localhost

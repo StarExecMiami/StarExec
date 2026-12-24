@@ -732,6 +732,7 @@ for (( STAGE_INDEX = 0; STAGE_INDEX < NUM_STAGES; ++STAGE_INDEX )); do
 			ERROR_DETECTED=true
 		elif (grep 'terminationreason=' "$VARFILE") then
 			# generic case for failure
+			sendStageFailure "$ERROR_GENERAL" "${STAGE_NUMBERS[STAGE_INDEX]}"
 			ERROR_DETECTED=true
 		fi
 	elif [ "$BENCHMARKING_FRAMEWORK" == "$RUNSOLVER" ]; then
@@ -748,7 +749,8 @@ for (( STAGE_INDEX = 0; STAGE_INDEX < NUM_STAGES; ++STAGE_INDEX )); do
 			sleep 0.1
 		done
 
-		if [ -s "$_err_source" ] && grep -q 'job error:' "$_err_source"; then
+		if [ -n "${SGE_STDOUT_PATH:-}" ] && [ -s "$SGE_STDOUT_PATH" ] && grep -q 'job error:' "$SGE_STDOUT_PATH"; then
+			sendStageFailure "$ERROR_GENERAL" "${STAGE_NUMBERS[STAGE_INDEX]}"
 			ERROR_DETECTED=true
 		elif (grep 'CPU time exceeded' "$WATCHFILE" ) then
 			sendCpuExceededStatus

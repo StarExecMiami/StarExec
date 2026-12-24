@@ -151,7 +151,7 @@ public class CreateQueue extends HttpServlet {
 				return new ValidatorStatusCode(false, "Number of jobs must be 1 or 2");
 			}
 
-			return QueueSecurity.canUserMakeQueue(userId, queueName);
+			return QueueSecurity.canUserMakeQueue(userId, queueName + ".q");
 		} catch (Exception e) {
 			log.error("Exception during request validation: " + e.getMessage(), e);
 		}
