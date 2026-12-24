@@ -50,6 +50,21 @@ class DockerfileRuntimeTests(unittest.TestCase):
         self.assertIn("java -version", content)
         self.assertIn("su -s /bin/sh starexec_user -c 'command -v java && java -version'", content)
 
+    def test_job_runner_installs_and_verifies_solver_shared_libraries(self):
+        content = JOB_RUNNER_DOCKERFILE.read_text(encoding="utf-8")
+        for pkg in ("libcurl", "gmp", "libgomp"):
+            self.assertRegex(content, rf"(?m)^\s*{re.escape(pkg)}\s*\\$")
+        for soname in (
+            "/usr/lib/libcurl.so.4",
+            "/usr/lib/libgmp.so.10",
+            "/usr/lib/libgomp.so.1",
+        ):
+            self.assertIn(soname, content)
+        for symbol in ("curl_global_init", "curl_mime_addpart", "curl_easy_perform"):
+            self.assertIn(symbol, content)
+        self.assertIn("runsolver --version", content)
+        self.assertIn("GetComputerInfo --help", content)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -121,10 +121,13 @@ RUN apk add --no-cache \
     # Core execution requirements
     bash \
     coreutils \
-    # Solver binary compatibility (glibc + C++ runtime)
+    # Solver binary compatibility (glibc + C++ runtime + common solver shared libs)
     gcompat \
     libstdc++ \
     libgcc \
+    libcurl \
+    gmp \
+    libgomp \
     # Java runtime for JVM-based solvers (e.g., Leo-III)
     openjdk21-jre-headless \
     # Process control and monitoring
@@ -175,6 +178,25 @@ COPY --from=runsolver-builder --chmod=444 /tmp/runsolver-output/runsolver.sha256
 COPY --chmod=755 scripts/GetComputerInfo /usr/local/bin/GetComputerInfo
 RUN mkdir -p /home/starexec/bin && \
     ln -s /usr/local/bin/GetComputerInfo /home/starexec/bin/GetComputerInfo
+
+# Fail-closed runtime verification as non-root solver user (uid=1000):
+# confirm Java, runsolver, GetComputerInfo, required SONAMEs, transitive deps, and libcurl symbols.
+RUN set -eux; \
+    su -s /bin/sh starexec_user -c 'set -eu; \
+        command -v java && java -version; \
+        runsolver --version | head -n 1; \
+        GetComputerInfo --help >/dev/null; \
+        for lib in /usr/lib/libcurl.so.4 /usr/lib/libgmp.so.10 /usr/lib/libgomp.so.1; do \
+            test -r "$lib"; \
+            ldd_out=$(ldd "$lib"); \
+            if printf "%s\n" "$ldd_out" | grep -qi "not found"; then \
+                printf "Missing dependency for %s:\n%s\n" "$lib" "$ldd_out" >&2; \
+                exit 1; \
+            fi; \
+        done; \
+        for sym in curl_global_init curl_mime_addpart curl_easy_perform; do \
+            strings /usr/lib/libcurl.so.4 | grep -qx "$sym"; \
+        done'
 
 # Copy the entrypoint script
 COPY --chmod=755 docker/job-entrypoint.sh /starexec/entrypoint.sh
