@@ -834,7 +834,7 @@ public class BatchUtil {
 				procCmd[2] = benchPath;
 
 				String message = null;
-				message = Util.executeSandboxCommand(procCmd, null, processFile);
+				message = Util.executeProcessorSandboxCommand(procCmd, null, processFile);
 
 				if (message != null) {
 					errorMessage = message;

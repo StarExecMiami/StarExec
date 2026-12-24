@@ -821,7 +821,7 @@ public class JobPairs {
             procCmd[1] = outputPath;
 
             procCmd[2] = benchPath;
-            String propstr = Util.executeSandboxCommand(procCmd, null, working);
+            String propstr = Util.executeProcessorSandboxCommand(procCmd, null, working);
             FileUtils.deleteQuietly(sandbox);
 
             // Load results into a properties file
