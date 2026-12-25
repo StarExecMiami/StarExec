@@ -381,7 +381,7 @@ function attachFormValidation() {
 	});
 
 	$(".processorFile").on("change", function() {
-		$(".processorFile").blur().focus();
+		$(this).blur().focus();
 	});
 
 	// Adds regular expression handling to JQuery validator

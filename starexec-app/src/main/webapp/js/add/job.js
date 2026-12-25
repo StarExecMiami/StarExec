@@ -1,6 +1,8 @@
 // Variables for keeping state in the multi-step process of job creation
 
 var progress = 0;
+var lastProgress = null;
+var progressFocusTimer = null;
 /*
 0 = first page with basic job parameters
 1 = choosing overall method - if the run space hierarchy method is chosen, then the rest are skipped and the job is run
@@ -60,11 +62,6 @@ $(document).ready(function() {
 
 	$('#radioDepth').prop('checked', true);
 	$('#radioNoPause').prop('checked', true);
-	
-	// Set initial focus to first input field
-	setTimeout(function() {
-		$('#fieldStep1 input:visible:first').focus();
-	}, 100);
 
 	// Remove all unselected rows from the DOM before submitting
 	$('#addForm').submit(function() {
@@ -547,10 +544,23 @@ function hideHierarchyRelatedFunctionality() {
 
 }
 
+function focusWithoutScroll(element) {
+	if (!element || typeof element.focus !== 'function') {
+		return;
+	}
+	try {
+		element.focus({ preventScroll: true });
+	} catch (e) {
+		element.focus();
+	}
+}
+
 /**
  * Changes the UI to properly reflect what state the job creator is in
  */
 function updateProgress() {
+	var stepChanged = progress !== lastProgress;
+	lastProgress = progress;
 
 	// Hide all fields initially
 	$('#fieldStep1').hide();
@@ -571,10 +581,6 @@ function updateProgress() {
 			$('#btnBack').fadeIn('fast');
 			$('#btnPrev').fadeOut('fast');
 			$('#btnDone').fadeOut('fast');
-			// Set focus to first input field
-			setTimeout(function() {
-				$('#fieldStep1 input:visible:first').focus();
-			}, 300);
 			break;
 		case 1:	// Run space choice stage
 			$('#fieldSolverMethod').fadeIn('fast');
@@ -582,19 +588,11 @@ function updateProgress() {
 			$('#btnBack').fadeOut('fast');
 			$('#btnPrev').fadeIn('fast');
 			clearSelectedRowsOnTable($('#tblSpaceSelection'));
-			// Set focus to Previous button (logical navigation)
-			setTimeout(function() {
-				$('#btnPrev').focus();
-			}, 300);
 			break;
 		case 2:	// If quick run space method not chosen, how to select benchmarks
 			$('#fieldBenchMethod').fadeIn('fast');
 			$('#btnPrev').fadeIn('fast');
 			$('#btnDone').fadeOut('fast');
-			// Set focus to Previous button
-			setTimeout(function() {
-				$('#btnPrev').focus();
-			}, 300);
 			break;
 		case 3:	// selecting solvers and configurations
 			$('#fieldSolverSelection').fadeIn('fast');
@@ -603,19 +601,11 @@ function updateProgress() {
 			if (benchMethodVal > 0) {
 				$('#btnNext').fadeIn('fast');
 				$('#btnDone').fadeOut('fast');
-				// Set focus to Next button
-				setTimeout(function() {
-					$('#btnNext').focus();
-				}, 300);
 			}
 			//benchmarks already selected
 			else {
 				$('#btnNext').fadeOut('fast');
 				$('#btnDone').fadeIn('fast');
-				// Set focus to Submit button
-				setTimeout(function() {
-					$('#btnDone').focus();
-				}, 300);
 			}
 			break;
 		case 4:	// selecting benchmarks from the space
@@ -623,11 +613,27 @@ function updateProgress() {
 			$('#btnNext').fadeOut('fast');
 			$('#btnPrev').fadeIn('fast');
 			$('#btnDone').fadeIn('fast');
-			// Set focus to Previous button (logical navigation)
-			setTimeout(function() {
-				$('#btnPrev').focus();
-			}, 300);
 			break;
+	}
+
+	if (stepChanged) {
+		if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+			window.scrollTo(0, 0);
+		}
+		if (progressFocusTimer !== null) {
+			clearTimeout(progressFocusTimer);
+			progressFocusTimer = null;
+		}
+		var targetStep = progress;
+		progressFocusTimer = setTimeout(function() {
+			progressFocusTimer = null;
+			if (targetStep === 0) {
+				var $firstInput = $('#fieldStep1 input:visible:first');
+				focusWithoutScroll($firstInput && $firstInput.length ? $firstInput[0] : null);
+			} else if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+				focusWithoutScroll(document.getElementById('content'));
+			}
+		}, 300);
 	}
 }
 
