@@ -5902,12 +5902,6 @@ public class KubernetesNativeBackend implements Backend {
                 if (earlier == EarlierStages.STALE_ATTEMPT) {
                     return releaseStaleExecution(execution, pairId, "earlier stage statuses");
                 }
-                if (earlier == EarlierStages.UNRECOVERABLE) {
-                    releaseAccountingIfSafe(
-                        execution, "unrecoverable earlier-stage snapshots for " + execution
-                    );
-                    return true;
-                }
                 if (earlier == EarlierStages.RETRY) {
                     return false;
                 }
@@ -6071,7 +6065,7 @@ public class KubernetesNativeBackend implements Backend {
         }
 
         /** Outcome of recording the earlier stages of a finished execution. */
-        private enum EarlierStages { RECORDED, RETRY, STALE_ATTEMPT, UNRECOVERABLE }
+        private enum EarlierStages { RECORDED, RETRY, STALE_ATTEMPT }
 
         /**
          * The attempt this execution was submitted for, or null when it is unfenced.
@@ -6703,12 +6697,11 @@ public class KubernetesNativeBackend implements Backend {
                 StageStatusSnapshots.lastContradiction().ifPresent(log::warn);
             } catch (StageStatusSnapshots.InvalidSnapshotException e) {
                 log.error(
-                    "INGESTION INTERVENTION REQUIRED: refusing malformed stage snapshots for pair " +
-                    pairId + " (" + execution + "); nothing was written and the output is retained" +
-                    " for diagnosis",
+                    "Refusing the stage snapshots for pair " + pairId + " (" + execution +
+                    "); nothing was written and the output is retained for diagnosis",
                     e
                 );
-                return EarlierStages.UNRECOVERABLE;
+                return EarlierStages.RETRY;
             } catch (Exception e) {
                 log.error(
                     "Could not read the stage snapshots for pair " + pairId + " (" + execution +
@@ -6747,14 +6740,6 @@ public class KubernetesNativeBackend implements Backend {
                 // Not a failure and not applied: the pair was rerun, so this execution's
                 // stages are not its stages any more. Retrying cannot change that.
                 return EarlierStages.STALE_ATTEMPT;
-            }
-            if (result == StageStatusBatchResult.REJECTED_UNKNOWN_STAGE) {
-                log.error(
-                    "INGESTION INTERVENTION REQUIRED: refusing earlier stage statuses " + earlier +
-                    " for pair " + pairId + " (" + execution + "): stage number names no stage of" +
-                    " that pair. Nothing was written and the output is retained for diagnosis."
-                );
-                return EarlierStages.UNRECOVERABLE;
             }
             log.error(
                 "Could not record earlier stage statuses " + earlier + " for pair " + pairId +

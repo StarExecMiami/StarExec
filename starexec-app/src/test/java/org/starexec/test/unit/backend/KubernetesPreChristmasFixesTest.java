@@ -120,7 +120,7 @@ public class KubernetesPreChristmasFixesTest {
     }
 
     @Test
-    public void malformedEarlierStageSnapshotReleasesAccountingInsteadOfLooping() throws Exception {
+    public void malformedEarlierStageSnapshotIsHeldForRetryWithoutWritingDb() throws Exception {
         Path out = Files.createTempDirectory(tempDir, "bad-earlier");
         Files.writeString(out.resolve("status.json"),
             "{\"pairId\":502,\"stageNumber\":2,\"status\":" + StatusCode.STATUS_COMPLETE.getVal() + "}");
@@ -133,15 +133,15 @@ public class KubernetesPreChristmasFixesTest {
         try (MockedStatic<JobPairs> jp = Mockito.mockStatic(JobPairs.class)) {
             jp.when(() -> JobPairs.getPairStatusLookup(502)).thenReturn(foundRunning());
 
-            assertTrue(callback.onJobComplete(new ExecutionRef(52, "job-52", "uid-52")),
-                "Malformed earlier-stage snapshot cannot heal on retry and must release accounting");
-            assertTrue(((Map<?, ?>) getField(backend, "execIdToJobName")).isEmpty());
+            assertFalse(callback.onJobComplete(new ExecutionRef(52, "job-52", "uid-52")),
+                "Untrusted malformed earlier-stage snapshots must report retry (false), not success");
+            assertFalse(((Map<?, ?>) getField(backend, "execIdToJobName")).isEmpty());
             jp.verify(() -> JobPairs.setEarlierStageStatuses(anyInt(), anyMap()), never());
         }
     }
 
     @Test
-    public void rejectedUnknownEarlierStageReleasesAccountingInsteadOfLooping() throws Exception {
+    public void rejectedUnknownEarlierStageIsHeldForRetryWithoutWritingTerminalStatus() throws Exception {
         Path out = Files.createTempDirectory(tempDir, "unknown-stage");
         Files.writeString(out.resolve("status.json"),
             "{\"pairId\":503,\"stageNumber\":2,\"status\":" + StatusCode.STATUS_COMPLETE.getVal() + "}");
@@ -157,9 +157,9 @@ public class KubernetesPreChristmasFixesTest {
             jp.when(() -> JobPairs.setEarlierStageStatuses(503, Map.of(1, StatusCode.STATUS_COMPLETE.getVal())))
                 .thenReturn(StageStatusBatchResult.REJECTED_UNKNOWN_STAGE);
 
-            assertTrue(callback.onJobComplete(new ExecutionRef(53, "job-53", "uid-53")),
-                "REJECTED_UNKNOWN_STAGE is permanent and must release accounting");
-            assertTrue(((Map<?, ?>) getField(backend, "execIdToJobName")).isEmpty());
+            assertFalse(callback.onJobComplete(new ExecutionRef(53, "job-53", "uid-53")),
+                "REJECTED_UNKNOWN_STAGE must report retry (false) and leave terminal status unwritten");
+            assertFalse(((Map<?, ?>) getField(backend, "execIdToJobName")).isEmpty());
             jp.verify(() -> JobPairs.setPairStatusPreciseResult(
                 anyInt(), anyInt(), anyInt(), anyInt(), Mockito.anyBoolean()), never());
         }
