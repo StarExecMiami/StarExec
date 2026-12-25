@@ -103,7 +103,7 @@ See [Developer Guide](docs/DEVELOPER.md#prerequisites) for complete requirements
 
 - **Issues:** [GitHub Issues](https://github.com/StarExecMiami/StarExec/issues)
 - **Releases & Changelog:** [CHANGELOG.md](CHANGELOG.md) and [v2.6.0 Release Notes](docs/release-notes/v2.6.0.md)
-- **User Manual:** [StarExec Help](https://starexec.ccs.miami.edu/starexec/public/help.jsp) (also served at `/starexec/public/help.jsp` on your local instance)
+- **User Manual:** [StarExec Help](https://starexec.acorn.miami.edu/starexec/public/help.jsp) (also served at `/starexec/public/help.jsp` on your local instance)
 
 ## License
 

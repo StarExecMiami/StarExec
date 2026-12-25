@@ -290,8 +290,8 @@ systemctl --user daemon-reload
 **Solution:**
 
 ```bash
-# Use cached build
-make build-cached
+# Build using local container cache only (--pull=never)
+make build-offline
 
 # Or pull prebuilt image
 podman pull ghcr.io/starexecmiami/starexec:latest
@@ -1358,16 +1358,14 @@ Temporary extraction directories now end with `.extracting` and are safe to clea
 
 ### Enable Debug Logging
 
-StarExec's own classes (`org.starexec`) already log at DEBUG, except `SessionFilter`, `SessionUtil` and
-`Permissions`, which log at INFO. The lines go to the container log (`make logs-app`, `podman logs`,
-`kubectl logs`) and to `/var/log/starexec/starexec.log` inside the application container.
+StarExec's application logger (`org.starexec`) and root logger default to `INFO`, except Hibernate (`WARN`) and `SessionFilter`, `SessionUtil`, `Permissions` (`INFO`). Logs go to the container log (`make logs-app`, `podman logs`, `kubectl logs`) and to `/var/log/starexec/starexec.log` inside the application container.
 
-Everything else logs at the root level, INFO, unless `logback.xml` names it (Hibernate logs at WARN). The root
-level is fixed when the WAR is built: `logback.xml` takes it from the `LOGGING_LEVEL` property in `pom.xml`, and
-the file is not reloaded while Tomcat runs. No environment variable
-changes it; `LOG_LEVEL`, which the chart sets, is not read by the application. To raise it, change
-`<LOGGING_LEVEL>` in `pom.xml` and rebuild the image (`make build`): the image runs Maven itself, so a `-D`
-option on your own Maven command does not reach it. A WAR you build yourself takes `-DLOGGING_LEVEL=DEBUG`.
+To enable debug logging temporarily:
+
+- **Runtime (container / Helm):** Set `LOG_LEVEL=DEBUG` (or `app.logLevel: "DEBUG"` in Helm; `env.LOG_LEVEL` takes precedence over `app.logLevel` when explicitly set). Restart/redeploy the container so Logback reads the new environment variable.
+- **Per-stage pipeline logs:** `org.starexec.data.to.pipelines.JoblineStage` stays at `INFO` even when `LOG_LEVEL=DEBUG` to prevent log floods; set `STAREXEC_PIPELINE_LOG_LEVEL=DEBUG` only when diagnosing pipeline stages.
+- **Build-time fallback:** When `LOG_LEVEL` is unset, the root logger falls back to `<LOGGING_LEVEL>` in `pom.xml` (`INFO`). A WAR built directly with Maven accepts `-DLOGGING_LEVEL=DEBUG`; inside `make build`, Maven runs inside the Dockerfile.
+- **Fixed INFO loggers:** `SessionFilter`, `SessionUtil`, and `Permissions` stay at `INFO` unless `starexec-app/src/main/resources/logback.xml` is edited and the image is rebuilt (or `/opt/tomcat/webapps/starexec/WEB-INF/classes/logback.xml` is replaced temporarily and Tomcat restarted).
 
 ### Collect Diagnostic Info
 

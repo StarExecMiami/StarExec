@@ -116,6 +116,7 @@ V0001__baseline_schema.sql      # Version 1
 V0002__seed_minimal_data.sql    # Version 2
 V0003__schema_change_1_1.sql    # Version 3
 V0137__ordinary_output_reservations.sql  # Latest migration in v2.6.0
+V0142__add_upload_job_phase_and_bytes.sql # Latest migration on containerised
 ```
 
 ### Notable Migrations
@@ -192,7 +193,7 @@ make stop && make start
 
 2. Add SQL statements (schema-qualified under `starexec`):
    ```sql
-   -- V0138__Add_job_priority.sql
+   -- V0143__Add_job_priority.sql
    ALTER TABLE starexec.jobs ADD COLUMN priority INTEGER NOT NULL DEFAULT 0;
    CREATE INDEX idx_jobs_priority ON starexec.jobs(priority);
    ```

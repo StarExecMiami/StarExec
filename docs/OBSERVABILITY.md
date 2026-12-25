@@ -75,25 +75,32 @@ kubectl logs -n starexec <pod-name> --previous
 
 ### Log Levels
 
-StarExec uses Logback for logging. Configure in `logback.xml`:
+StarExec uses Logback for logging. Current defaults in `starexec-app/src/main/resources/logback.xml`:
 
 ```xml
-<!-- Root level -->
-<root level="INFO">
-  <appender-ref ref="CONSOLE"/>
-  <appender-ref ref="FILE"/>
-</root>
+<!-- Application log level defaults to INFO; override via LOG_LEVEL -->
+<logger name="org.starexec" level="${LOG_LEVEL:-INFO}" additivity="true"/>
 
-<!-- Package-specific levels -->
-<logger name="org.starexec" level="DEBUG"/>
+<!-- Guard against per-stage DEBUG floods even if LOG_LEVEL=DEBUG is enabled -->
+<logger name="org.starexec.data.to.pipelines.JoblineStage" level="${STAREXEC_PIPELINE_LOG_LEVEL:-INFO}"/>
+
+<!-- Suppress excessive per-request DEBUG noise from session/auth plumbing -->
 <logger name="org.starexec.app.SessionFilter" level="INFO"/>
 <logger name="org.starexec.util.SessionUtil" level="INFO"/>
 <logger name="org.starexec.data.database.Permissions" level="INFO"/>
+
+<!-- Root falls back to @LOGGING_LEVEL@ from pom.xml (INFO) when LOG_LEVEL is unset -->
+<root level="${LOG_LEVEL:-@LOGGING_LEVEL@}">
+  <appender-ref ref="STAREXEC"/>
+  <appender-ref ref="CONSOLE"/>
+</root>
 ```
 
 ### Changing Log Level
 
-`org.starexec` is already set to `DEBUG` in `starexec-app/src/main/resources/logback.xml`. Because `logback.xml` is packaged inside the WAR at `/opt/tomcat/webapps/starexec/WEB-INF/classes/logback.xml` and no `LOGGING_LEVEL_ORG_STAREXEC` environment variable is read, change logger levels in `starexec-app/src/main/resources/logback.xml` and rebuild the image (or copy an edited `logback.xml` into `/opt/tomcat/webapps/starexec/WEB-INF/classes/logback.xml` and restart the container for temporary debugging).
+- **Runtime (container / Helm):** Set `LOG_LEVEL` (for example `DEBUG`) to raise both the root logger and `org.starexec`. In Helm, set `app.logLevel` (default `"INFO"`); the deployment template injects `LOG_LEVEL` from `app.logLevel` unless `env.LOG_LEVEL` is explicitly set. `STAREXEC_PIPELINE_LOG_LEVEL` independently controls `org.starexec.data.to.pipelines.JoblineStage` (default `INFO`) so enabling `LOG_LEVEL=DEBUG` does not trigger per-stage floods. `SessionFilter`, `SessionUtil`, and `Permissions` remain at `INFO` in `logback.xml`.
+- **Build-time fallback:** When `LOG_LEVEL` is unset, `<root>` falls back to the `<LOGGING_LEVEL>` property in `pom.xml` (`INFO`). A WAR built directly with Maven accepts `-DLOGGING_LEVEL=DEBUG`; inside the container image build, Maven runs inside the Dockerfile.
+- **Per-logger overrides:** `logback.xml` is packaged at `/opt/tomcat/webapps/starexec/WEB-INF/classes/logback.xml` and is not auto-reloaded while Tomcat runs. To change individual logger levels temporarily, update that file and restart the container (or rebuild the image for a permanent change).
 
 ### Log Format
 
@@ -118,18 +125,24 @@ Configured in `starexec-app/src/main/resources/logback.xml`:
 
 ```xml
 <appender name="STAREXEC" class="ch.qos.logback.core.rolling.RollingFileAppender">
-  <file>${STAREXEC_LOG_DIR:-/var/log/starexec}/starexec.log</file>
-  <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-    <fileNamePattern>${STAREXEC_LOG_DIR:-/var/log/starexec}/starexec.log.%d.%i</fileNamePattern>
-    <maxFileSize>100MB</maxFileSize>
-    <maxHistory>14</maxHistory>
-    <totalSizeCap>1GB</totalSizeCap>
-  </rollingPolicy>
-  <encoder>
-    <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{40} - %msg%n%rEx%n</pattern>
+  <Append>true</Append>
+  <File>${STAREXEC_LOG_FILE}</File>
+  <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+    <pattern>${APP_PATTERN}</pattern>
   </encoder>
+  <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+    <fileNamePattern>${STAREXEC_LOG_FILE}.%d.%i.gz</fileNamePattern>
+    <maxFileSize>50MB</maxFileSize>
+    <maxHistory>14</maxHistory>
+    <totalSizeCap>512MB</totalSizeCap>
+  </rollingPolicy>
 </appender>
 ```
+
+Tomcat log retention in the application image (`Dockerfile`) is also bounded:
+
+- `AccessLogValve` (`conf/server.xml`): `maxDays="14"`
+- JULI `AsyncFileHandler` (`conf/logging.properties`): `.maxDays = 30`
 
 ---
 
@@ -137,7 +150,7 @@ Configured in `starexec-app/src/main/resources/logback.xml`:
 
 ### Debug Logs
 
-`org.starexec` logs at `DEBUG` by default inside `starexec-app`. Tail filtered diagnostic output with:
+`org.starexec` logs at `INFO` by default inside `starexec-app` (set `LOG_LEVEL=DEBUG` or Helm `app.logLevel: "DEBUG"` to enable debug output). Tail filtered diagnostic output with:
 
 ```bash
 # Tail debug/warn/error logs
