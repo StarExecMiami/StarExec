@@ -3396,11 +3396,9 @@ public class Spaces {
 			// Map to keep track of Space ID -> Pending Batch of Benchmarks
 			private final Map<Integer, List<Benchmark>> spaceBatches = new HashMap<>();
 			private final Path rootPath;
-			private final Connection con;
-			
-			BenchmarkVisitor(Path root, Connection con) {
+
+			BenchmarkVisitor(Path root) {
 				this.rootPath = root;
-				this.con = con;
 				pathToSpaceId.put(root.toString(), spaceId);
 			}
 
@@ -3450,7 +3448,9 @@ public class Spaces {
 										promotedTargets.add(target);
 									}
 								}
-								Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, con);
+								try (Connection batchCon = Common.getConnection()) {
+									Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, batchCon);
+								}
 							} catch (SQLException | IOException | StarExecException | RuntimeException e) {
 								for (int i = 0; i < batch.size(); i++) {
 									batch.get(i).setPath(originalPaths.get(i));
@@ -3465,7 +3465,9 @@ public class Spaces {
 								throw e;
 							}
 						} else {
-							Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, con);
+							try (Connection batchCon = Common.getConnection()) {
+								Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, batchCon);
+							}
 						}
 						filesProcessed.addAndGet(processed);
 
@@ -3525,12 +3527,14 @@ public class Spaces {
 					int subSpaceId;
 					Integer existingSubSpaceId = null;
 					if (normalizedResumeAfterPath != null) {
-						existingSubSpaceId = Spaces.getSubSpaceIDbyName(parentSpaceId, userId, spaceName, con);
+						try (Connection lookupCon = Common.getConnection()) {
+							existingSubSpaceId = Spaces.getSubSpaceIDbyName(parentSpaceId, userId, spaceName, lookupCon);
+						}
 					}
 					if (existingSubSpaceId != null && existingSubSpaceId > 0) {
 						subSpaceId = existingSubSpaceId;
 					} else {
-						subSpaceId = Spaces.add(con, sub, userId);
+						subSpaceId = Spaces.add(sub, userId);
 					}
 					
 					if (subSpaceId != -1) {
@@ -3652,10 +3656,8 @@ public class Spaces {
 			}
 		}
 
-		Connection con = null;
 		try {
-			con = Common.getConnection();
-			BenchmarkVisitor visitor = new BenchmarkVisitor(directory.toPath(), con);
+			BenchmarkVisitor visitor = new BenchmarkVisitor(directory.toPath());
 			Files.walkFileTree(directory.toPath(), visitor);
 			
 			// Notify completion
@@ -3670,8 +3672,6 @@ public class Spaces {
 		} catch (Exception e) {
 			log.error("traverseAndAddBenchmarks", e);
 			throw new StarExecException(e.getMessage());
-		} finally {
-			Common.safeClose(con);
 		}
 	}
 	
@@ -3705,11 +3705,9 @@ public class Spaces {
 			// Map to keep track of Space ID -> Pending Batch of Benchmarks
 			private final Map<Integer, List<Benchmark>> spaceBatches = new HashMap<>();
 			private final Path rootPath;
-			private final Connection con;
-			
-			BenchmarkVisitor(Path root, Connection con) {
+
+			BenchmarkVisitor(Path root) {
 				this.rootPath = root;
-				this.con = con;
 				pathToSpaceId.put(root.toString(), spaceId);
 			}
 
@@ -3717,7 +3715,14 @@ public class Spaces {
 				List<Benchmark> batch = spaceBatches.get(spaceToFlush);
 				if (batch != null && !batch.isEmpty()) {
 					try {
-						Benchmarks.processAndAdd(batch, spaceToFlush, depRootSpaceId, linked, statusId, usesDeps, con);
+						String unresolved = Benchmarks.validateForUpload(batch, depRootSpaceId, linked, usesDeps, statusId);
+						if (unresolved != null) {
+							Uploads.setBenchmarkErrorMessage(statusId, "Benchmark dependencies failed to validate: " + unresolved);
+						} else {
+							try (Connection batchCon = Common.getConnection()) {
+								Benchmarks.addAndAssociate(batch, spaceToFlush, statusId, batchCon);
+							}
+						}
 					} finally {
 						batch.clear();
 						
@@ -3769,8 +3774,7 @@ public class Spaces {
 						sub.setDescription(readValidBenchmarkDescription(descFile));
 					}
 
-					int subSpaceId;
-						subSpaceId = Spaces.add(con, sub, userId);
+					int subSpaceId = Spaces.add(sub, userId);
 					
 					if (subSpaceId != -1) {
 						pathToSpaceId.put(dir.toAbsolutePath().toString(), subSpaceId);
@@ -3852,8 +3856,8 @@ public class Spaces {
 
 		Path rootPath = directory.toPath().toAbsolutePath();
 		
-		try (Connection con = Common.getConnection()) {
-			BenchmarkVisitor visitor = new BenchmarkVisitor(rootPath, con);
+		try {
+			BenchmarkVisitor visitor = new BenchmarkVisitor(rootPath);
 			Files.walkFileTree(rootPath, visitor);
 		} catch (Exception e) {
 			log.error("Error walking file tree", e);

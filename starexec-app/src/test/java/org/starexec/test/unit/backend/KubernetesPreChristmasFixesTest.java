@@ -66,7 +66,7 @@ public class KubernetesPreChristmasFixesTest {
     @Test
     public void buildKubernetesJobInjectsPairHasOwnCgroupTrue() throws Exception {
         KubernetesNativeBackend backend = new KubernetesNativeBackend();
-        setField(backend, "jobImage", "ghcr.io/starexecmiami/starexec-job-runner@sha256:6e0bb12a48a90d000450d4bcfdc441f65fbe86712c6de7a1ab6357983381119c");
+        setField(backend, "jobImage", "ghcr.io/starexecmiami/starexec-job-runner@sha256:173bd9ffa9f01018621ae940dd949f3e4b1f2bdbe48d0167d5235b548b5421a7");
         setField(backend, "serviceAccountName", "starexec-job");
         setField(backend, "dataPvcName", "starexec-data-rwx");
         setField(backend, "memoryLimit", "1Gi");

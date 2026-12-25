@@ -593,19 +593,19 @@ public class Benchmarks {
 	public static List<Integer> processAndAdd(
 			List<Benchmark> benchmarks, Integer spaceId, Integer depRootSpaceId, Boolean linked, Integer statusId,
 			Boolean usesDeps) {
-		Connection con = null;
 		try {
-			con = Common.getConnection();
-			return processAndAdd(benchmarks, spaceId, depRootSpaceId, linked, statusId, usesDeps, con);
-		} catch (StarExecException e) {
-			log.debug("processAndAdd", e);
-			return null;
-		} catch (Exception e) {
-			log.error("processAndAdd", e);
-			return null;
-		} finally {
-			Common.safeClose(con);
-		}
+			if (benchmarks.isEmpty()) {
+				log.info("No benches to add with this call to addWithDeps from space " + spaceId);
+				return new ArrayList<>();
+			}
+			String unresolved = Benchmarks.validateForUpload(benchmarks, depRootSpaceId, linked, usesDeps, statusId);
+			if (unresolved != null) {
+				Uploads.setBenchmarkErrorMessage(statusId, "Benchmark dependencies failed to validate: " + unresolved);
+				return null;
+			}
+			try (Connection con = Common.getConnection()) { return Benchmarks.addAndAssociate(benchmarks, spaceId, statusId, con); }
+		} catch (StarExecException e) { log.debug("processAndAdd", e); return null; }
+		catch (Exception e) { log.error("processAndAdd", e); return null; }
 	}
 
 	/**

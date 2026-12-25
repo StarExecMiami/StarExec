@@ -439,4 +439,113 @@ public class SpacesUploadBatchValidationTest {
             assertTrue(listenerErrors.get(0).contains("Post-visit processor failure"));
         }
     }
+
+    @Test
+    public void borrowsAndClosesFreshConnectionPerBatchAfterValidation() throws Exception {
+        createBenchFiles(55); // Two batches: 50 + 5
+        Connection firstCon = mock(Connection.class);
+        Connection secondCon = mock(Connection.class);
+        AtomicInteger borrowedCount = new AtomicInteger(0);
+        AtomicInteger borrowedDuringValidation = new AtomicInteger(0);
+        List<Connection> connectionsPassedToAdd = new ArrayList<>();
+
+        try (MockedStatic<Common> common = Mockito.mockStatic(Common.class);
+             MockedStatic<Validator> validator = Mockito.mockStatic(Validator.class);
+             MockedStatic<Benchmarks> benchmarks = Mockito.mockStatic(Benchmarks.class)) {
+
+            common.when(Common::getConnection).thenAnswer(inv -> {
+                int idx = borrowedCount.incrementAndGet();
+                return idx == 1 ? firstCon : secondCon;
+            });
+            validator.when(() -> Validator.shouldIgnoreFile(anyString())).thenReturn(false);
+            validator.when(() -> Validator.isValidBenchName(anyString())).thenReturn(true);
+            benchmarks.when(() -> Benchmarks.constructBenchmark(any(File.class), anyInt(), anyBoolean(), anyInt()))
+                .thenAnswer(inv -> makeBenchmark(inv.getArgument(0)));
+            benchmarks.when(() -> Benchmarks.validateForUpload(anyList(), any(), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    // During batch 1 validation, zero connections may be borrowed; during batch 2
+                    // validation, only batch 1's already-closed connection should have been borrowed.
+                    borrowedDuringValidation.addAndGet(borrowedCount.get());
+                    return null;
+                });
+            benchmarks.when(() -> Benchmarks.isBenchValid(any())).thenReturn(true);
+            benchmarks.when(() -> Benchmarks.addAndAssociate(anyList(), anyInt(), any(), any(Connection.class)))
+                .thenAnswer(inv -> {
+                    connectionsPassedToAdd.add(inv.getArgument(3));
+                    return List.of(1);
+                });
+
+            Spaces.traverseAndAddBenchmarks(
+                extractDir.toFile(),
+                29883,
+                5,
+                32,
+                true,
+                new Permission(),
+                null,
+                false,
+                29883,
+                false,
+                null,
+                null,
+                persistentDir.toFile()
+            );
+
+            assertEquals(2, borrowedCount.get(),
+                "Each batch must borrow its own short-lived connection instead of holding one across walkFileTree");
+            assertEquals(1, borrowedDuringValidation.get(),
+                "Validation for batch 1 must run with 0 connections borrowed, and batch 2 with only batch 1's closed connection");
+            assertEquals(List.of(firstCon, secondCon), connectionsPassedToAdd);
+            Mockito.verify(firstCon, times(1)).close();
+            Mockito.verify(secondCon, times(1)).close();
+        }
+    }
+
+    @Test
+    public void legacyOverloadBorrowsAndClosesFreshConnectionPerBatchAfterValidation() throws Exception {
+        createBenchFiles(55); // Two batches: 50 + 5
+        Connection firstCon = mock(Connection.class);
+        Connection secondCon = mock(Connection.class);
+        AtomicInteger borrowedCount = new AtomicInteger(0);
+        List<Connection> connectionsPassedToAdd = new ArrayList<>();
+
+        try (MockedStatic<Common> common = Mockito.mockStatic(Common.class);
+             MockedStatic<Validator> validator = Mockito.mockStatic(Validator.class);
+             MockedStatic<Benchmarks> benchmarks = Mockito.mockStatic(Benchmarks.class)) {
+
+            common.when(Common::getConnection).thenAnswer(inv -> {
+                int idx = borrowedCount.incrementAndGet();
+                return idx == 1 ? firstCon : secondCon;
+            });
+            validator.when(() -> Validator.shouldIgnoreFile(anyString())).thenReturn(false);
+            validator.when(() -> Validator.isValidBenchName(anyString())).thenReturn(true);
+            benchmarks.when(() -> Benchmarks.constructBenchmark(any(File.class), anyInt(), anyBoolean(), anyInt()))
+                .thenAnswer(inv -> makeBenchmark(inv.getArgument(0)));
+            benchmarks.when(() -> Benchmarks.validateForUpload(anyList(), any(), any(), any(), any()))
+                .thenReturn(null);
+            benchmarks.when(() -> Benchmarks.addAndAssociate(anyList(), anyInt(), any(), any(Connection.class)))
+                .thenAnswer(inv -> {
+                    connectionsPassedToAdd.add(inv.getArgument(3));
+                    return List.of(1);
+                });
+
+            Spaces.traverseAndAddBenchmarks(
+                extractDir.toFile(),
+                29883,
+                5,
+                32,
+                true,
+                new Permission(),
+                77,
+                false,
+                29883,
+                false
+            );
+
+            assertEquals(2, borrowedCount.get());
+            assertEquals(List.of(firstCon, secondCon), connectionsPassedToAdd);
+            Mockito.verify(firstCon, times(1)).close();
+            Mockito.verify(secondCon, times(1)).close();
+        }
+    }
 }
