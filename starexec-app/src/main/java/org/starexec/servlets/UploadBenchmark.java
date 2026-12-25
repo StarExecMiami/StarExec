@@ -89,8 +89,8 @@ public class UploadBenchmark extends HttpServlet {
 				return;
 			}
 
-			// Extract data from the multipart request
-			HashMap<String, Object> form = Util.parseMultipartRequest(request);
+			HashMap<String, Object> form = MultipartRequests.parseOrSendBadRequest(request, response);
+			if (form == null) { return; }
 			ValidatorStatusCode status = isRequestValid(form, request);
 			
 			// If the request is valid to act on...

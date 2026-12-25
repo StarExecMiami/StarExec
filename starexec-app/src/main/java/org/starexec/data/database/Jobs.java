@@ -8432,33 +8432,33 @@ public class Jobs {
      * @param backend The Backend instance being used to run pairs on the system
      * @throws IOException
      */
-    public static void setBrokenPairsToErrorStatus(Backend backend)
-        throws IOException {
-        // It is important that we read the database first and the backend second
-        // Otherwise, any pairs enqueued between these two lines would get marked
-        // as broken
+    public static void setBrokenPairsToErrorStatus(Backend backend) throws IOException {
+        setBrokenPairsToErrorStatus(backend, System.currentTimeMillis(), BROKEN_ENQUEUED_SUBMIT_GRACE_MS);
+    }
+
+    static void setBrokenPairsToErrorStatus(Backend backend, long nowMs, long submitGraceMs) throws IOException {
+        // Read DB before backend so pairs enqueued concurrently are not falsely marked broken.
         List<JobPair> runningPairs = JobPairs.getPairsInBackend();
         Set<Integer> backendIDs = backend.getActiveExecutionIds();
         for (JobPair p : runningPairs) {
-            // if SGE does not think this pair should be running, kill it
-            // the kill only happens if the pair's status has not been changed
-            // since getPairsInBackend() was called
-            if (!backendIDs.contains(p.getBackendExecId())) {
-                if (Jobs.get(p.getJobId()).isBuildJob()) {
-                    // getPairsInBackend() loads no stages, so p has no primary solver; the
-                    // single-pair read does.
-                    JobPair withStage = JobPairs.getPair(p.getId());
-                    Solver s = withStage == null ? null : withStage.getPrimarySolver();
-                    if (s == null) {
-                        log.warn("setBrokenPairsToErrorStatus",
-                            "no primary solver for broken build pair " + p.getId());
-                    } else {
-                        int status = SolverBuildStatusCode.BUILD_FAILED.getVal();
-                        Solvers.setSolverBuildStatus(s, status);
-                    }
-                }
-                JobPairs.setBrokenPairStatus(p);
+            if (backendIDs.contains(p.getBackendExecId()) || isEnqueuedWithinSubmissionGraceWindow(p, nowMs, submitGraceMs)) {
+                continue;
             }
+            Job job = Jobs.get(p.getJobId());
+            if (job == null) {
+                log.warn("setBrokenPairsToErrorStatus", "skipping broken pair " + p.getId() + " with deleted job " + p.getJobId());
+                continue;
+            }
+            if (job.isBuildJob()) {
+                JobPair withStage = JobPairs.getPair(p.getId());
+                Solver s = withStage == null ? null : withStage.getPrimarySolver();
+                if (s == null) {
+                    log.warn("setBrokenPairsToErrorStatus", "no primary solver for broken build pair " + p.getId());
+                } else {
+                    Solvers.setSolverBuildStatus(s, SolverBuildStatusCode.BUILD_FAILED.getVal());
+                }
+            }
+            JobPairs.setBrokenPairStatus(p);
         }
     }
 
@@ -8702,5 +8702,28 @@ public class Jobs {
             Common.safeClose(ps);
             Common.safeClose(con);
         }
+    }
+
+    /**
+     * Grace window for STATUS_ENQUEUED pairs that do not yet have a backend execution id
+     * (sge_id <= 0). Prevents FIND_BROKEN_JOB_PAIRS from failing pairs mid-submission while
+     * still recovering orphans left behind by a crash during submitScript.
+     */
+    static final long BROKEN_ENQUEUED_SUBMIT_GRACE_MS = 5L * 60L * 1000L;
+
+    private static boolean isEnqueuedWithinSubmissionGraceWindow(
+        JobPair p,
+        long nowMs,
+        long submitGraceMs
+    ) {
+        if (p == null || p.getBackendExecId() > 0) {
+            return false;
+        }
+        if (p.getStatus() == null
+                || p.getStatus().getCode() != StatusCode.STATUS_ENQUEUED) {
+            return false;
+        }
+        Timestamp submittedAt = p.getQueueSubmitTime();
+        return submittedAt != null && (nowMs - submittedAt.getTime()) < submitGraceMs;
     }
 }

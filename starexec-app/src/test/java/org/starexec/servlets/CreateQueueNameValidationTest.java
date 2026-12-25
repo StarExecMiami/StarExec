@@ -58,4 +58,22 @@ class CreateQueueNameValidationTest {
     void anOrdinaryNameIsAccepted() throws Exception {
         assertTrue(validate("all_nodes").isSuccess());
     }
+
+    @Test
+    void queueNameUniquenessCheckUsesStoredDotQSuffix() throws Exception {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getParameter("name")).thenReturn("all");
+        when(request.getParameter("cpuTimeout")).thenReturn("10");
+        when(request.getParameter("wallTimeout")).thenReturn("10");
+        when(request.getParameter("numberOfJobs")).thenReturn("1");
+        Method isRequestValid = CreateQueue.class.getDeclaredMethod("isRequestValid", HttpServletRequest.class);
+        isRequestValid.setAccessible(true);
+        try (MockedStatic<QueueSecurity> security = mockStatic(QueueSecurity.class)) {
+            security.when(() -> QueueSecurity.canUserMakeQueue(anyInt(), org.mockito.ArgumentMatchers.eq("all.q")))
+                    .thenReturn(new ValidatorStatusCode(false, "The requested queue name is already in use. Please select another."));
+            ValidatorStatusCode status = (ValidatorStatusCode) isRequestValid.invoke(null, request);
+            assertFalse(status.isSuccess());
+            security.verify(() -> QueueSecurity.canUserMakeQueue(anyInt(), org.mockito.ArgumentMatchers.eq("all.q")));
+        }
+    }
 }

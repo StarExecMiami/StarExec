@@ -1853,12 +1853,32 @@ public class KubernetesNativeBackend implements Backend {
                 Set<String> labelled = new HashSet<>();
                 Set<String> schedulable = new HashSet<>();
                 Map<String, Long> maxCpu = new HashMap<>();
-                List<Node> nodes = kubernetesClient
-                    .nodes()
-                    .withLabel(workerNodeSelectorKey, workerNodeSelectorValue)
-                    .list()
-                    .getItems();
+                List<Node> nodes = new ArrayList<>(listCandidateWorkerNodes());
+                String pinnedNode = getPinnedAppNodeName();
+                if (pinnedNode != null) {
+                    boolean alreadyPresent = false;
+                    for (Node n : nodes) {
+                        if (n != null && n.getMetadata() != null
+                                && pinnedNode.equals(n.getMetadata().getName())) {
+                            alreadyPresent = true;
+                            break;
+                        }
+                    }
+                    if (!alreadyPresent) {
+                        Node appNode = kubernetesClient.nodes().withName(pinnedNode).get();
+                        if (appNode != null) {
+                            nodes.add(appNode);
+                        }
+                    }
+                }
                 for (Node node : nodes) {
+                    boolean isPinnedAppNode = pinnedNode != null
+                        && node != null
+                        && node.getMetadata() != null
+                        && pinnedNode.equals(node.getMetadata().getName());
+                    if (!isPinnedAppNode && !matchesWorkerNodeSelector(node)) {
+                        continue;
+                    }
                     String queue = node.getMetadata() != null && node.getMetadata().getLabels() != null
                         ? node.getMetadata().getLabels().get(queueLabelKey)
                         : null;
@@ -2716,6 +2736,10 @@ public class KubernetesNativeBackend implements Backend {
                             .addNewEnv()
                                 .withName("STAREXEC_K8S_EPHEMERAL_POD")
                                 .withValue("1")
+                            .endEnv()
+                            .addNewEnv()
+                                .withName("STAREXEC_PAIR_HAS_OWN_CGROUP")
+                                .withValue("true")
                             .endEnv()
                             .addNewEnv()
                                 .withName("STAREXEC_OUTPUT_DIR")
@@ -5905,11 +5929,14 @@ public class KubernetesNativeBackend implements Backend {
                 // legitimate here either and the strict predicate is the right one.
                 if (!StatusCode.toStatusCode(terminalStatus).isTerminalExecutionResult()) {
                     log.error(
-                        "Refusing to record non-terminal status " + terminalStatus +
-                        " as the result of pair " + pairId + " (" + execution +
-                        "); the output is retained for diagnosis"
+                        "INGESTION INTERVENTION REQUIRED: refusing to record non-terminal status " +
+                        terminalStatus + " as the result of pair " + pairId + " (" + execution +
+                        "); the pair is left unresolved and its output is retained for diagnosis"
                     );
-                    return false;
+                    releaseAccountingIfSafe(
+                        execution, "refused non-terminal status for " + execution
+                    );
+                    return true;
                 }
 
                 PairStatusResult updated =
@@ -6495,11 +6522,16 @@ public class KubernetesNativeBackend implements Backend {
         private JsonObject readStatusRecord(ExecutionRef execution)
                 throws StageStatusSnapshots.InvalidSnapshotException, IOException {
             Path statusPath = resolveStatusPath(execution);
-            if (statusPath == null || !Files.exists(statusPath)) {
+            if (statusPath == null || !Files.exists(statusPath, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 return null;
             }
             try {
-                return JsonParser.parseString(Files.readString(statusPath)).getAsJsonObject();
+                String raw = SafeArtifactFiles.readBoundedUtf8(
+                    statusPath, SafeArtifactFiles.MAX_STATUS_JSON_BYTES);
+                return JsonParser.parseString(raw).getAsJsonObject();
+            } catch (SafeArtifactFiles.UnsafeArtifactException e) {
+                throw new StageStatusSnapshots.InvalidSnapshotException(
+                    "status.json for " + execution + " is unsafe: " + e.getMessage(), e);
             } catch (IOException e) {
                 // Storage, not contents. Stays retryable.
                 throw e;
@@ -6560,9 +6592,10 @@ public class KubernetesNativeBackend implements Backend {
             boolean memProse = false;
 
             Path varOut = outputDir.resolve("var.out");
-            if (Files.exists(varOut)) {
+            if (Files.exists(varOut, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 try {
-                    for (String line : Files.readAllLines(varOut)) {
+                    for (String line : SafeArtifactFiles.readBoundedLines(
+                            varOut, SafeArtifactFiles.MAX_VAR_OUT_BYTES)) {
                         if (line.startsWith("TIMEOUT=")) {
                             timeout = Boolean.parseBoolean(
                                 line.substring("TIMEOUT=".length()).trim());
@@ -6577,9 +6610,10 @@ public class KubernetesNativeBackend implements Backend {
             }
 
             Path watcherOut = outputDir.resolve("watcher.out");
-            if (Files.exists(watcherOut)) {
+            if (Files.exists(watcherOut, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 try {
-                    for (String line : Files.readAllLines(watcherOut)) {
+                    for (String line : SafeArtifactFiles.readBoundedLines(
+                            watcherOut, SafeArtifactFiles.MAX_WATCHER_OUT_BYTES)) {
                         if (line.contains("wall clock time exceeded")) {
                             wallclockProse = true;
                         } else if (line.contains("CPU time exceeded")) {

@@ -190,6 +190,10 @@ spec:
 {{- else }}
           emptyDir: {}
 {{- end }}
+        - name: postgres-shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ default "256Mi" .Values.postgres.shmSizeLimit | quote }}
 {{- end }}
         - name: tmp
           emptyDir:
@@ -502,6 +506,8 @@ spec:
           volumeMounts:
             - name: postgres-data
               mountPath: /var/lib/postgresql/data
+            - name: postgres-shm
+              mountPath: /dev/shm
             - name: tmp
               mountPath: /tmp
           resources:

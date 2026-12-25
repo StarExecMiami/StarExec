@@ -64,7 +64,8 @@ public class ProcessorManager extends HttpServlet {
             throws ServletException, IOException {
         try {
             if (MultipartRequests.isMultipart(request)) {
-                HashMap<String, Object> form = Util.parseMultipartRequest(request);
+                HashMap<String, Object> form = MultipartRequests.parseOrSendBadRequest(request, response);
+                if (form == null) { return; }
                 String action = (String) form.get(ACTION);
 
                 // Make sure we have an action parameter

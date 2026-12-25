@@ -195,8 +195,10 @@ public class ErrorLogs {
 				return new ErrorLogSnapshot(totalCount, maxId, new ArrayList<>());
 			}
 			logsPs = con.prepareStatement(
-				"SELECT id, time, level, message FROM starexec.error_logs "
-					+ "WHERE id <= ? ORDER BY time DESC, id DESC LIMIT ?"
+				"SELECT el.id, el.time, COALESCE(ll.name, 'ERROR') AS level, el.message "
+					+ "FROM starexec.error_logs el "
+					+ "LEFT JOIN starexec.log_levels ll ON el.log_level_id = ll.id "
+					+ "WHERE el.id <= ? ORDER BY el.time DESC, el.id DESC LIMIT ?"
 			);
 			logsPs.setInt(1, maxId);
 			logsPs.setInt(2, maxLogs);
@@ -349,7 +351,8 @@ public class ErrorLogs {
 		List<ErrorLog> errorLogs = new ArrayList<>();
 		while (results.next()) {
 			int id = results.getInt("id");
-			StarLevel level = StarLevel.valueOf(results.getString("level"));
+			String levelName = results.getString("level");
+			StarLevel level = levelName != null ? StarLevel.valueOf(levelName) : StarLevel.ERROR;
 			Timestamp time = results.getTimestamp("time");
 			String message = results.getString("message");
 

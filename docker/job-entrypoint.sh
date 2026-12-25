@@ -47,7 +47,7 @@ readonly PAIR_ID="${STAREXEC_PAIR_ID:-0}"
 # Prefix with [JOB-LOG] for easy parsing by Java backend
 
 log_info() {
-    echo "[JOB-LOG][INFO] $(date -u '+%Y-%m-%d %H:%M:%S UTC') - $1"
+    echo "[JOB-LOG][INFO] $(date -u '+%Y-%m-%d %H:%M:%S UTC') - $1" >&2
 }
 
 log_error() {
@@ -56,7 +56,7 @@ log_error() {
 
 log_debug() {
     if [ "${STAREXEC_DEBUG:-0}" = "1" ]; then
-        echo "[JOB-LOG][DEBUG] $(date -u '+%Y-%m-%d %H:%M:%S UTC') - $1"
+        echo "[JOB-LOG][DEBUG] $(date -u '+%Y-%m-%d %H:%M:%S UTC') - $1" >&2
     fi
 }
 

@@ -11,6 +11,7 @@
 					HttpServletResponse.SC_SERVICE_UNAVAILABLE,
 					"Uploading benchmarks is temporarily disabled"
 			);
+			return;
 		}
 		// Get parent space info for display
 		int spaceId = Integer.parseInt(request.getParameter("sid"));

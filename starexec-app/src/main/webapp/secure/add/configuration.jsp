@@ -10,6 +10,7 @@
 					HttpServletResponse.SC_SERVICE_UNAVAILABLE,
 					"Uploading new solver configurations is temporarily disabled"
 			);
+			return;
 		}
 		// Gather solver and user information
 		int solverId = Integer.parseInt(request.getParameter("sid"));

@@ -80,15 +80,47 @@ public class Queues {
 	}
 
 	/**
+	 * @return true if the given queue is the protected default queue (all.q)
+	 */
+	public static boolean isDefaultQueue(Queue queue) {
+		if (queue == null) {
+			return false;
+		}
+		return queue.getId() == R.DEFAULT_QUEUE_ID
+				|| (queue.getName() != null && R.DEFAULT_QUEUE_NAME.equalsIgnoreCase(queue.getName().trim()));
+	}
+
+	/**
+	 * @return true if the given queue ID belongs to the protected default queue (all.q)
+	 */
+	public static boolean isDefaultQueue(int queueId) {
+		if (queueId == R.DEFAULT_QUEUE_ID) {
+			return true;
+		}
+		if (queueId <= 0) {
+			return false;
+		}
+		return isDefaultQueue(Queues.get(queueId));
+	}
+
+	/**
 	 * Removes a queue from the database and calls R.BACKEND.removeQueue
 	 *
 	 * @param queueId The Id of the queue to remove.
 	 * @return True on success and false otherwise
 	 */
 	public static boolean removeQueue(int queueId) {
+		if (queueId == R.DEFAULT_QUEUE_ID) {
+			log.warn("removeQueue: refusing to delete default queue id=" + queueId);
+			return false;
+		}
 		Queue q = Queues.get(queueId);
 		if (q == null) {
 			return true;
+		}
+		if (isDefaultQueue(q)) {
+			log.warn("removeQueue: refusing to delete default queue " + q.getName() + " (id=" + queueId + ")");
+			return false;
 		}
 		//Pause jobs that are running on the queue
 		List<Job> jobs = Cluster.getJobsRunningOnQueue(queueId);
@@ -1049,6 +1081,10 @@ public class Queues {
 	 */
 
 	public static boolean delete(int queueId) {
+		if (isDefaultQueue(queueId)) {
+			log.warn("delete: refusing to delete default queue id=" + queueId);
+			return false;
+		}
 		Connection con = null;
 		PreparedStatement procedure = null;
 		try {
@@ -1102,6 +1138,10 @@ public class Queues {
 	 * @return True on success and false on error
 	 */
 	public static boolean removeGlobal(int queueId) {
+		if (isDefaultQueue(queueId)) {
+			log.warn("removeGlobal: refusing to revoke global access on default queue id=" + queueId);
+			return false;
+		}
 		Connection con = null;
 		PreparedStatement procedure = null;
 		try {

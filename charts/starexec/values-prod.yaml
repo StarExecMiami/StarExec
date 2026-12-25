@@ -34,8 +34,12 @@ postgres:
     enabled: true
     storageClass: starexec-nfs-rwo
     size: 20Gi
+  # Memory-backed /dev/shm size limit for PostgreSQL dynamic shared memory (DSM) and parallel queries.
+  shmSizeLimit: "256Mi"
   # PGDATA already exists on the persistent volume, so runtime GUC tuning is passed as container args.
   extraArgs:
+    - "-c"
+    - "max_connections=200"
     - "-c"
     - "shared_buffers=1GB"
     - "-c"
@@ -169,6 +173,7 @@ app:
   logLevel: "INFO"
 
 env:
+  STAREXEC_DB_POOL_MAX: "70"
   STAREXEC_EMAIL_SMTP: "mailgw.as.acorn.miami.edu"
   STAREXEC_EMAIL_PORT: "25"
   STAREXEC_EMAIL_FROM: "starexec@quokka.acorn.miami.edu"

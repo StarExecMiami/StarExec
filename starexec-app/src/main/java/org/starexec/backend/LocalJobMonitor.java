@@ -1050,14 +1050,15 @@ public class LocalJobMonitor {
     private StatusAndStage readStatusFile(Path outputDir, int pairId)
             throws StageStatusSnapshots.InvalidSnapshotException {
         Path statusFile = outputDir.resolve("status.json");
-        if (!Files.exists(statusFile)) {
+        if (!Files.exists(statusFile, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             throw new StageStatusSnapshots.InvalidSnapshotException(
                     "status.json for pair " + pairId + " disappeared before it could be read;"
                             + " neither its result nor stage is known");
         }
 
         try {
-            String json = Files.readString(statusFile);
+            String json = SafeArtifactFiles.readBoundedUtf8(
+                    statusFile, SafeArtifactFiles.MAX_STATUS_JSON_BYTES);
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
 
             if (!obj.has("status")) {
@@ -1085,6 +1086,9 @@ public class LocalJobMonitor {
             log.debug("Read status " + statusCode + " (" + resolved +
                     ") stageNumber=" + stageNumber + " from status.json for pairId=" + pairId);
             return new StatusAndStage(resolved, stageNumber);
+        } catch (SafeArtifactFiles.UnsafeArtifactException e) {
+            throw new StageStatusSnapshots.InvalidSnapshotException(
+                    "status.json for pair " + pairId + " is unsafe: " + e.getMessage(), e);
         } catch (IOException | com.google.gson.JsonParseException | IllegalStateException e) {
             // JsonParser.parseString throws JsonSyntaxException -- a RuntimeException --
             // on a truncated file, and getAsJsonObject throws IllegalStateException when
@@ -1162,9 +1166,10 @@ public class LocalJobMonitor {
         //   :454 "WCTIME="   :457 "CPUTIME="   :460 "USERTIME="
         //   :463 "SYSTEMTIME="   :469 "MAXVM="
         Path varFile = outputDir.resolve("var.out");
-        if (Files.exists(varFile)) {
+        if (Files.exists(varFile, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             try {
-                List<String> lines = Files.readAllLines(varFile);
+                List<String> lines = SafeArtifactFiles.readBoundedLines(
+                        varFile, SafeArtifactFiles.MAX_VAR_OUT_BYTES);
                 for (String line : lines) {
                     if (line.startsWith("WCTIME=")) {
                         stats.wallclockTime = Double.parseDouble(
@@ -1204,11 +1209,12 @@ public class LocalJobMonitor {
         // silently record 0 -- that mistake was made in ContainerJobMonitor and fixed
         // in 623dd295e.
         Path watcherFile = outputDir.resolve("watcher.out");
-        if (Files.exists(watcherFile)) {
+        if (Files.exists(watcherFile, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             try {
                 Pattern rss = Pattern.compile(
                         "maximum resident set size=\\s*(\\d+)");
-                for (String line : Files.readAllLines(watcherFile)) {
+                for (String line : SafeArtifactFiles.readBoundedLines(
+                        watcherFile, SafeArtifactFiles.MAX_WATCHER_OUT_BYTES)) {
                     Matcher m = rss.matcher(line);
                     if (m.find()) {
                         stats.maxResidentSetSize = Long.parseLong(m.group(1));
@@ -1232,9 +1238,10 @@ public class LocalJobMonitor {
         // stats.json last (written by containerWriteStats, functions.bash:47). It
         // carries timings and sizes only -- no exit code and no limit information.
         Path statsJson = outputDir.resolve("stats.json");
-        if (Files.exists(statsJson)) {
+        if (Files.exists(statsJson, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             try {
-                String json = Files.readString(statsJson);
+                String json = SafeArtifactFiles.readBoundedUtf8(
+                        statsJson, SafeArtifactFiles.MAX_STATS_JSON_BYTES);
                 // Each of these keeps the value already read above when the key is
                 // absent, so a truncated stats.json degrades to var.out instead of
                 // zeroing a measurement that was successfully read.

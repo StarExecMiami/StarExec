@@ -40,7 +40,7 @@ import java.util.HashMap;
 @MultipartConfig(
 	fileSizeThreshold = 1024 * 1024,        // 1MB buffer in memory
 	maxFileSize = 10L * 1024L * 1024L,      // 10MB max per file
-	maxRequestSize = 10L * 1024L * 1024L    // 10MB max per request
+	maxRequestSize = 11L * 1024L * 1024L    // 10MB file + 1MB multipart overhead
 )
 public class UploadPicture extends HttpServlet {
 	private static final StarLogger log = StarLogger.getLogger(UploadPicture.class);
@@ -64,10 +64,10 @@ public class UploadPicture extends HttpServlet {
 			throws ServletException, IOException {
 		int userIdOfCaller = SessionUtil.getUserId(request);
 		try {
-			// Extract data from the multipart request
-			HashMap<String, Object> form = Util.parseMultipartRequest(request);
+			// Extract data from the multipart request (maps size-limit / parse errors to HTTP 400)
+			HashMap<String, Object> form = MultipartRequests.parseOrSendBadRequest(request, response);
 			if (form == null) {
-				response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Malformed multipart request.");
+				// Bad request error already sent by parseOrSendBadRequest
 				return;
 			}
 

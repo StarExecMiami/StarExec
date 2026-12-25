@@ -13,6 +13,8 @@ const spacesJspSource = fs.readFileSync(path.join(repoRoot,
   'starexec-app/src/main/webapp/secure/explore/spaces.jsp'), 'utf8');
 const spacesJsSource = fs.readFileSync(path.join(repoRoot,
   'starexec-app/src/main/webapp/js/explore/spaces.js'), 'utf8');
+const spacePermissionsJspSource = fs.readFileSync(path.join(repoRoot,
+  'starexec-app/src/main/webapp/secure/edit/spacePermissions.jsp'), 'utf8');
 
 function runSpaceTree({ chainAttr = '', explicitAttr = undefined, initialSelected = [], existingNodes = ['1', '7', '20', '99', '29883'] }) {
   const handlers = {};
@@ -163,4 +165,29 @@ test('persistLastSpaceCookie writes normalized Path, SameSite=Lax, and condition
   httpEnv.doc.cookie = '';
   httpEnv.persistLastSpaceCookie('not-a-number');
   assert.equal(httpEnv.doc.cookie, '');
+});
+
+test('spacePermissions.jsp?id=1 overrides saved localStorage subspace via data-explicit-space=true', () => {
+  assert.match(spacePermissionsJspSource, /request\.setAttribute\("explicitSpaceRequest",\s*true\)/);
+  assert.match(spacePermissionsJspSource, /data-explicit-space="\$\{explicitSpaceRequest\}"/);
+  const { plugins, selected } = runSpaceTree({
+    chainAttr: '1',
+    explicitAttr: 'true',
+    initialSelected: ['29883'],
+  });
+  assert.deepEqual(plugins, ['state']);
+  assert.deepEqual(selected, ['1']);
+});
+
+test('spaces.jsp clears stale/unauthorized numeric cookies and migrates legacy HttpOnly cookies without premature break', () => {
+  const cookieLoopMatch = spacesJspSource.match(/for\s*\(Cookie\s+c\s*:\s*cookies\)\s*\{[\s\S]*?break;\s*\}\s*\}/);
+  assert.ok(cookieLoopMatch, 'cookie lookup loop must exist in spaces.jsp');
+  const loopBody = cookieLoopMatch[0];
+  assert.doesNotMatch(
+    loopBody,
+    /SpaceSecurity\.canUserSeeSpace[\s\S]*?break;\s*\}\s*catch/,
+    'must not break out of the cookie loop before running clearCookieHeader on unauthorized numeric space IDs'
+  );
+  assert.match(loopBody, /migrateCookieHeader/);
+  assert.match(loopBody, /clearCookieHeader/);
 });

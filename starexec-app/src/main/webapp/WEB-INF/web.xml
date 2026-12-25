@@ -20,7 +20,7 @@
     <!-- ========================= -->
     <filter>
         <filter-name>CsrfFilter</filter-name>
-        <filter-class>org.starexec.app.CsrfFilter</filter-class>
+        <filter-class>org.starexec.app.CsrfFilter</filter-class><async-supported>true</async-supported>
     </filter>
     <filter-mapping>
         <filter-name>CsrfFilter</filter-name>
@@ -29,7 +29,7 @@
 
     <filter>
         <filter-name>SessionFilter</filter-name>
-        <filter-class>org.starexec.app.SessionFilter</filter-class>
+        <filter-class>org.starexec.app.SessionFilter</filter-class><async-supported>true</async-supported>
     </filter>
     <filter-mapping>
         <filter-name>SessionFilter</filter-name>
@@ -320,7 +320,7 @@
     <!-- RESTEasy -->
     <servlet>
         <servlet-name>Resteasy</servlet-name>
-        <servlet-class>org.jboss.resteasy.plugins.server.servlet.HttpServletDispatcher</servlet-class>
+        <servlet-class>org.jboss.resteasy.plugins.server.servlet.HttpServlet30Dispatcher</servlet-class><async-supported>true</async-supported>
     </servlet>
     <servlet-mapping>
         <servlet-name>Resteasy</servlet-name>

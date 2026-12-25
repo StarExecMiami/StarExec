@@ -67,13 +67,16 @@
 										pageTitle = Spaces.get(cookieSpaceId).getName();
 									}
 								}
-								break;
 							} catch (NumberFormatException nfe) {
 								// invalid cookie value
 							}
 						}
-						// If we did not use it (invalid or no permission), clear the cookie
-						if (effectiveSpaceId <= 0) {
+						// Migrate pre-#567 HttpOnly cookies by re-emitting without HttpOnly when valid,
+						// or clear the cookie when invalid, deleted, or no longer permitted.
+						if (effectiveSpaceId > 0) {
+							String migrateCookieHeader = COOKIE_LAST_SPACE_ID + "=" + effectiveSpaceId + "; Path=" + contextPath + "; Max-Age=" + (365 * 24 * 60 * 60) + "; SameSite=Lax" + secureCookieAttr;
+							response.addHeader("Set-Cookie", migrateCookieHeader);
+						} else {
 							String clearCookieHeader = COOKIE_LAST_SPACE_ID + "=; Path=" + contextPath + "; Max-Age=0; SameSite=Lax" + secureCookieAttr;
 							response.addHeader("Set-Cookie", clearCookieHeader);
 						}
@@ -191,7 +194,7 @@
 				       href="${starexecRoot}/secure/add/benchmarks.jsp"><span class="ui-icon ui-icon-arrowthick-1-n"></span> upload
 					benchmarks</a></li>
 				<li><a class="btn btn-primary btnRun" id="processBenchmarks"
-				       href="${starexecRoot}/edit/processBenchmarks.jsp"><span class="ui-icon ui-icon-gear"></span> process
+				       href="${starexecRoot}/secure/edit/processBenchmarks.jsp"><span class="ui-icon ui-icon-gear"></span> process
 					benchmarks</a></li>
 			</ul>
 			<table id="benchmarks">

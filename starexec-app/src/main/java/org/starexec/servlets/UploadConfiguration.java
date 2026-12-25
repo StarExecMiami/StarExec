@@ -64,7 +64,8 @@ public class UploadConfiguration extends HttpServlet {
             if (MultipartRequests.isMultipart(request)) {
 
                 // Get the configuration form attributes from add/configuration.jsp
-                HashMap<String, Object> configAttrMap = Util.parseMultipartRequest(request);
+                HashMap<String, Object> configAttrMap = MultipartRequests.parseOrSendBadRequest(request, response);
+                if (configAttrMap == null) { return; }
 
                 // Parameter validation
                 ValidatorStatusCode status = isValidRequest(configAttrMap);
@@ -330,17 +331,14 @@ public class UploadConfiguration extends HttpServlet {
             // Check for non-printable control characters (except newline, tab, carriage return)
             int controlCharCount = 0;
             for (int i = 0; i < bytesRead; i++) {
-                byte b = buffer[i];
-                // Allow: tab(9), newline(10), carriage return(13), and printable ASCII (32-126)
-                if (b != 9 && b != 10 && b != 13 && (b < 32 || b > 126)) {
-                    // Could be UTF-8 multibyte, which is fine
-                    // But excessive control characters suggest binary
-                    if (b < 32) {
-                        controlCharCount++;
-                        if (controlCharCount > bytesRead / 100) { // >1% control chars
-                            log.warn("Excessive control characters detected in configuration upload");
-                            return false;
-                        }
+                int unsigned = buffer[i] & 0xFF;
+                // Allow: tab(9), newline(10), carriage return(13), printable ASCII (32-126),
+                // and UTF-8 multibyte bytes (>= 128). Count only ASCII control chars (0-31, 127).
+                if (unsigned != 9 && unsigned != 10 && unsigned != 13 && (unsigned < 32 || unsigned == 127)) {
+                    controlCharCount++;
+                    if (controlCharCount > bytesRead / 100) { // >1% control chars
+                        log.warn("Excessive control characters detected in configuration upload");
+                        return false;
                     }
                 }
             }

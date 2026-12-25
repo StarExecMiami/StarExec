@@ -681,8 +681,8 @@ public class RESTServices {
 		if (contentLength == 0) {
 			return gson.toJson(new ValidatorStatusCode(false, "Received an empty upload chunk"));
 		}
-		if (contentLength > maxChunkBytes) {
-			return gson.toJson(new ValidatorStatusCode(false, "Chunk size exceeds the expected range"));
+		if (contentLength > maxChunkBytes || (contentLength > 0 && contentLength < maxChunkBytes)) {
+			return gson.toJson(new ValidatorStatusCode(false, "Chunk size does not match the expected chunk length"));
 		}
 
 		java.nio.file.Path chunksDir;
@@ -749,8 +749,8 @@ public class RESTServices {
 				out.flush();
 			}
 
-			if (written <= 0) {
-				return gson.toJson(new ValidatorStatusCode(false, "Received an empty upload chunk"));
+			if (written <= 0 || written != maxChunkBytes) {
+				return gson.toJson(new ValidatorStatusCode(false, written <= 0 ? "Received an empty upload chunk" : "Received an incomplete upload chunk (" + written + " of " + maxChunkBytes + " bytes)"));
 			}
 
 			boolean chunkAlreadyExists = false;
@@ -7437,12 +7437,12 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 	public String removeQueue(@PathParam("id") int queueId, @Context HttpServletRequest request) {
 		log.debug("starting removeQueue");
 		int userId = SessionUtil.getUserId(request);
-		ValidatorStatusCode status = QueueSecurity.canUserEditQueue(userId, queueId);
+		ValidatorStatusCode status = QueueSecurity.canUserDeleteQueue(userId, queueId);
 		if (!status.isSuccess()) {
 			return gson.toJson(status);
 		}
-		Queues.removeQueue(queueId);
-		return gson.toJson(new ValidatorStatusCode(true, "Queue removed successfully"));
+		return Queues.removeQueue(queueId) ? gson.toJson(new ValidatorStatusCode(true, "Queue removed successfully"))
+				: gson.toJson(ERROR_DATABASE);
 	}
 
 	/**
@@ -8078,7 +8078,7 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 	@Produces("application/json")
 	public String removeQueueGlobal(@PathParam("queueId") int queueId, @Context HttpServletRequest request) {
 		int userId = SessionUtil.getUserId(request);
-		ValidatorStatusCode status = QueueSecurity.canUserEditQueue(userId, queueId);
+		ValidatorStatusCode status = QueueSecurity.canUserRemoveQueueGlobal(userId, queueId);
 		if (!status.isSuccess()) {
 			return gson.toJson(status);
 		}

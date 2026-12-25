@@ -27,8 +27,12 @@ public class QueueSecurity {
 			return new ValidatorStatusCode(false, "You do not have permission to perform this operation");
 		}
 
-		// Make sure that the queue has a unique name
-		if (Queues.notUniquePrimitiveName(queueName)) {
+		// Make sure that the queue has a unique name (stored names carry a ".q" suffix)
+		String storedName = (queueName != null && !queueName.endsWith(".q"))
+				? queueName + ".q"
+				: queueName;
+		if (Queues.notUniquePrimitiveName(storedName)
+				|| (queueName != null && !queueName.equals(storedName) && Queues.notUniquePrimitiveName(queueName))) {
 			return new ValidatorStatusCode(false, "The requested queue name is already in use. Please select another" +
 					".");
 		}
@@ -64,6 +68,28 @@ public class QueueSecurity {
 		}
 		if (!GeneralSecurity.hasAdminWritePrivileges(userId)) {
 			return new ValidatorStatusCode(false, "You do not have permission to update the given queue");
+		}
+		return new ValidatorStatusCode(true);
+	}
+
+	public static ValidatorStatusCode canUserDeleteQueue(int userId, int queueId) {
+		ValidatorStatusCode status = canUserEditQueue(userId, queueId);
+		if (!status.isSuccess()) {
+			return status;
+		}
+		if (Queues.isDefaultQueue(queueId)) {
+			return new ValidatorStatusCode(false, "The default queue (all.q) cannot be removed");
+		}
+		return new ValidatorStatusCode(true);
+	}
+
+	public static ValidatorStatusCode canUserRemoveQueueGlobal(int userId, int queueId) {
+		ValidatorStatusCode status = canUserEditQueue(userId, queueId);
+		if (!status.isSuccess()) {
+			return status;
+		}
+		if (Queues.isDefaultQueue(queueId)) {
+			return new ValidatorStatusCode(false, "Global access cannot be removed from the default queue (all.q)");
 		}
 		return new ValidatorStatusCode(true);
 	}

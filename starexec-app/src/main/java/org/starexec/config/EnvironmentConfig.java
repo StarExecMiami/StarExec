@@ -142,7 +142,7 @@ public class EnvironmentConfig {
     }
 
     public static int getDbPoolMax() {
-        return getEnvInt("STAREXEC_DB_POOL_MAX", 125);
+        return getEnvInt("STAREXEC_DB_POOL_MAX", 70);
     }
 
     public static int getDbPoolMin() {
