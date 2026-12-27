@@ -37,3 +37,17 @@
         }
     }
 }
+
+.trash-reminder {
+    &.alert {
+        box-sizing: border-box;
+        width: 100%;
+        margin: $spacing-sm 0 10px;
+        padding: $spacing-sm $spacing-md;
+        border-radius: 4px;
+
+        @include mobile {
+            padding: $spacing-xs $spacing-sm;
+        }
+    }
+}

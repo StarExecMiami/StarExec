@@ -4660,10 +4660,14 @@ if (communities == null) {
 	@Produces("application/json")
 	public String restoreRecycledBenchmarks(@Context HttpServletRequest request) {
 		int userId = SessionUtil.getUserId(request);
-		if (!Benchmarks.restoreRecycledBenchmarks(userId)) {
-			return gson.toJson(ERROR_DATABASE);
+		try {
+			if (!Benchmarks.restoreRecycledBenchmarks(userId)) {
+				return gson.toJson(ERROR_DATABASE);
+			}
+			return gson.toJson(new ValidatorStatusCode(true, "Benchmarks restored successfully"));
+		} finally {
+			TrashReminderHelper.invalidate(request, userId);
 		}
-		return gson.toJson(new ValidatorStatusCode(true, "Benchmarks restored successfully"));
 	}
 
 	/**
@@ -4679,10 +4683,14 @@ if (communities == null) {
 	@Produces("application/json")
 	public String restoreRecycledSolvers(@Context HttpServletRequest request) {
 		int userId = SessionUtil.getUserId(request);
-		if (!Solvers.restoreRecycledSolvers(userId)) {
-			return gson.toJson(ERROR_DATABASE);
+		try {
+			if (!Solvers.restoreRecycledSolvers(userId)) {
+				return gson.toJson(ERROR_DATABASE);
+			}
+			return gson.toJson(new ValidatorStatusCode(true, "Solvers restored successfully"));
+		} finally {
+			TrashReminderHelper.invalidate(request, userId);
 		}
-		return gson.toJson(new ValidatorStatusCode(true, "Solvers restored successfully"));
 	}
 
 	/**
@@ -4698,10 +4706,14 @@ if (communities == null) {
 	@Produces("application/json")
 	public String setRecycledBenchmarksToDeleted(@Context HttpServletRequest request) {
 		int userId = SessionUtil.getUserId(request);
-		if (!Benchmarks.setRecycledBenchmarksToDeleted(userId)) {
-			return gson.toJson(ERROR_DATABASE);
+		try {
+			if (!Benchmarks.setRecycledBenchmarksToDeleted(userId)) {
+				return gson.toJson(ERROR_DATABASE);
+			}
+			return gson.toJson(new ValidatorStatusCode(true, "Benchmarks deleted successfully"));
+		} finally {
+			TrashReminderHelper.invalidate(request, userId);
 		}
-		return gson.toJson(new ValidatorStatusCode(true, "Benchmarks deleted successfully"));
 	}
 
 	/**
@@ -4717,10 +4729,14 @@ if (communities == null) {
 	@Produces("application/json")
 	public String setRecycledSolversToDeleted(@Context HttpServletRequest request) {
 		int userId = SessionUtil.getUserId(request);
-		if (!Solvers.setRecycledSolversToDeleted(userId)) {
-			return gson.toJson(ERROR_DATABASE);
+		try {
+			if (!Solvers.setRecycledSolversToDeleted(userId)) {
+				return gson.toJson(ERROR_DATABASE);
+			}
+			return gson.toJson(new ValidatorStatusCode(true, "Solvers deleted successfully"));
+		} finally {
+			TrashReminderHelper.invalidate(request, userId);
 		}
-		return gson.toJson(new ValidatorStatusCode(true, "Solvers deleted successfully"));
 	}
 
 	/**
@@ -4923,14 +4939,18 @@ if (Util.paramExists("syntax", request)) {
 			return gson.toJson(status);
 		}
 
-		for (int id : selectedBenches) {
-			if (!Benchmarks.recycle(id)) {
-				return gson.toJson(ERROR_DATABASE);
+		try {
+			for (int id : selectedBenches) {
+				if (!Benchmarks.recycle(id)) {
+					return gson.toJson(ERROR_DATABASE);
+				}
 			}
+			return Spaces.removeBenches(selectedBenches, spaceId)
+					? gson.toJson(new ValidatorStatusCode(true, "Benchmarks successfully recycled and removed from spaces"))
+					: gson.toJson(ERROR_DATABASE);
+		} finally {
+			TrashReminderHelper.invalidate(request, userId);
 		}
-		return Spaces.removeBenches(selectedBenches, spaceId)
-				? gson.toJson(new ValidatorStatusCode(true, "Benchmarks successfully recycled and removed from spaces"))
-				: gson.toJson(ERROR_DATABASE);
 	}
 
 	/**
@@ -4969,13 +4989,17 @@ if (Util.paramExists("syntax", request)) {
 		}
 
 		// then, only if the user had the right permissions, start recycling them
-		for (int id : selectedBenches) {
-			boolean success = Benchmarks.recycle(id);
-			if (!success) {
-				return gson.toJson(ERROR_DATABASE);
+		try {
+			for (int id : selectedBenches) {
+				boolean success = Benchmarks.recycle(id);
+				if (!success) {
+					return gson.toJson(ERROR_DATABASE);
+				}
 			}
+			return gson.toJson(new ValidatorStatusCode(true, "Benchmarks successfully recycled"));
+		} finally {
+			TrashReminderHelper.invalidate(request, userId);
 		}
-		return gson.toJson(new ValidatorStatusCode(true, "Benchmarks successfully recycled"));
 	}
 
 	/**
@@ -5008,16 +5032,20 @@ if (Util.paramExists("syntax", request)) {
 			if (!status.isSuccess()) {
 				return gson.toJson(status);
 			}
-			for (int id : selectedBenches) {
-				try {
-					boolean success = Benchmarks.delete(id);
-					if (!success) {
-						return gson.toJson(ERROR_DATABASE);
+			try {
+				for (int id : selectedBenches) {
+					try {
+						boolean success = Benchmarks.delete(id);
+						if (!success) {
+							return gson.toJson(ERROR_DATABASE);
+						}
+					} catch (StarExecDatabaseException e) {
+						log.error("Failed to delete benchmark " + id, e);
+						return gson.toJson(new ValidatorStatusCode(false, "Benchmark not found: " + id));
 					}
-				} catch (StarExecDatabaseException e) {
-					log.error("Failed to delete benchmark " + id, e);
-					return gson.toJson(new ValidatorStatusCode(false, "Benchmark not found: " + id));
 				}
+			} finally {
+				TrashReminderHelper.invalidate(request, userId);
 			}
 		} catch (Exception e) {
 			log.error(e.getMessage(), e);
@@ -5053,11 +5081,15 @@ if (Util.paramExists("syntax", request)) {
 				return gson.toJson(status);
 			}
 
-			for (int id : selectedBenches) {
-				boolean success = Benchmarks.restore(id);
-				if (!success) {
-					return gson.toJson(ERROR_DATABASE);
+			try {
+				for (int id : selectedBenches) {
+					boolean success = Benchmarks.restore(id);
+					if (!success) {
+						return gson.toJson(ERROR_DATABASE);
+					}
 				}
+			} finally {
+				TrashReminderHelper.invalidate(request, userId);
 			}
 		} catch (Exception e) {
 			log.error(e.getMessage(), e);
@@ -5555,15 +5587,19 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 			return gson.toJson(status);
 		}
 
-		for (int id : selectedSolvers) {
-			boolean success = Solvers.recycle(id);
-			if (!success) {
-				return gson.toJson(ERROR_DATABASE);
+		try {
+			for (int id : selectedSolvers) {
+				boolean success = Solvers.recycle(id);
+				if (!success) {
+					return gson.toJson(ERROR_DATABASE);
+				}
 			}
+			return Spaces.removeSolvers(selectedSolvers, spaceId)
+					? gson.toJson(new ValidatorStatusCode(true, "Solver(s) successfully recycled and removed from spaces"))
+					: gson.toJson(ERROR_DATABASE);
+		} finally {
+			TrashReminderHelper.invalidate(request, userId);
 		}
-		return Spaces.removeSolvers(selectedSolvers, spaceId)
-				? gson.toJson(new ValidatorStatusCode(true, "Solver(s) successfully recycled and removed from spaces"))
-				: gson.toJson(ERROR_DATABASE);
 	}
 
 	/**
@@ -5599,13 +5635,17 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 				return gson.toJson(status);
 			}
 
-			for (int id : selectedSolvers) {
-				boolean success = Solvers.restore(id);
-				if (!success) {
-					return gson.toJson(ERROR_DATABASE);
+			try {
+				for (int id : selectedSolvers) {
+					boolean success = Solvers.restore(id);
+					if (!success) {
+						return gson.toJson(ERROR_DATABASE);
+					}
 				}
+				return gson.toJson(new ValidatorStatusCode(true, "Solver(s) restored successfully"));
+			} finally {
+				TrashReminderHelper.invalidate(request, userId);
 			}
-			return gson.toJson(new ValidatorStatusCode(true, "Solver(s) restored successfully"));
 		} catch (Exception e) {
 			log.error(e.getMessage(), e);
 		}
@@ -5812,13 +5852,17 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 			return gson.toJson(status);
 		}
 
-		for (int id : selectedSolvers) {
-			boolean success = Solvers.delete(id);
-			if (!success) {
-				return gson.toJson(ERROR_DATABASE);
+		try {
+			for (int id : selectedSolvers) {
+				boolean success = Solvers.delete(id);
+				if (!success) {
+					return gson.toJson(ERROR_DATABASE);
+				}
 			}
+			return gson.toJson(new ValidatorStatusCode(true, "Solver(s) deleted successfully"));
+		} finally {
+			TrashReminderHelper.invalidate(request, userId);
 		}
-		return gson.toJson(new ValidatorStatusCode(true, "Solver(s) deleted successfully"));
 	}
 
 	/**
@@ -5903,9 +5947,14 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 		if (!status.isSuccess()) {
 			return gson.toJson(status);
 		}
-		return Benchmarks.recycleOrphanedBenchmarks(userId)
-				? gson.toJson(new ValidatorStatusCode(true, "Benchmark(s) recycled successfully"))
-				: gson.toJson(new ValidatorStatusCode(false, "Internal database error recycling benchmark(s)"));
+		try {
+			return Benchmarks.recycleOrphanedBenchmarks(userId)
+					? gson.toJson(new ValidatorStatusCode(true, "Benchmark(s) recycled successfully"))
+					: gson.toJson(new ValidatorStatusCode(false, "Internal database error recycling benchmark(s)"));
+		} finally {
+			TrashReminderHelper.invalidate(request, userIdOfCaller);
+			TrashReminderHelper.invalidateForUser(userId);
+		}
 	}
 
 	/**
@@ -5926,9 +5975,14 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 			return gson.toJson(status);
 		}
 
-		return Solvers.recycleOrphanedSolvers(userId)
-				? gson.toJson(new ValidatorStatusCode(true, "Solver(s) recycled successfully"))
-				: gson.toJson(new ValidatorStatusCode(false, "Internal database error recycling solver(s)"));
+		try {
+			return Solvers.recycleOrphanedSolvers(userId)
+					? gson.toJson(new ValidatorStatusCode(true, "Solver(s) recycled successfully"))
+					: gson.toJson(new ValidatorStatusCode(false, "Internal database error recycling solver(s)"));
+		} finally {
+			TrashReminderHelper.invalidate(request, userIdOfCaller);
+			TrashReminderHelper.invalidateForUser(userId);
+		}
 	}
 
 	/**
@@ -5967,12 +6021,16 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 			return gson.toJson(status);
 		}
 
-		for (int id : selectedSolvers) {
-			if (!Solvers.recycle(id)) {
-				return gson.toJson(ERROR_DATABASE);
+		try {
+			for (int id : selectedSolvers) {
+				if (!Solvers.recycle(id)) {
+					return gson.toJson(ERROR_DATABASE);
+				}
 			}
+			return gson.toJson(new ValidatorStatusCode(true, "Solver(s) recycled successfully"));
+		} finally {
+			TrashReminderHelper.invalidate(request, userId);
 		}
-		return gson.toJson(new ValidatorStatusCode(true, "Solver(s) recycled successfully"));
 	}
 
 	/**
@@ -6380,14 +6438,21 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 				if (Spaces.removeSubspaces(selectedSubspaces)) {
 					if (recycleAllAllowed) {
 						log.debug("Space removed successfully, recycling primitives");
-						success = success && Solvers.recycleSolversOwnedByUser(solvers, userId);
-						success = success && Benchmarks.recycleAllOwnedByUser(benchmarks, userId);
+						try {
+							success = success && Solvers.recycleSolversOwnedByUser(solvers, userId);
+							success = success && Benchmarks.recycleAllOwnedByUser(benchmarks, userId);
+						} finally {
+							TrashReminderHelper.invalidateForUser(userId);
+						}
 					}
 				}
 			} catch (Exception e) {
 				log.warn("Error occurred while removing subspaces.", e);
 			}
 		};
+		if (recycleAllAllowed) {
+			TrashReminderHelper.invalidate(request, userId);
+		}
 		Util.threadPoolExecute(removeSubspacesProcess);
 		// Fix: was "Subspaces are being deleted." — see GitHub issue #85 audit
 		return gson.toJson(new ValidatorStatusCode(true, "Subspaces are being removed."));

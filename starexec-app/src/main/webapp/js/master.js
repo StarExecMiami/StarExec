@@ -368,7 +368,7 @@ jQuery(function ($) {
     star.watchScrollBox(this);
   });
 
-  // System-wide status notice banner: remember dismissal per message for the session.
+  // System-wide status notice banner: remember dismissal per message+URL for 7 days.
   var $statusBanner = $("#system-status-message");
   if ($statusBanner.length) {
     var statusStorageKey =
@@ -380,13 +380,40 @@ jQuery(function ($) {
       $statusBanner.find(".alert__close").on("click", function (event) {
         event.preventDefault();
         if (window.Alerts && statusStorageKey) {
-          window.Alerts.markDismissed(statusStorageKey);
+          if (window.Alerts.markDismissedPersistent) {
+            window.Alerts.markDismissedPersistent(statusStorageKey);
+          } else {
+            window.Alerts.markDismissed(statusStorageKey);
+          }
           var reduceMotion =
             window.matchMedia &&
             window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           window.Alerts.dismiss("system-status-message", !reduceMotion);
         } else {
           $statusBanner.remove();
+        }
+      });
+    }
+  }
+
+  // Per-user trash bin reminder banner above footer: remember dismissal for 7 days.
+  var $trashBanner = $("#trash-size-reminder");
+  if ($trashBanner.length) {
+    if (window.Alerts && window.Alerts.hideDismissedTrashBanner) {
+      window.Alerts.hideDismissedTrashBanner("trash-size-reminder");
+    }
+
+    if (document.getElementById("trash-size-reminder")) {
+      $trashBanner.find(".alert__close").on("click", function (event) {
+        event.preventDefault();
+        if (window.Alerts && window.Alerts.markTrashBannerDismissed) {
+          window.Alerts.markTrashBannerDismissed("trash-size-reminder");
+          var reduceMotion =
+            window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.Alerts.dismiss("trash-size-reminder", !reduceMotion);
+        } else {
+          $trashBanner.remove();
         }
       });
     }

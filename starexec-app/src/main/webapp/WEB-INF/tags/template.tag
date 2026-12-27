@@ -52,6 +52,20 @@
 				<div id="loader" class="loading-spinner" role="status"><span class="sr-only">Loading</span></div>
 				<jsp:doBody/>
 			</div>
+			<c:if test="${!isLocalJobPage}">
+				<%
+					Object rootAttr = request.getAttribute("starexecRoot");
+					String rootPath = rootAttr instanceof String ? (String) rootAttr : ("/" + R.STAREXEC_APPNAME);
+					String trashHtml = TrashReminderHelper.renderBannerHtmlIfNeeded(
+							request,
+							Boolean.TRUE.equals(request.getAttribute("isLocalJobPage")),
+							rootPath);
+					if (trashHtml != null && !trashHtml.isEmpty()) {
+						out.print(trashHtml);
+						out.print("<script>if(window.Alerts){window.Alerts.hideDismissedTrashBanner(\"trash-size-reminder\");}</script>");
+					}
+				%>
+			</c:if>
 			<star:footer />
 		</div>
 	</body>

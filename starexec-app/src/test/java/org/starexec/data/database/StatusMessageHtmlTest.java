@@ -1,5 +1,6 @@
 package org.starexec.data.database;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -7,6 +8,13 @@ import org.junit.jupiter.api.Test;
 import org.starexec.data.security.GeneralSecurity;
 
 public class StatusMessageHtmlTest {
+
+    @Test
+    public void normalizeInputHandlesNullAndWhitespaceSafely() {
+        assertEquals("", StatusMessage.normalizeInput(null));
+        assertEquals("", StatusMessage.normalizeInput("   \t\n  "));
+        assertEquals("Maintenance window", StatusMessage.normalizeInput("  Maintenance window  "));
+    }
 
     @Test
     public void formatStatusHtmlEscapesMessageAndSafeUrl() {

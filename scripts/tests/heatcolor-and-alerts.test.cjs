@@ -147,6 +147,182 @@ test('Alerts.hideDismissedStatusBanner removes dismissed notice synchronously an
   assert.equal(bannerRemoved, false);
 });
 
+test('Alerts.hideDismissedStatusBanner persists in localStorage for 7 days, respects URL changes, and falls back on storage errors', () => {
+  const src = fs.readFileSync(path.join(jsRoot, 'common/alerts.js'), 'utf8');
+  const localStore = new Map();
+  const sessionStore = new Map();
+  let bannerRemoved = false;
+  let now = 1_700_000_000_000;
+  let localThrows = false;
+
+  const makeBanner = (msg, href) => ({
+    textContent: msg,
+    parentNode: {
+      removeChild() { bannerRemoved = true; },
+    },
+    querySelector(sel) {
+      if (sel === '.alert__message') return { textContent: msg };
+      if (sel === '.status-message__link') {
+        return href ? { getAttribute: (a) => (a === 'href' ? href : null) } : null;
+      }
+      return null;
+    },
+  });
+
+  let activeBanner = makeBanner('Scheduled maintenance.', 'https://example.org/jan');
+  const windowObj = {};
+  const FakeDate = { now: () => now };
+  const ctx = vm.createContext({
+    window: windowObj,
+    Date: FakeDate,
+    document: {
+      getElementById(id) {
+        return id === 'system-status-message' ? activeBanner : null;
+      },
+    },
+    localStorage: {
+      getItem: (k) => {
+        if (localThrows) throw new Error('SecurityError');
+        return localStore.has(k) ? localStore.get(k) : null;
+      },
+      setItem: (k, v) => {
+        if (localThrows) throw new Error('QuotaExceededError');
+        localStore.set(k, String(v));
+      },
+      removeItem: (k) => {
+        if (localThrows) throw new Error('SecurityError');
+        localStore.delete(k);
+      },
+    },
+    sessionStorage: {
+      getItem: (k) => (sessionStore.has(k) ? sessionStore.get(k) : null),
+      setItem: (k, v) => sessionStore.set(k, String(v)),
+      removeItem: (k) => sessionStore.delete(k),
+    },
+    console: { warn() {} },
+  });
+  vm.runInContext(src, ctx);
+
+  const keyJan = windowObj.Alerts.hideDismissedStatusBanner('system-status-message');
+  assert.equal(bannerRemoved, false);
+  windowObj.Alerts.markDismissedPersistent(keyJan);
+  assert.equal(localStore.size, 1);
+
+  // Within 7 days, stays hidden across sessions (even if sessionStorage is empty)
+  sessionStore.clear();
+  now += 6 * 24 * 60 * 60 * 1000;
+  assert.equal(windowObj.Alerts.hideDismissedStatusBanner('system-status-message'), null);
+  assert.equal(bannerRemoved, true);
+
+  // Changing URL alone invalidates dismissal immediately
+  bannerRemoved = false;
+  activeBanner = makeBanner('Scheduled maintenance.', 'https://example.org/feb');
+  const keyFeb = windowObj.Alerts.hideDismissedStatusBanner('system-status-message');
+  assert.ok(keyFeb && keyFeb !== keyJan);
+  assert.equal(bannerRemoved, false);
+
+  // After 7-day TTL expires, original notice reappears and stale key is cleaned up
+  bannerRemoved = false;
+  activeBanner = makeBanner('Scheduled maintenance.', 'https://example.org/jan');
+  now += 2 * 24 * 60 * 60 * 1000;
+  assert.equal(windowObj.Alerts.hideDismissedStatusBanner('system-status-message'), keyJan);
+  assert.equal(bannerRemoved, false);
+  assert.equal(localStore.has('alert_dismissed_' + keyJan), false);
+
+  // When localStorage throws (private mode / quota exceeded), falls back safely to sessionStorage
+  localThrows = true;
+  windowObj.Alerts.markDismissedPersistent(keyFeb);
+  assert.equal(sessionStore.get('alert_dismissed_' + keyFeb), 'true');
+  activeBanner = makeBanner('Scheduled maintenance.', 'https://example.org/feb');
+  assert.equal(windowObj.Alerts.hideDismissedStatusBanner('system-status-message'), null);
+  assert.equal(bannerRemoved, true);
+});
+
+test('Alerts.update targets .alert__content BEM element and trash reminder handles TTL, growth, and clear', () => {
+  const src = fs.readFileSync(path.join(jsRoot, 'common/alerts.js'), 'utf8');
+  const localStore = new Map();
+  const sessionStore = new Map();
+  let now = 1_700_000_000_000;
+  let trashRemoved = false;
+
+  const contentChildren = [];
+  const alertContentNode = {
+    innerHTML: 'old',
+    appendChild(node) { contentChildren.push(node); },
+  };
+  const updatableAlert = {
+    className: 'alert alert--info',
+    querySelector(sel) {
+      return sel === '.alert__content' ? alertContentNode : null;
+    },
+  };
+
+  let trashAttrs = { 'data-user-id': '42', 'data-trash-bytes': '1073741824', 'data-trash-items': '500' };
+  const trashBanner = {
+    getAttribute: (a) => trashAttrs[a] || null,
+    parentNode: { removeChild() { trashRemoved = true; } },
+  };
+
+  const windowObj = {};
+  const ctx = vm.createContext({
+    window: windowObj,
+    Date: { now: () => now },
+    document: {
+      getElementById(id) {
+        if (id === 'sample-alert') return updatableAlert;
+        if (id === 'trash-size-reminder') return trashBanner;
+        return null;
+      },
+      createElement(tag) { return { tag, textContent: '' }; },
+      createTextNode(text) { return { text }; },
+    },
+    localStorage: {
+      getItem: (k) => (localStore.has(k) ? localStore.get(k) : null),
+      setItem: (k, v) => localStore.set(k, String(v)),
+      removeItem: (k) => localStore.delete(k),
+    },
+    sessionStorage: {
+      getItem: (k) => (sessionStore.has(k) ? sessionStore.get(k) : null),
+      setItem: (k, v) => sessionStore.set(k, String(v)),
+      removeItem: (k) => sessionStore.delete(k),
+    },
+    console: { warn() {} },
+  });
+  vm.runInContext(src, ctx);
+
+  // Alerts.update() updates .alert__content cleanly
+  windowObj.Alerts.update('sample-alert', { type: 'warning', title: 'Heads up', message: 'Updated text' });
+  assert.equal(updatableAlert.className, 'alert alert--warning');
+  assert.equal(contentChildren.length, 3);
+  assert.equal(contentChildren[0].textContent, 'Heads up');
+  assert.equal(contentChildren[2].text, 'Updated text');
+
+  // Trash banner dismisses for 7 days
+  windowObj.Alerts.markTrashBannerDismissed('trash-size-reminder');
+  assert.equal(windowObj.Alerts.hideDismissedTrashBanner('trash-size-reminder'), null);
+  assert.equal(trashRemoved, true);
+
+  // Substantial growth (+50% bytes) resurfaces the reminder early
+  trashRemoved = false;
+  trashAttrs = { 'data-user-id': '42', 'data-trash-bytes': '2147483648', 'data-trash-items': '510' };
+  assert.equal(windowObj.Alerts.hideDismissedTrashBanner('trash-size-reminder'), 'trash_reminder_42');
+  assert.equal(trashRemoved, false);
+
+  // Dismissing at 0 bytes (e.g. 500 empty items) then growing to >= 1 GiB resurfaces early
+  trashRemoved = false;
+  trashAttrs = { 'data-user-id': '42', 'data-trash-bytes': '0', 'data-trash-items': '500' };
+  windowObj.Alerts.markTrashBannerDismissed('trash-size-reminder');
+  trashAttrs = { 'data-user-id': '42', 'data-trash-bytes': '1073741824', 'data-trash-items': '501' };
+  assert.equal(windowObj.Alerts.hideDismissedTrashBanner('trash-size-reminder'), 'trash_reminder_42');
+  assert.equal(trashRemoved, false);
+
+  // Dismissing again and calling clearTrashBannerDismissed removes the stored key
+  windowObj.Alerts.markTrashBannerDismissed('trash-size-reminder');
+  assert.equal(localStore.has('alert_dismissed_trash_reminder_42'), true);
+  windowObj.Alerts.clearTrashBannerDismissed('42');
+  assert.equal(localStore.has('alert_dismissed_trash_reminder_42'), false);
+});
+
 test('format.link adds rel="noopener noreferrer" and delaySpinner reads document.cookie without $.cookie', () => {
   const formatSrc = fs.readFileSync(path.join(jsRoot, 'common/format.js'), 'utf8');
   const linkObj = { target: '', rel: '', href: '', textContent: '', get outerHTML() { return `<a target="${this.target}" rel="${this.rel}" href="${this.href}">${this.textContent}</a>`; } };

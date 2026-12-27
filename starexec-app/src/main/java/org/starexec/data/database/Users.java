@@ -8,6 +8,7 @@ import org.starexec.data.to.DefaultSettings.SettingType;
 import org.starexec.data.to.Job;
 import org.starexec.data.to.Space;
 import org.starexec.data.to.AuthenticatedUserState;
+import org.starexec.data.to.TrashSummary;
 import org.starexec.data.to.User;
 import org.starexec.data.to.Solver;
 import org.starexec.data.to.Benchmark;
@@ -903,6 +904,34 @@ public class Users {
 		}
 
 		return 0;
+	}
+
+	/**
+	 * Gets the count and total disk size (bytes) of active (non-deleted) recycled
+	 * solvers and benchmarks for the given user.
+	 *
+	 * @param userId the id of the user
+	 * @return a {@link TrashSummary}, or {@code null} on lookup error so callers fail open
+	 */
+	public static TrashSummary getTrashSummary(int userId) {
+		try (Connection con = Common.getConnection();
+		     PreparedStatement procedure = con.prepareStatement(
+		         "SELECT * FROM starexec.GetUserTrashSummary(?)")) {
+			procedure.setInt(1, userId);
+
+			try (ResultSet results = procedure.executeQuery()) {
+				if (results.next()) {
+					long solverCount = results.getLong("solver_count");
+					long benchmarkCount = results.getLong("benchmark_count");
+					long totalBytes = results.getLong("total_bytes");
+					return new TrashSummary(solverCount, benchmarkCount, totalBytes);
+				}
+			}
+			return TrashSummary.EMPTY;
+		} catch (Exception e) {
+			log.warn("getTrashSummary", "Failed to load trash summary for user " + userId, e);
+			return null;
+		}
 	}
 
 	/**
