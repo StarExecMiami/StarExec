@@ -1,5 +1,5 @@
 {
-  "resolved_at_commit": "e5accca71ea124937bd362ea0e5c4fa968c0aef6",
+  "resolved_at_commit": "f25d9d9a2238539a75b313f1b83151718bde608b",
   "endpoints": {
     "login": {
       "method": "POST",
@@ -630,7 +630,7 @@
       "file": "starexec-app/src/main/java/org/starexec/data/database/Users.java",
       "line": 652,
       "needle": "if (R.SUSPENDED_ROLE_NAME.equals(role) || R.UNAUTHORIZED_ROLE_NAME.equals(role)) {",
-      "source_commit": "77723bac16ee5bf8ff5ccb9380a077933979d92a"
+      "source_commit": "f25d9d9a2238539a75b313f1b83151718bde608b"
     },
     "get_picture_default": {
       "method": "-",
@@ -1248,7 +1248,7 @@
       "file": "starexec-app/src/main/java/org/starexec/data/database/Users.java",
       "line": 1795,
       "needle": "dispatchUserFilesystemCleanup(cleanupPlan);",
-      "source_commit": "77723bac16ee5bf8ff5ccb9380a077933979d92a"
+      "source_commit": "f25d9d9a2238539a75b313f1b83151718bde608b"
     },
     "delete_picture": {
       "method": "POST",
