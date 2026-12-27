@@ -65,6 +65,62 @@ class DockerfileRuntimeTests(unittest.TestCase):
         self.assertIn("runsolver --version", content)
         self.assertIn("GetComputerInfo --help", content)
 
+    def test_job_runner_builds_pinned_swipl_from_source_without_edge_testing(self):
+        content = JOB_RUNNER_DOCKERFILE.read_text(encoding="utf-8")
+        runsolver_match = re.search(r"^FROM\s+(\S+)\s+AS\s+runsolver-builder", content, re.MULTILINE)
+        swipl_match = re.search(r"^FROM\s+(\S+)\s+AS\s+swipl-builder", content, re.MULTILINE)
+        self.assertIsNotNone(runsolver_match)
+        self.assertIsNotNone(swipl_match)
+        self.assertEqual(runsolver_match.group(1), swipl_match.group(1))
+        instructions = "\n".join(
+            line for line in content.splitlines() if not line.lstrip().startswith("#")
+        )
+        self.assertNotIn("edge/testing", instructions)
+        self.assertNotIn("@testing", instructions)
+        self.assertRegex(content, r"(?m)^ARG SWIPL_VERSION=\d+\.\d+\.\d+$")
+        self.assertRegex(content, r"(?m)^ARG SWIPL_SHA256=[0-9a-f]{64}$")
+        self.assertIn("sha256sum -c -", content)
+        for flag in (
+            "-DINSTALL_DOCUMENTATION=OFF",
+            "-DINSTALL_TESTS=OFF",
+            "-DSWIPL_PACKAGES_GUI=OFF",
+            "-DSWIPL_PACKAGES_X=OFF",
+            "-DSWIPL_PACKAGES_QT=OFF",
+            "-DSWIPL_PACKAGES_JAVA=OFF",
+            "-DSWIPL_PACKAGES_ODBC=OFF",
+            "-DSWIPL_PACKAGES_BDB=OFF",
+            "-DSWIPL_PACKAGES_PYTHON=OFF",
+            "-DSWIPL_PACKAGES_TIPC=OFF",
+        ):
+            self.assertIn(flag, content)
+        self.assertIn("COPY --from=swipl-builder /tmp/swipl-root/usr/local/ /usr/local/", content)
+
+    def test_job_runner_installs_and_verifies_perl_python3_swipl_and_legacy_symlinks(self):
+        content = JOB_RUNNER_DOCKERFILE.read_text(encoding="utf-8")
+        for pkg in ("perl", "python3", "libarchive", "ossp-uuid-libs", "pcre2", "utf8proc", "yaml"):
+            self.assertRegex(content, rf"(?m)^\s*{re.escape(pkg)}\s*\\$")
+        self.assertIn("PYTHONDONTWRITEBYTECODE=1", content)
+        self.assertIn("ln -sf /usr/bin/python3 /usr/local/bin/python", content)
+        self.assertIn("ln -sf /usr/local/bin/swipl /cluster/apps/swipl/bin/swipl", content)
+        self.assertIn("ln -sf /usr/local/bin/GetComputerInfo /home/starexec/bin/GetComputerInfo", content)
+        # Non-root smoke-test assertions for each runtime and compatibility symlink
+        for check in (
+            "command -v perl && perl --version",
+            "command -v python3 && python3 --version",
+            "test -L /usr/local/bin/python",
+            "command -v python && python --version",
+            "import json, math, re, sqlite3, ssl, urllib.request, xml.etree.ElementTree",
+            "command -v swipl && swipl --version",
+            "test -L /cluster/apps/swipl/bin/swipl",
+            "/cluster/apps/swipl/bin/swipl --version",
+            "use_module(library(lists)), use_module(library(clpfd)), use_module(library(readutil)), use_module(library(http/json)), use_module(library(ssl)), use_module(library(archive)), use_module(library(pcre)), use_module(library(yaml)), use_module(library(uuid))",
+            "test -L /home/starexec/bin/GetComputerInfo",
+            "/home/starexec/bin/GetComputerInfo --help",
+            "/usr/local/bin/swipl /usr/local/lib/swipl/lib/*/libswipl.so*",
+            "LD_PRELOAD=\"$libswipl\" ldd \"$mod\"",
+        ):
+            self.assertIn(check, content)
+
 
 if __name__ == "__main__":
     unittest.main()

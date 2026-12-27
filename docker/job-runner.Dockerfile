@@ -1,29 +1,34 @@
 # StarExec Job Runner Image
 #
-# Minimal base image for executing solver jobs in containers.
-# Optimized for size: ~19 MB (vs 115 MB before optimization)
+# Alpine-based container image for executing StarExec solver jobs in isolated
+# Kubernetes/Podman containers.
 #
 # =============================================================================
-# IMAGE SIZE OPTIMIZATION (v2.1.0)
+# RUNTIME SOFTWARE INVENTORY
 # =============================================================================
-# This image was reduced from 115 MB to 19 MB by removing packages that are
-# only needed in SGE/Local backends but not in containerized execution:
+# Every package and built artifact in this image is justified by solver or
+# harness requirements (see docs/JOB_RUNNER_IMAGE_OPTIMIZATION.md for full
+# analysis and measured size deltas):
 #
-#   REMOVED (not used in containers):
+#   REMOVED / EXCLUDED (not used in containers):
 #   - postgresql16-client (psql only used in SGE/Local via functions.bash)
-#   - python3 (run_image.py runs on head node, not in container)
-#   - perl (GetComputerInfo rewritten as shell script)
 #   - bind-tools (busybox nslookup sufficient)
 #   - iputils (ping skipped in containers - no CAP_NET_RAW)
-#   - sudo (containers run as root with namespace isolation)
+#   - sudo (containers run unprivileged via pod securityContext)
 #   - util-linux full (only minimal utils needed)
+#   - SWI-Prolog GUI/X11/Qt, docs, Java/JPL, ODBC, BDB, Python/Janus, TIPC
 #
-#   KEPT (essential for solver execution):
-#   - bash, coreutils: entrypoint.sh and solver scripts
-#   - gcompat, libstdc++, libgcc: solver binary compatibility
+#   KEPT / INCLUDED (essential for solver execution):
+#   - bash, coreutils, findutils, grep, sed: entrypoint.sh and solver scripts
+#   - gcompat, libstdc++, libgcc, libcurl, gmp, libgomp: native solver binaries
+#   - openjdk21-jre-headless: JVM-based solvers (e.g., Leo-III)
+#   - perl: Perl-based solver wrappers and TPTP/competition scripts
+#   - python3 (+ python -> python3 symlink): Python 3 standard library scripts
+#   - swipl (built from pinned official source tarball + SHA-256, plus legacy
+#     /cluster/apps/swipl/bin/swipl symlink): SWI-Prolog solvers
 #   - procps-ng: process monitoring
 #   - numactl: runsolver dependency
-#   - tcsh: some solvers use #!/bin/tcsh
+#   - tcsh: solvers using #!/bin/tcsh
 #
 # See docs/JOB_RUNNER_IMAGE_OPTIMIZATION.md for full analysis.
 #
@@ -105,7 +110,74 @@ RUN set -eux; \
     sha256sum runsolver | cut -d' ' -f1 > /tmp/runsolver-output/runsolver.sha256
 
 # ==============================================================================
-# Stage 2: Minimal runtime image
+# Stage 2: Build SWI-Prolog natively on Alpine (musl libc) from pinned source
+# ==============================================================================
+# SWI-Prolog is not packaged in Alpine 3.24 main/community. Building a pinned
+# stable release from official source on the same alpine:3.24 base avoids
+# mixing rolling edge/testing repositories (and their SONAME drift) while
+# disabling GUI/docs/ODBC/BDB/Java/Python/TIPC to keep the runtime surface small.
+FROM docker.io/library/alpine:3.24 AS swipl-builder
+
+ARG SWIPL_VERSION=11.0.4
+ARG SWIPL_SHA256=d25db049f58846c5c3faed19501c0c004d13c568ac5b6e1798357efac6690bb6
+
+WORKDIR /build
+
+RUN apk add --no-cache \
+    build-base \
+    cmake \
+    curl \
+    gmp-dev \
+    libarchive-dev \
+    ncurses-dev \
+    openssl-dev \
+    ossp-uuid-dev \
+    pcre2-dev \
+    pkgconf \
+    samurai \
+    utf8proc-dev \
+    yaml-dev \
+    zlib-dev
+
+RUN set -eux; \
+    tarball="swipl-${SWIPL_VERSION}.tar.gz"; \
+    curl -fsSL --retry 3 --retry-delay 2 \
+        "https://www.swi-prolog.org/download/stable/src/${tarball}" \
+        -o "${tarball}"; \
+    printf '%s  %s\n' "${SWIPL_SHA256}" "${tarball}" | sha256sum -c -; \
+    tar -xzf "${tarball}"; \
+    rm -f "${tarball}"; \
+    cmake -S "swipl-${SWIPL_VERSION}" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DINSTALL_DOCUMENTATION=OFF \
+        -DINSTALL_TESTS=OFF \
+        -DSWIPL_PACKAGES_GUI=OFF \
+        -DSWIPL_PACKAGES_X=OFF \
+        -DSWIPL_PACKAGES_QT=OFF \
+        -DSWIPL_PACKAGES_JAVA=OFF \
+        -DSWIPL_PACKAGES_ODBC=OFF \
+        -DSWIPL_PACKAGES_BDB=OFF \
+        -DSWIPL_PACKAGES_PYTHON=OFF \
+        -DSWIPL_PACKAGES_TIPC=OFF; \
+    ninja -C build; \
+    build/src/swipl --version; \
+    DESTDIR=/tmp/swipl-root ninja -C build install; \
+    mkdir -p /tmp/swipl-root/usr/local/share; \
+    build/src/swipl --version | head -n 1 > /tmp/swipl-root/usr/local/share/swipl.version; \
+    printf '%s\n' "${SWIPL_SHA256}" > /tmp/swipl-root/usr/local/share/swipl.sha256; \
+    rm -rf \
+        /tmp/swipl-root/usr/local/share/man \
+        /tmp/swipl-root/usr/local/share/pkgconfig \
+        /tmp/swipl-root/usr/local/lib/cmake \
+        /tmp/swipl-root/usr/local/lib/swipl/doc \
+        /tmp/swipl-root/usr/local/lib/swipl/demo \
+        /tmp/swipl-root/usr/local/lib/swipl/include \
+        /tmp/swipl-root/usr/local/lib/swipl/lib/*/libswipl.a; \
+    rm -rf build "swipl-${SWIPL_VERSION}"
+
+# ==============================================================================
+# Stage 3: Minimal runtime image
 # ==============================================================================
 FROM docker.io/library/alpine:3.24
 
@@ -130,6 +202,15 @@ RUN apk add --no-cache \
     libgomp \
     # Java runtime for JVM-based solvers (e.g., Leo-III)
     openjdk21-jre-headless \
+    # Scripting runtimes for solver wrappers and competition scripts
+    perl \
+    python3 \
+    # Runtime shared libraries linked by the headless SWI-Prolog build
+    libarchive \
+    ossp-uuid-libs \
+    pcre2 \
+    utf8proc \
+    yaml \
     # Process control and monitoring
     procps-ng \
     # runsolver dependency (libnuma)
@@ -143,8 +224,8 @@ RUN apk add --no-cache \
     && rm -rf /var/cache/apk/* /tmp/*
 
 # Create users for job isolation
-# Note: In containerized mode, jobs run as root with container isolation
-# These users exist for compatibility with solvers that expect them
+# Note: In containerized mode, Kubernetes runs job pods as non-root via securityContext
+# These users exist for compatibility with solvers and build-time non-root checks
 RUN adduser -D -s /bin/bash -h /home/starexec_user starexec_user \
     && addgroup -g 2001 starexec1 \
     && adduser -D -u 2001 -G starexec1 -s /bin/bash starexec1 \
@@ -155,14 +236,27 @@ RUN adduser -D -s /bin/bash -h /home/starexec_user starexec_user \
     && chown -R starexec_user:starexec_user /starexec
 
 # Ensure java is directly on PATH for all users (including non-root solver runs)
-# and fail the build if the headless JRE is missing or unusable.
+# and prevent Python from attempting __pycache__ writes on read-only solver mounts.
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk \
-    PATH="/usr/lib/jvm/java-21-openjdk/bin:${PATH}"
+    PATH="/usr/lib/jvm/java-21-openjdk/bin:${PATH}" \
+    PYTHONDONTWRITEBYTECODE=1
 RUN set -eux; \
     test -x "${JAVA_HOME}/bin/java"; \
     ln -sf "${JAVA_HOME}/bin/java" /usr/local/bin/java; \
     java -version; \
     su -s /bin/sh starexec_user -c 'command -v java && java -version'
+
+# Copy SWI-Prolog headless runtime compiled natively on Alpine (musl libc) from pinned source.
+COPY --from=swipl-builder /tmp/swipl-root/usr/local/ /usr/local/
+
+# Compatibility symlinks for solver and legacy cluster scripts:
+#   - python -> python3 (PEP 394; no Python 2 in image)
+#   - /cluster/apps/swipl/bin/swipl -> /usr/local/bin/swipl (legacy cluster path)
+RUN set -eux; \
+    ln -sf /usr/bin/python3 /usr/local/bin/python; \
+    mkdir -p /cluster/apps/swipl/bin; \
+    chmod 755 /cluster /cluster/apps /cluster/apps/swipl /cluster/apps/swipl/bin; \
+    ln -sf /usr/local/bin/swipl /cluster/apps/swipl/bin/swipl
 
 # Copy runsolver binary compiled natively on Alpine (musl libc) from the vendored source.
 COPY --from=runsolver-builder --chmod=755 /tmp/runsolver-output/runsolver /usr/local/bin/runsolver
@@ -173,24 +267,52 @@ COPY --from=runsolver-builder --chmod=755 /tmp/runsolver-output/runsolver /usr/l
 COPY --from=runsolver-builder --chmod=444 /tmp/runsolver-output/runsolver.version /usr/local/share/runsolver.version
 COPY --from=runsolver-builder --chmod=444 /tmp/runsolver-output/runsolver.sha256 /usr/local/share/runsolver.sha256
 
-# Copy GetComputerInfo script (shell version - 154 lines vs 36MB Perl)
-# Backward compatibility: create symlink at legacy path
+# Copy GetComputerInfo script (Bash implementation) and create backward-compatibility symlink
 COPY --chmod=755 scripts/GetComputerInfo /usr/local/bin/GetComputerInfo
 RUN mkdir -p /home/starexec/bin && \
-    ln -s /usr/local/bin/GetComputerInfo /home/starexec/bin/GetComputerInfo
+    chmod 755 /home/starexec /home/starexec/bin && \
+    ln -sf /usr/local/bin/GetComputerInfo /home/starexec/bin/GetComputerInfo
 
 # Fail-closed runtime verification as non-root solver user (uid=1000):
-# confirm Java, runsolver, GetComputerInfo, required SONAMEs, transitive deps, and libcurl symbols.
+# confirm Java, Perl, Python 3 (+ python symlink and stdlib), SWI-Prolog (+ legacy path
+# and foreign library resolution), runsolver, GetComputerInfo (+ legacy symlink),
+# required SONAMEs, transitive deps, and libcurl symbols.
 RUN set -eux; \
     su -s /bin/sh starexec_user -c 'set -eu; \
+        export HOME=/tmp; \
         command -v java && java -version; \
+        command -v perl && perl --version | head -n 2; \
+        perl -Mstrict -Mwarnings -MFile::Basename -MGetopt::Long -MCwd -MTime::HiRes -e "print \"perl-ok\n\"" | grep -qx "perl-ok"; \
+        command -v python3 && python3 --version; \
+        test -L /usr/local/bin/python; \
+        command -v python && python --version; \
+        python3 -c "import json, math, re, sqlite3, ssl, urllib.request, xml.etree.ElementTree; print(\"python-stdlib-ok\")" | grep -qx "python-stdlib-ok"; \
+        command -v swipl && swipl --version; \
+        test -L /cluster/apps/swipl/bin/swipl; \
+        /cluster/apps/swipl/bin/swipl --version; \
+        swipl --no-tty --on-error=halt -q \
+            -g "use_module(library(lists)), use_module(library(clpfd)), use_module(library(readutil)), use_module(library(http/json)), use_module(library(ssl)), use_module(library(archive)), use_module(library(pcre)), use_module(library(yaml)), use_module(library(uuid))" \
+            -g "Big is 2^200, Big > 0, X #= 2 + 2, writeln(X), halt(0)" \
+            -t "halt(1)" | grep -qx "4"; \
         runsolver --version | head -n 1; \
         GetComputerInfo --help >/dev/null; \
-        for lib in /usr/lib/libcurl.so.4 /usr/lib/libgmp.so.10 /usr/lib/libgomp.so.1; do \
+        test -L /home/starexec/bin/GetComputerInfo; \
+        /home/starexec/bin/GetComputerInfo --help >/dev/null; \
+        for lib in /usr/lib/libcurl.so.4 /usr/lib/libgmp.so.10 /usr/lib/libgomp.so.1 /usr/local/bin/swipl /usr/local/lib/swipl/lib/*/libswipl.so*; do \
             test -r "$lib"; \
             ldd_out=$(ldd "$lib"); \
             if printf "%s\n" "$ldd_out" | grep -qi "not found"; then \
                 printf "Missing dependency for %s:\n%s\n" "$lib" "$ldd_out" >&2; \
+                exit 1; \
+            fi; \
+        done; \
+        libswipl=$(echo /usr/local/lib/swipl/lib/*/libswipl.so); \
+        test -r "$libswipl"; \
+        for mod in /usr/local/lib/swipl/lib/*/*.so; do \
+            test -r "$mod"; \
+            ldd_out=$(LD_PRELOAD="$libswipl" ldd "$mod"); \
+            if printf "%s\n" "$ldd_out" | grep -qi "not found"; then \
+                printf "Missing dependency for %s:\n%s\n" "$mod" "$ldd_out" >&2; \
                 exit 1; \
             fi; \
         done; \
