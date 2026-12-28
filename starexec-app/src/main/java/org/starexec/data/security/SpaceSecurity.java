@@ -25,42 +25,42 @@ public class SpaceSecurity {
 	 */
 	public static ValidatorStatusCode canUpdateProperties(int spaceId, int userId, String name, boolean
 			stickyLeaders) {
-		// Admin bypass - admins can update any space properties
-		if (GeneralSecurity.hasAdminWritePrivileges(userId)) {
-			// Still validate: communities cannot have sticky leaders
-			if (Communities.isCommunity(spaceId) && stickyLeaders) {
-				return new ValidatorStatusCode(false, "Community spaces may not enable sticky leaders");
+		if (!GeneralSecurity.hasAdminWritePrivileges(userId)) {
+			Permission perm = Permissions.get(userId, spaceId);
+			if (perm == null || !perm.isLeader()) {
+				return new ValidatorStatusCode(false, "You do not have permission to update this space");
 			}
-			// Validate name uniqueness
-			Space os = Spaces.get(spaceId);
-			if (os == null) {
-				return new ValidatorStatusCode(false, "The given space could not be found");
-			}
-			if (!os.getName().equals(name)) {
-				int parentId = Spaces.getParentSpace(os.getId());
-				if (Spaces.notUniquePrimitiveName(name, parentId)) {
-					return new ValidatorStatusCode(false, "The new name needs to be unique in the space");
-				}
-			}
-			return new ValidatorStatusCode(true);
-		}
-		
-		Permission perm = Permissions.get(userId, spaceId);
-		if (perm == null || !perm.isLeader()) {
-			return new ValidatorStatusCode(false, "You do not have permission to update this space");
 		}
 
-		//communities are not allowed to have sticky leaders enabled
+		// Communities are not allowed to have sticky leaders enabled
 		if (Communities.isCommunity(spaceId) && stickyLeaders) {
 			return new ValidatorStatusCode(false, "Community spaces may not enable sticky leaders");
 		}
 
-		Space os = Spaces.get(spaceId);
-		if (os == null) {
+		return validateSpaceNameChange(spaceId, name);
+	}
+
+	/**
+	 * Validates a proposed space name against {@link Validator#isValidSpaceName(String)} and,
+	 * when the name changes, checks uniqueness among sibling spaces under the parent space.
+	 *
+	 * @param spaceId ID of the space being renamed
+	 * @param name Proposed space name
+	 * @return validation status
+	 */
+	private static ValidatorStatusCode validateSpaceNameChange(int spaceId, String name) {
+		if (!Validator.isValidSpaceName(name)) {
+			return new ValidatorStatusCode(
+					false,
+					"The space name is not in a valid format. Please refer to the help pages to see the correct format"
+			);
+		}
+		Space space = Spaces.get(spaceId);
+		if (space == null) {
 			return new ValidatorStatusCode(false, "The given space could not be found");
 		}
-		if (!os.getName().equals(name)) {
-			int parentId = Spaces.getParentSpace(os.getId());
+		if (!space.getName().equals(name)) {
+			int parentId = Spaces.getParentSpace(space.getId());
 			if (Spaces.notUniquePrimitiveName(name, parentId)) {
 				return new ValidatorStatusCode(false, "The new name needs to be unique in the space");
 			}
@@ -1147,15 +1147,7 @@ public class SpaceSecurity {
 			log.debug("User " + userId + " has admin write privileges, allowing update");
 			// Still validate the input even for admins
 			if (attribute.equals("name")) {
-				Space s = Spaces.get(spaceId);
-				if (s == null) {
-					return new ValidatorStatusCode(false, "The given space could not be found");
-				}
-				if (!s.getName().equals(newValue)) {
-					if (Spaces.notUniquePrimitiveName(newValue, spaceId)) {
-						return new ValidatorStatusCode(false, "The new name needs to be unique in the space");
-					}
-				}
+				return validateSpaceNameChange(spaceId, newValue);
 			} else if (attribute.equals("description")) {
 				if (!Validator.isValidPrimDescription(newValue)) {
 					return new ValidatorStatusCode(
@@ -1174,20 +1166,16 @@ public class SpaceSecurity {
 			return new ValidatorStatusCode(false, "Only leaders can update settings in a space");
 		}
 
+		// Go through all the cases, depending on what attribute we are changing.
+		if (attribute.equals("name")) {
+			return validateSpaceNameChange(spaceId, newValue);
+		}
+
 		Space s = Spaces.get(spaceId);
 		if (s == null) {
 			return new ValidatorStatusCode(false, "The given space could not be found");
 		}
-		// Go through all the cases, depending on what attribute we are changing.
-		if (attribute.equals("name")) {
-
-
-			if (!s.getName().equals(newValue)) {
-				if (Spaces.notUniquePrimitiveName(newValue, spaceId)) {
-					return new ValidatorStatusCode(false, "The new name needs to be unique in the space");
-				}
-			}
-		} else if (attribute.equals("description")) {
+		if (attribute.equals("description")) {
 			if (!Validator.isValidPrimDescription(newValue)) {
 				return new ValidatorStatusCode(
 						false,
