@@ -293,7 +293,7 @@ public class RESTServices {
 	 * @param request HTTP Request
 	 * @return ValidatorStatusCode with true on success and false otherwise
 	 */
-	@GET
+	@POST
 	@Path("/recompile/{jobid}")
 	@Produces("application/json")
 	public String recompileJobSpaces(@PathParam("jobid") int jobId, @Context HttpServletRequest request) {
@@ -1993,7 +1993,7 @@ public class RESTServices {
 			response.put("type", type);
 			response.put("attributes", Benchmarks.getSortedAttributes(id));
 			response.put("dependencies", Benchmarks.getBenchDependencies(id));
-			response.put("owner", Users.get(b.getUserId()));
+			response.put("owner", RESTHelpers.toBenchmarkOwnerSummary(Users.get(b.getUserId())));
 			Space community = (type != null) ? Communities.getDetails(type.getCommunityId()) : null;
 			response.put("community", community);
 			response.put("content", Benchmarks.getContents(b, limit).orElse(null));
@@ -2258,15 +2258,15 @@ public class RESTServices {
 	@Path("/communities/details/{id}")
 	@Produces("application/json")
 	public String getCommunityDetails(@PathParam("id") int id, @Context HttpServletRequest request) {
-		Space community = Communities.getDetails(id);
 		int userId = SessionUtil.getUserId(request);
+		if (userId <= 0 || userId == R.PUBLIC_USER_ID) throw RESTException.FORBIDDEN;
+		Space community = Communities.getDetails(id);
 		if (community != null) {
-			community.setUsers(Spaces.getUsers(id));
+			List<User> members = Spaces.getUsers(id);
 			Permission p = SessionUtil.getPermission(request, id);
 			List<User> leaders = Spaces.getLeaders(id);
 			List<Website> sites = Websites.getAllForJavascript(id, WebsiteType.SPACE);
-
-			return gson.toJson(new RESTHelpers.CommunityDetails(community, p, leaders, sites,
+			return gson.toJson(RESTHelpers.buildCommunityDetails(community, members, p, leaders, sites,
 					Users.isMemberOfCommunity(userId, id)));
 		}
 
@@ -3128,7 +3128,7 @@ if (communities == null) {
 				JobSpace jobSpace = Spaces.getJobSpace(jobSpaceId);
 
 				return RESTHelpers.getNextDataTablePageForJobStats(stageNumber, jobSpace, primitivesToAnonymize,
-						shortFormat, wallclock, includeUnknown);
+						shortFormat, wallclock, includeUnknown, request);
 			}
 		} catch (RuntimeException e) {
 			// Catch all runtime exceptions so we can debug them
@@ -3165,7 +3165,7 @@ if (communities == null) {
 		} else {
 			JobSpace space = Spaces.getJobSpace(jobSpaceId);
 			return RESTHelpers.getNextDataTablePageForJobStats(stageNumber, space, PrimitivesToAnonymize.NONE,
-					shortFormat, wallclock, includeUnknown);
+					shortFormat, wallclock, includeUnknown, request);
 		}
 	}
 

@@ -426,7 +426,7 @@ public class RESTHelpers {
 	 */
 	protected static String getNextDataTablePageForJobStats(int stageNumber, JobSpace jobSpace,
 			PrimitivesToAnonymize primitivesToAnonymize, boolean shortFormat, boolean wallclock,
-			boolean includeUnknown) {
+			boolean includeUnknown, HttpServletRequest request) {
 		StopWatch stopWatch = new StopWatch();
 		stopWatch.start();
 
@@ -447,7 +447,7 @@ public class RESTHelpers {
 		}
 
 		JsonObject nextDataTablesPage = RESTHelpers.convertSolverStatsToJsonObject(solverStats,
-				new DataTablesQuery(solverStats.size(), solverStats.size(), 1), jobSpace.getId(), jobSpace.getJobId(),
+				new DataTablesQuery(solverStats.size(), solverStats.size(), parseDataTablesSyncValue(request, 1)), jobSpace.getId(), jobSpace.getJobId(),
 				shortFormat, wallclock, primitivesToAnonymize);
 		return gson.toJson(nextDataTablesPage);
 	}
@@ -2415,7 +2415,7 @@ static boolean applySortOverride(DataTablesQuery query, HttpServletRequest reque
 	private static List<JobSpace> getSubspacesOrRootSpace(int parentId, int jobId) {
 		List<JobSpace> subspaces = new ArrayList<>();
 		if (parentId > 0) {
-			subspaces = Spaces.getSubSpacesForJob(parentId, false);
+			subspaces = getOwnedSubspacesForJob(parentId, jobId);
 		} else {
 			// if the id given is 0, we want to get the root space
 			Job j = Jobs.get(jobId);
@@ -2887,5 +2887,135 @@ static boolean applySortOverride(DataTablesQuery query, HttpServletRequest reque
 		} catch (NumberFormatException e) {
 			return safeFallback;
 		}
+	}
+
+	/**
+	 * Minimal owner projection for benchmark metadata responses. Deliberately omits e-mail,
+	 * password hash, quotas, roles, and notification flags.
+	 */
+	protected static class BenchmarkOwnerSummary {
+		@Expose
+		private final int id;
+		@Expose
+		private final String firstName;
+		@Expose
+		private final String lastName;
+		@Expose
+		private final String institution;
+
+		BenchmarkOwnerSummary(User user) {
+			this.id = user.getId();
+			this.firstName = user.getFirstName();
+			this.lastName = user.getLastName();
+			this.institution = user.getInstitution();
+		}
+	}
+
+	/**
+	 * Minimal user projection for authenticated community details views ({@code communities.js}
+	 * and {@code edit/community.js}). Omits password hashes, quotas, disk usage, roles, and flags.
+	 */
+	protected static class CommunityUserSummary {
+		@Expose
+		private final int id;
+		@Expose
+		private final String firstName;
+		@Expose
+		private final String lastName;
+		@Expose
+		private final String institution;
+		@Expose
+		private final String email;
+		@Expose
+		private final boolean isPublic;
+
+		CommunityUserSummary(User user) {
+			this.id = user.getId();
+			this.firstName = user.getFirstName();
+			this.lastName = user.getLastName();
+			this.institution = user.getInstitution();
+			this.email = user.getEmail();
+			this.isPublic = user.getId() == R.PUBLIC_USER_ID;
+		}
+	}
+
+	/**
+	 * Minimal space projection embedded in authenticated community details responses.
+	 */
+	protected static class CommunitySpaceSummary {
+		@Expose
+		private final int id;
+		@Expose
+		private final String name;
+		@Expose
+		private final String description;
+		@Expose
+		private final List<CommunityUserSummary> users;
+
+		CommunitySpaceSummary(Space space, List<CommunityUserSummary> users) {
+			this.id = space.getId();
+			this.name = space.getName();
+			this.description = space.getDescription();
+			this.users = users;
+		}
+	}
+
+	/**
+	 * Sanitized community details response carrying only minimal user projections.
+	 */
+	protected static class SafeCommunityDetails {
+		@Expose
+		private final CommunitySpaceSummary space;
+		@Expose
+		private final Permission perm;
+		@Expose
+		private final List<CommunityUserSummary> leaders;
+		@Expose
+		private final List<Website> websites;
+		@Expose
+		private final Boolean isMember;
+
+		SafeCommunityDetails(CommunitySpaceSummary space, Permission perm,
+				List<CommunityUserSummary> leaders, List<Website> websites, Boolean isMember) {
+			this.space = space;
+			this.perm = perm;
+			this.leaders = leaders;
+			this.websites = websites;
+			this.isMember = isMember;
+		}
+	}
+
+	private static List<JobSpace> getOwnedSubspacesForJob(int parentId, int jobId) {
+		JobSpace parentSpace = Spaces.getJobSpace(parentId);
+		if (parentSpace == null || parentSpace.getJobId() != jobId) {
+			return new ArrayList<>();
+		}
+		return Spaces.getSubSpacesForJob(parentId, false);
+	}
+
+	static BenchmarkOwnerSummary toBenchmarkOwnerSummary(User user) {
+		return user == null ? null : new BenchmarkOwnerSummary(user);
+	}
+
+	static SafeCommunityDetails buildCommunityDetails(Space community, List<User> members,
+			Permission perm, List<User> leaders, List<Website> websites, boolean isMember) {
+		List<CommunityUserSummary> safeMembers = new ArrayList<>();
+		if (members != null) {
+			for (User u : members) {
+				if (u != null) {
+					safeMembers.add(new CommunityUserSummary(u));
+				}
+			}
+		}
+		List<CommunityUserSummary> safeLeaders = new ArrayList<>();
+		if (leaders != null) {
+			for (User u : leaders) {
+				if (u != null) {
+					safeLeaders.add(new CommunityUserSummary(u));
+				}
+			}
+		}
+		return new SafeCommunityDetails(
+				new CommunitySpaceSummary(community, safeMembers), perm, safeLeaders, websites, isMember);
 	}
 }
