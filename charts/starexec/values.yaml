@@ -197,6 +197,11 @@ kubernetes:
   jobImagePullPolicy: ""
   jobServiceAccount: ""
 
+  # Opt-in per-pair subPath mount isolation on starexec-data PVC (STAREXEC_K8S_ISOLATED_MOUNTS).
+  # When true, job pods mount only their own inputs read-only and their own monitor/output/build
+  # directories read-write instead of mounting the entire shared PVC at /app/data.
+  isolatedMounts: false
+
   # Data PVC for shared storage (required for kubernetes-native backend)
   dataPvc:
     name: ""

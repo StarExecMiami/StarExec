@@ -292,6 +292,8 @@ spec:
               value: {{ include "starexec.k8sDataPvcName" . | quote }}
             - name: STAREXEC_K8S_DATA_PVC_ACCESS_MODE
               value: "{{ $k8sDataPvcAccessMode }}"
+            - name: STAREXEC_K8S_ISOLATED_MOUNTS
+              value: "{{ default false .Values.kubernetes.isolatedMounts }}"
             - name: STAREXEC_K8S_SERVICE_ACCOUNT
               value: {{ include "starexec.k8sJobServiceAccount" . | quote }}
             - name: STAREXEC_K8S_APP_NODE_NAME

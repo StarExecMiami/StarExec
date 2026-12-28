@@ -2304,6 +2304,10 @@ function copyDependencies {
 # $2 1 or 2. Whether to use the pair's benchmark name for the new benchmark name. If 2,
 # uses the name of the given file
 function saveFileAsBenchmark {
+	if isContainerMode; then
+		log "Container mode: skipping saveFileAsBenchmark (database registration is unavailable in isolated containers)"
+		return 0
+	fi
 	CURRENT_OUTPUT_FILE=$1
 	BENCH_NAME_ADDON="stage-"
 	FILE_NAME=$BENCH_NAME

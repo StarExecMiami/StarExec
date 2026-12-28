@@ -630,6 +630,21 @@ public class KubernetesNativeBackend implements Backend {
     /** When a finished execution was first found without a visible status.json. */
     private final Map<ExecutionRef, Long> statusAbsentSince = new ConcurrentHashMap<>();
 
+    /**
+     * When true, Kubernetes job pods mount only the pair's scoped {@code subPath}
+     * inputs (read-only) and pair-owned output/monitor/build-staging directories
+     * (read-write) instead of mounting the entire {@code starexec-data} PVC at
+     * {@code /app/data}. Controlled via {@code STAREXEC_K8S_ISOLATED_MOUNTS}
+     * (default {@code false}).
+     */
+    private volatile boolean isolatedMounts = false;
+
+    /**
+     * Host/container root of the shared data PVC on the app pod. Null defaults to
+     * {@link R#STAREXEC_DATA_DIR}; injectable for unit tests.
+     */
+    private volatile Path dataDirRoot = null;
+
     /** Tracks active K8s Jobs against the concurrency cap */
     private final AtomicInteger activeJobCount = new AtomicInteger(0);
 
@@ -1025,6 +1040,10 @@ public class KubernetesNativeBackend implements Backend {
         strictOnePairPerCpu = getEnvBoolean(
             "STAREXEC_K8S_STRICT_ONE_PAIR_PER_CPU",
             true
+        );
+        isolatedMounts = getEnvBoolean(
+            "STAREXEC_K8S_ISOLATED_MOUNTS",
+            false
         );
         // How long a pod may wait to start before the pair is reported, and then failed
         // for rerun. Setting the timeout to 0 leaves the monitor reporting only.
@@ -2108,6 +2127,7 @@ public class KubernetesNativeBackend implements Backend {
      */
     private final ThreadLocal<String> pendingQueueName = new ThreadLocal<>();
     private final ThreadLocal<BuildExecutionContext> pendingBuildContext = new ThreadLocal<>();
+    private final ThreadLocal<PairMountManifest> pendingMountManifest = new ThreadLocal<>();
     private enum BuildStopKind { TERMINATED, NEVER_STARTED, CANCELLED }
 
     private static final class BuildTracking {
@@ -2129,6 +2149,9 @@ public class KubernetesNativeBackend implements Backend {
     public boolean supportsBuildStaging() { return true; }
 
     @Override
+    public boolean supportsIsolatedJobMounts() { return isolatedMounts; }
+
+    @Override
     public int submitScript(int pairId, String scriptPath, String workingDirectoryPath,
                             String logPath, String queueName, BuildExecutionContext build) {
         pendingBuildContext.set(build);
@@ -2136,6 +2159,77 @@ public class KubernetesNativeBackend implements Backend {
             return submitScript(pairId, scriptPath, workingDirectoryPath, logPath, queueName);
         } finally {
             pendingBuildContext.remove();
+        }
+    }
+
+    @Override
+    public int submitScript(int pairId, String scriptPath, String workingDirectoryPath,
+                            String logPath, String queueName, BuildExecutionContext build,
+                            PairMountManifest mountManifest) {
+        pendingMountManifest.set(mountManifest);
+        try {
+            return build == null
+                    ? submitScript(pairId, scriptPath, workingDirectoryPath, logPath, queueName)
+                    : submitScript(pairId, scriptPath, workingDirectoryPath, logPath, queueName, build);
+        } finally {
+            pendingMountManifest.remove();
+        }
+    }
+
+    private Path effectiveDataDirRoot() {
+        return dataDirRoot != null ? dataDirRoot : Path.of(R.STAREXEC_DATA_DIR);
+    }
+
+    private List<VolumeMount> buildDataVolumeMounts(int pairId, Path outputDir) {
+        if (!isolatedMounts) {
+            return List.of(
+                new VolumeMountBuilder()
+                    .withName("starexec-data")
+                    .withMountPath(DATA_MOUNT_PATH)
+                    .build()
+            );
+        }
+        PairMountManifest manifest = pendingMountManifest.get();
+        if (manifest == null) {
+            throw new IllegalStateException(
+                "STAREXEC_K8S_ISOLATED_MOUNTS=true requires a PairMountManifest for pair " + pairId
+            );
+        }
+        manifest.requireMatchesPair(pairId);
+        if (outputDir != null && !manifest.monitorDir().normalize().equals(outputDir.normalize())) {
+            throw new IllegalArgumentException(
+                "Mount manifest monitorDir (" + manifest.monitorDir()
+                        + ") does not match outputDir (" + outputDir + ") for pair " + pairId
+            );
+        }
+        BuildExecutionContext build = pendingBuildContext.get();
+        if (build != null) {
+            if (manifest.buildStagingDir() == null
+                    || !manifest.buildStagingDir().normalize().equals(build.staging().normalize())) {
+                throw new IllegalArgumentException(
+                    "Mount manifest buildStagingDir does not match BuildExecutionContext for pair " + pairId
+                );
+            }
+        }
+        try {
+            K8sSubPathResolver.ResolvedMountPlan plan = K8sSubPathResolver.resolve(
+                effectiveDataDirRoot(),
+                DATA_MOUNT_PATH,
+                manifest
+            );
+            return plan.mounts().stream()
+                .map(m -> new VolumeMountBuilder()
+                    .withName("starexec-data")
+                    .withMountPath(m.mountPath())
+                    .withSubPath(m.subPath())
+                    .withReadOnly(m.readOnly())
+                    .build())
+                .toList();
+        } catch (IOException e) {
+            throw new IllegalStateException(
+                "Failed to resolve isolated Kubernetes subPath mounts for pair " + pairId + ": " + e.getMessage(),
+                e
+            );
         }
     }
 
@@ -2262,6 +2356,9 @@ public class KubernetesNativeBackend implements Backend {
                     "Refusing to submit pair " + pairId + " (execId " + execId + "):" +
                     " a previous attempt's classification artifacts could not be removed"
                 );
+                if (isolatedMounts && pairId > 0) {
+                    K8sSubPathResolver.cleanupStagedDependencies(effectiveDataDirRoot(), pairId);
+                }
                 // No Job was created, so the reservation taken above must go back.
                 releaseSubmissionSlot(execId, false);
                 return -1;
@@ -2526,6 +2623,9 @@ public class KubernetesNativeBackend implements Backend {
             execIdToPairId.remove(execId);
             execIdToOutputDir.remove(execId);
             execIdToAttemptNo.remove(execId);
+            if (isolatedMounts && pairId > 0) {
+                K8sSubPathResolver.cleanupStagedDependencies(effectiveDataDirRoot(), pairId);
+            }
             releaseSubmissionSlot(execId, false);
             log.warn(
                 "Submission of pair " + pairId + " failed and the cluster confirms nothing" +
@@ -2785,10 +2885,7 @@ public class KubernetesNativeBackend implements Backend {
                                     .endFieldRef()
                                 .endValueFrom()
                             .endEnv()
-                            .addNewVolumeMount()
-                                .withName("starexec-data")
-                                .withMountPath(DATA_MOUNT_PATH)
-                            .endVolumeMount()
+                            .addAllToVolumeMounts(buildDataVolumeMounts(pairId, outputDir))
                             // The job container's root filesystem is read-only, so /tmp and
                             // the working directory (below) are mounts too.
                             .addNewVolumeMount()
@@ -3369,6 +3466,9 @@ public class KubernetesNativeBackend implements Backend {
                     execIdToPairId.remove(execId);
                     execIdToOutputDir.remove(execId);
                     execIdToAttemptNo.remove(execId);
+                    if (isolatedMounts && pending.pairId > 0) {
+                        K8sSubPathResolver.cleanupStagedDependencies(effectiveDataDirRoot(), pending.pairId);
+                    }
                     releaseSubmissionSlot(execId);
 
                     // But the RECORD survives until the database agrees. Dropping it here
@@ -3468,6 +3568,10 @@ public class KubernetesNativeBackend implements Backend {
                 .withName(execution.jobName())
                 .withPropagationPolicy(DeletionPropagation.BACKGROUND)
                 .delete();
+            Integer completedPairId = extractPairId(observed);
+            if (completedPairId != null && completedPairId > 0) {
+                K8sSubPathResolver.cleanupStagedDependencies(effectiveDataDirRoot(), completedPairId);
+            }
         } catch (Exception e) {
             log.debug(
                 "Best-effort cleanup failed for completed Kubernetes Job " +
@@ -5669,6 +5773,9 @@ public class KubernetesNativeBackend implements Backend {
         // Remove mapping so stale pair IDs are not returned by resolvePairId
         // after a pair has been rerun or removed.
         execIdToPairId.values().removeIf(v -> v.equals(pairId));
+        if (pairId > 0) {
+            K8sSubPathResolver.cleanupStagedDependencies(effectiveDataDirRoot(), pairId);
+        }
     }
 
     private final class KubernetesJobCompletionCallback

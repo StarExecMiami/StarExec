@@ -130,6 +130,7 @@ These variables configure the KubernetesNativeBackend when `STAREXEC_BACKEND_TYP
 | `STAREXEC_K8S_NAMESPACE` | `starexec` | No | `starexec` | Kubernetes namespace for job execution. Must match the namespace that contains the shared data PVC and job ServiceAccount. |
 | `STAREXEC_K8S_JOB_IMAGE` | `starexec/job-runner:latest` | No | `ghcr.io/starexecmiami/starexec-job-runner:latest` | Container image for job execution |
 | `STAREXEC_K8S_DATA_PVC` | `starexec-data` | No | `starexec-data` | PVC name for shared data volume |
+| `STAREXEC_K8S_ISOLATED_MOUNTS` | `false` | No | `true` | Opt-in per-pair `subPath` mount isolation for Kubernetes job pods. When `true`, pods never mount `/app/data` directly; control scripts, solvers, benchmarks, and processors are mounted `readOnly: true` and only the pair's pre-created monitor, output, and (for build jobs) build-staging directories are mounted writable. |
 | `STAREXEC_K8S_SERVICE_ACCOUNT` | `starexec-job` | No | `starexec-job` | ServiceAccount for job pods |
 | `STAREXEC_K8S_QUEUE_LABEL` | `starexec/queue` | No | `starexec/queue` | Label key that assigns worker nodes to queues. A named queue's pods run only on worker nodes labelled `<key>=<queue name>`, and the default queue's on workers without the key; see BACKENDS.md, Queue Management. |
 | `STAREXEC_K8S_MEMORY_LIMIT` | `2Gi` | No | `4Gi` | Memory limit per job pod |

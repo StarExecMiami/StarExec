@@ -109,6 +109,23 @@ public interface Backend {
         return submitScript(pairId, scriptPath, workingDirectoryPath, logPath, queueName);
     }
 
+    /** Whether this backend consumes per-pair isolated mount manifests when submitting jobs. */
+    default boolean supportsIsolatedJobMounts() {
+        return false;
+    }
+
+    /**
+     * Submits a job pair with an optional isolated mount manifest. Backends that do not
+     * consume mount manifests delegate to the six-argument (or five-argument) entry point.
+     */
+    default int submitScript(int pairId, String scriptPath, String workingDirectoryPath,
+                             String logPath, String queueName, BuildExecutionContext build,
+                             PairMountManifest mountManifest) {
+        return build == null
+                ? submitScript(pairId, scriptPath, workingDirectoryPath, logPath, queueName)
+                : submitScript(pairId, scriptPath, workingDirectoryPath, logPath, queueName, build);
+    }
+
     /**
      * Whether this queue can accept work right now.
      *
