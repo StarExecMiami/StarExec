@@ -854,7 +854,7 @@ CREATE OR REPLACE FUNCTION starexec.GetRecycledBenchmarkPaths(_userId INT)
 RETURNS TABLE(path TEXT) AS $$
 BEGIN
 	RETURN QUERY SELECT b.path FROM starexec.benchmarks b
-	WHERE b.recycled = true AND b.user_id = _userId;
+	WHERE b.recycled = true AND b.user_id = _userId AND b.deleted = false;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -885,7 +885,7 @@ CREATE OR REPLACE FUNCTION starexec.GetRecycledBenchmarkIds(_userId INT)
 RETURNS TABLE(id INT) AS $$
 BEGIN
 	RETURN QUERY SELECT b.id FROM starexec.benchmarks b
-	WHERE b.user_id = _userId AND b.recycled = true;
+	WHERE b.user_id = _userId AND b.recycled = true AND b.deleted = false;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -7508,7 +7508,7 @@ RETURNS TABLE(id INT) AS $$
 BEGIN
     RETURN QUERY
     SELECT s.id FROM starexec.solvers s
-    WHERE s.user_id = _userId AND s.recycled = true;
+    WHERE s.user_id = _userId AND s.recycled = true AND s.deleted = false;
 END;
 $$ LANGUAGE plpgsql;
 
