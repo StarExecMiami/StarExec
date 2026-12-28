@@ -10,8 +10,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -82,6 +85,93 @@ public class BenchmarksSqlRegressionTest extends Common {
 		});
 	}
 
+	@Test
+	public void testGetRecycledBenchmarkIdsAndPathsExcludeDeletedTombstones() throws Exception {
+		withFixture(fixture -> {
+			int targetUser = insertUser(fixture.con, 0L);
+			int otherUser = insertUser(fixture.con, 0L);
+
+			String activeRecycledPath = "/tmp/bench-recycled-active-" + UUID.randomUUID();
+			int activeRecycled = insertBenchmark(fixture.con, targetUser, fixture.processorId, activeRecycledPath, false, true);
+			insertBenchmark(fixture.con, targetUser, fixture.processorId, "/tmp/bench-recycled-deleted-" + UUID.randomUUID(), true, true);
+			insertBenchmark(fixture.con, targetUser, fixture.processorId, "/tmp/bench-normal-active-" + UUID.randomUUID(), false, false);
+			insertBenchmark(fixture.con, targetUser, fixture.processorId, "/tmp/bench-normal-deleted-" + UUID.randomUUID(), true, false);
+			insertBenchmark(fixture.con, otherUser, fixture.processorId, "/tmp/bench-other-recycled-" + UUID.randomUUID(), false, true);
+
+			Set<Integer> ids = new HashSet<>();
+			try (PreparedStatement ps = fixture.con.prepareStatement("SELECT id FROM starexec.GetRecycledBenchmarkIds(?)")) {
+				ps.setInt(1, targetUser);
+				try (ResultSet rs = ps.executeQuery()) {
+					while (rs.next()) {
+						ids.add(rs.getInt("id"));
+					}
+				}
+			}
+			assertEquals(Set.of(activeRecycled), ids, "GetRecycledBenchmarkIds must exclude deleted tombstones");
+
+			Set<String> paths = new HashSet<>();
+			try (PreparedStatement ps = fixture.con.prepareStatement("SELECT path FROM starexec.GetRecycledBenchmarkPaths(?)")) {
+				ps.setInt(1, targetUser);
+				try (ResultSet rs = ps.executeQuery()) {
+					while (rs.next()) {
+						paths.add(rs.getString("path"));
+					}
+				}
+			}
+			assertEquals(Set.of(activeRecycledPath), paths, "GetRecycledBenchmarkPaths must exclude deleted tombstones");
+		});
+	}
+
+	@Test
+	public void testGetRecycledSolverIdsExcludesDeletedTombstones() throws Exception {
+		withFixture(fixture -> {
+			int targetUser = insertUser(fixture.con, 0L);
+			int otherUser = insertUser(fixture.con, 0L);
+
+			int activeRecycled = insertSolver(fixture.con, targetUser, "/tmp/solver-recycled-active-" + UUID.randomUUID(), 100L, false, true);
+			insertSolver(fixture.con, targetUser, "/tmp/solver-recycled-deleted-" + UUID.randomUUID(), 0L, true, true);
+			insertSolver(fixture.con, targetUser, "/tmp/solver-normal-active-" + UUID.randomUUID(), 100L, false, false);
+			insertSolver(fixture.con, targetUser, "/tmp/solver-normal-deleted-" + UUID.randomUUID(), 0L, true, false);
+			insertSolver(fixture.con, otherUser, "/tmp/solver-other-recycled-" + UUID.randomUUID(), 100L, false, true);
+
+			Set<Integer> ids = new HashSet<>();
+			try (PreparedStatement ps = fixture.con.prepareStatement("SELECT id FROM starexec.GetRecycledSolverIds(?)")) {
+				ps.setInt(1, targetUser);
+				try (ResultSet rs = ps.executeQuery()) {
+					while (rs.next()) {
+						ids.add(rs.getInt("id"));
+					}
+				}
+			}
+			assertEquals(Set.of(activeRecycled), ids, "GetRecycledSolverIds must exclude deleted tombstones");
+		});
+	}
+
+	@Test
+	public void testRequestRecycledSolverDeletionsRetainsUnsettledTombstoneRetry() throws Exception {
+		withFixture(fixture -> {
+			int targetUser = insertUser(fixture.con, 500L);
+
+			int activeRecycled = insertSolver(fixture.con, targetUser, "/tmp/solver-del-active-" + UUID.randomUUID(), 100L, false, true);
+			int unsettledTombstone = insertSolver(fixture.con, targetUser, "/tmp/solver-del-retry-" + UUID.randomUUID(), 200L, true, true);
+			insertSolver(fixture.con, targetUser, "/tmp/solver-del-settled-" + UUID.randomUUID(), 0L, true, true);
+
+			Set<Integer> requestedIds = new HashSet<>();
+			try (PreparedStatement ps = fixture.con.prepareStatement("SELECT solver_id FROM starexec.request_recycled_solver_deletions(?)")) {
+				ps.setInt(1, targetUser);
+				try (ResultSet rs = ps.executeQuery()) {
+					while (rs.next()) {
+						requestedIds.add(rs.getInt("solver_id"));
+					}
+				}
+			}
+			assertEquals(
+					Set.of(activeRecycled, unsettledTombstone),
+					requestedIds,
+					"request_recycled_solver_deletions must preserve tombstone retry when disk_size > 0");
+		});
+	}
+
 	private interface SqlFixtureConsumer {
 		void accept(Fixture fixture) throws Exception;
 	}
@@ -90,12 +180,14 @@ public class BenchmarksSqlRegressionTest extends Common {
 		private final Connection con;
 		private final int userId;
 		private final int spaceId;
+		private final int processorId;
 		private final int benchId;
 
-		private Fixture(Connection con, int userId, int spaceId, int benchId) {
+		private Fixture(Connection con, int userId, int spaceId, int processorId, int benchId) {
 			this.con = con;
 			this.userId = userId;
 			this.spaceId = spaceId;
+			this.processorId = processorId;
 			this.benchId = benchId;
 		}
 	}
@@ -124,7 +216,39 @@ public class BenchmarksSqlRegressionTest extends Common {
 		int processorId = insertProcessor(con, spaceId);
 		int benchId = insertBenchmark(con, userId, processorId);
 		associateBenchmark(con, benchId, spaceId);
-		return new Fixture(con, userId, spaceId, benchId);
+		return new Fixture(con, userId, spaceId, processorId, benchId);
+	}
+
+	private static int insertUser(Connection con, long diskSize) throws SQLException {
+		String sql = "INSERT INTO starexec.users (email, first_name, last_name, institution, created, password, disk_quota, job_pair_quota, disk_size) " +
+				"VALUES (?, 'Recycled', 'Regression', 'synthetic', now(), 'synthetic', 1000000, 100, ?) RETURNING id";
+		try (PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setString(1, "rec-" + UUID.randomUUID() + "@ex.invalid");
+			ps.setLong(2, diskSize);
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getInt(1);
+			}
+		}
+	}
+
+	private static int insertSolver(
+			Connection con, int userId, String path, long diskSize, boolean deleted, boolean recycled) throws SQLException {
+		String sql = "INSERT INTO starexec.solvers (user_id, name, uploaded, path, disk_size, deleted, recycled, build_status) " +
+				"VALUES (?, ?, ?, ?, ?, ?, ?, 0) RETURNING id";
+		try (PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setInt(1, userId);
+			ps.setString(2, "solver-" + UUID.randomUUID());
+			ps.setTimestamp(3, new Timestamp(System.currentTimeMillis()));
+			ps.setString(4, path);
+			ps.setLong(5, diskSize);
+			ps.setBoolean(6, deleted);
+			ps.setBoolean(7, recycled);
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getInt(1);
+			}
+		}
 	}
 
 	private static int insertProcessor(Connection con, int communityId) throws SQLException {
@@ -148,6 +272,11 @@ public class BenchmarksSqlRegressionTest extends Common {
 	}
 
 	private static int insertBenchmark(Connection con, int userId, int processorId) throws SQLException {
+		return insertBenchmark(con, userId, processorId, "/tmp/bench-" + UUID.randomUUID(), false, false);
+	}
+
+	private static int insertBenchmark(
+			Connection con, int userId, int processorId, String path, boolean deleted, boolean recycled) throws SQLException {
 		String sql = "INSERT INTO benchmarks (user_id, name, bench_type, uploaded, path, description, downloadable, disk_size, deleted, recycled) " +
 				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
 		try (PreparedStatement ps = con.prepareStatement(sql)) {
@@ -155,12 +284,12 @@ public class BenchmarksSqlRegressionTest extends Common {
 			ps.setString(2, "bench-" + UUID.randomUUID());
 			ps.setInt(3, processorId);
 			ps.setTimestamp(4, new Timestamp(System.currentTimeMillis()));
-			ps.setString(5, "/tmp/bench-" + UUID.randomUUID());
+			ps.setString(5, path);
 			ps.setString(6, "regression benchmark");
 			ps.setBoolean(7, true);
 			ps.setLong(8, 2048L);
-			ps.setBoolean(9, false);
-			ps.setBoolean(10, false);
+			ps.setBoolean(9, deleted);
+			ps.setBoolean(10, recycled);
 			try (ResultSet rs = ps.executeQuery()) {
 				rs.next();
 				return rs.getInt(1);
