@@ -500,7 +500,7 @@ function initUI() {
 
 	$('#recompileSpaces')
 	.click(function() {
-		$.get(
+		$.post(
 			starexecRoot + "services/recompile/" + jobId,
 			parseReturnCode
 		).fail(function() {
