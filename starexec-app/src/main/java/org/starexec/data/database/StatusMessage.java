@@ -39,6 +39,10 @@ public class StatusMessage {
 				+ "</div>";
 	}
 
+	static String normalizeInput(String value) {
+		return value == null ? "" : value.trim();
+	}
+
 	public static void set(boolean enabled, String message, String url) throws SQLException {
 		java.sql.Connection con = null;
 		java.sql.PreparedStatement ps = null;
@@ -46,8 +50,8 @@ public class StatusMessage {
 			con = Common.getConnection();
 			ps = con.prepareStatement("SELECT starexec.SetStatusMessage(?, ?, ?)");
 			ps.setBoolean(1, enabled);
-			ps.setString(2, message.trim());
-			ps.setString(3, url.trim());
+			ps.setString(2, normalizeInput(message));
+			ps.setString(3, normalizeInput(url));
 			ps.execute();
 		} finally {
 			Common.safeClose(ps);

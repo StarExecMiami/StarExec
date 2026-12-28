@@ -167,6 +167,10 @@ var postCallback = function(nextDataTablePage) {
 	"use strict";
 	destroyDialog();
 	if (parseReturnCode(nextDataTablePage)) {
+		if (window.Alerts && window.Alerts.clearTrashBannerDismissed) {
+			var uid = $("#rsolvers").attr("uid") || $("#rbenchmarks").attr("uid");
+			window.Alerts.clearTrashBannerDismissed(uid);
+		}
 		solverTable.fnDraw(false);
 		benchTable.fnDraw(false);
 		handleClassChange();
@@ -230,6 +234,7 @@ function restoreAll(prim) {
 
 function deleteSelected(prim) {
 	var message = 'Are you sure you want to delete all the selected ' + prim + '(s) from the trash bin? After deletion, they can not be recovered';
+	var table;
 	if (prim == "solver") {
 		table = solverTable;
 	} else {
@@ -263,6 +268,7 @@ function deleteSelected(prim) {
 
 function restoreSelected(prim) {
 	var message = 'Are you sure you want to restore all the selected ' + prim + '(s) from the trash bin?';
+	var table;
 	if (prim == "solver") {
 		table = solverTable;
 	} else {

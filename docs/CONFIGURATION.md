@@ -100,6 +100,10 @@ export STAREXEC_DB_PASSWORD_FILE=/run/secrets/starexec-db-password
 | `STAREXEC_PIPELINE_LOG_LEVEL` | `INFO` | No | `DEBUG` | Independent log level for `org.starexec.data.to.pipelines.JoblineStage` (`logback.xml`) to avoid per-stage debug floods when `LOG_LEVEL=DEBUG`. |
 | `STAREXEC_PROCESSOR_MEMORY_LIMIT_MB` | `1536` | No | `0` | Virtual memory limit (MiB) applied to sandboxed processor subprocesses via `prlimit --as`. Set to `0` to disable (for example, for JVM-based processors). |
 | `STAREXEC_PROCESSOR_TIMEOUT_SECONDS` | `120` | No | `300` | Timeout (seconds) applied to sandboxed processor subprocesses before terminating the process tree. |
+| `STAREXEC_TRASH_REMINDER_BYTES` | `1073741824` | No | `2147483648` | Recycled trash size threshold in bytes (`1 GiB` default, clamped to `>= 0`) that triggers the per-user trash bin reminder banner. Set to `0` to disable the absolute byte threshold. |
+| `STAREXEC_TRASH_REMINDER_QUOTA_PERCENT` | `10` | No | `15` | Percentage of a user's disk quota (`0`–`100`) occupied by recycled items that triggers the per-user trash reminder banner. Set to `0` to disable the quota-percentage check. |
+| `STAREXEC_TRASH_REMINDER_ITEM_COUNT` | `500` | No | `1000` | Active recycled item count (solvers + benchmarks, clamped to `>= 0`) that triggers the per-user trash reminder banner. Set to `0` to disable the item-count check. |
+| `STAREXEC_TRASH_REMINDER_CACHE_TTL_SECONDS` | `600` | No | `900` | Per-session cache TTL in seconds (`60`–`3600`, `10 min` default) for per-user trash summary lookups. Invalidated immediately on recycle, restore, and delete mutations. |
 
 #### Async benchmark upload extraction
 

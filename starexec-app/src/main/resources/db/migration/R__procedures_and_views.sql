@@ -9613,6 +9613,31 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- Gets active (non-deleted) recycled solver/benchmark counts and total bytes for a user.
+-- Served by the covering partial indexes idx_solvers_user_recycled_active and
+-- idx_benchmarks_user_recycled_active (V0143).
+DROP FUNCTION IF EXISTS starexec.GetUserTrashSummary(INT) CASCADE;
+CREATE OR REPLACE FUNCTION starexec.GetUserTrashSummary(_userID INT)
+RETURNS TABLE(solver_count BIGINT, benchmark_count BIGINT, total_bytes BIGINT) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        s.cnt AS solver_count,
+        b.cnt AS benchmark_count,
+        (s.bytes + b.bytes)::BIGINT AS total_bytes
+    FROM (
+        SELECT COUNT(*)::BIGINT AS cnt, COALESCE(SUM(disk_size), 0)::BIGINT AS bytes
+        FROM starexec.solvers
+        WHERE user_id = _userID AND recycled = true AND deleted = false
+    ) s
+    CROSS JOIN (
+        SELECT COUNT(*)::BIGINT AS cnt, COALESCE(SUM(disk_size), 0)::BIGINT AS bytes
+        FROM starexec.benchmarks
+        WHERE user_id = _userID AND recycled = true AND deleted = false
+    ) b;
+END;
+$$ LANGUAGE plpgsql;
+
 -- Sums up the disk_size columns of solvers, benchmarks, and jobs and places that value in the
 -- the user disk_size column. Returns the difference between the old and new values
 DROP FUNCTION IF EXISTS starexec.UpdateUserDiskUsage CASCADE;

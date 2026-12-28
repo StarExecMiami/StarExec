@@ -897,6 +897,24 @@ public class EnvironmentConfig {
     /** Default wallclock timeout (seconds) for a single sandboxed processor invocation. */
     public static final long DEFAULT_PROCESSOR_TIMEOUT_SECONDS = 120L;
 
+    /** Default recycled trash size threshold (1 GiB) that triggers the per-user trash reminder. */
+    public static final long DEFAULT_TRASH_REMINDER_BYTES = 1024L * 1024L * 1024L;
+
+    /** Default percentage of a user's disk quota occupied by trash that triggers the reminder. */
+    public static final int DEFAULT_TRASH_REMINDER_QUOTA_PERCENT = 10;
+
+    /** Default recycled item count (solvers + benchmarks) that triggers the reminder. */
+    public static final int DEFAULT_TRASH_REMINDER_ITEM_COUNT = 500;
+
+    /** Default per-session cache TTL (seconds) for per-user trash summary lookups (10 minutes). */
+    public static final long DEFAULT_TRASH_REMINDER_CACHE_TTL_SECONDS = 600L;
+
+    /** Minimum allowed trash summary cache TTL (seconds). */
+    public static final long MIN_TRASH_REMINDER_CACHE_TTL_SECONDS = 60L;
+
+    /** Maximum allowed trash summary cache TTL (seconds). */
+    public static final long MAX_TRASH_REMINDER_CACHE_TTL_SECONDS = 3600L;
+
     /**
      * Virtual memory limit (MiB) applied to sandboxed processor subprocesses via {@code prlimit --as}.
      * Set {@code STAREXEC_PROCESSOR_MEMORY_LIMIT_MB=0} to disable the limit (for example, for JVM-based processors).
@@ -921,5 +939,55 @@ public class EnvironmentConfig {
         return configured > 0L
             ? configured
             : DEFAULT_PROCESSOR_TIMEOUT_SECONDS;
+    }
+
+    /**
+     * Recycled trash size threshold (bytes) for showing the per-user trash bin reminder.
+     * Set {@code STAREXEC_TRASH_REMINDER_BYTES=0} to disable the absolute byte threshold.
+     */
+    public static long getTrashReminderBytes() {
+        long configured = getEnvLong(
+            "STAREXEC_TRASH_REMINDER_BYTES",
+            DEFAULT_TRASH_REMINDER_BYTES
+        );
+        return Math.max(0L, configured);
+    }
+
+    /**
+     * Recycled trash quota percentage threshold (0..100) for showing the per-user reminder.
+     * Set {@code STAREXEC_TRASH_REMINDER_QUOTA_PERCENT=0} to disable the quota-percentage check.
+     */
+    public static int getTrashReminderQuotaPercent() {
+        int configured = getEnvInt(
+            "STAREXEC_TRASH_REMINDER_QUOTA_PERCENT",
+            DEFAULT_TRASH_REMINDER_QUOTA_PERCENT
+        );
+        return Math.max(0, Math.min(100, configured));
+    }
+
+    /**
+     * Recycled item count threshold (solvers + benchmarks) for showing the per-user reminder.
+     * Set {@code STAREXEC_TRASH_REMINDER_ITEM_COUNT=0} to disable the item-count check.
+     */
+    public static int getTrashReminderItemCount() {
+        int configured = getEnvInt(
+            "STAREXEC_TRASH_REMINDER_ITEM_COUNT",
+            DEFAULT_TRASH_REMINDER_ITEM_COUNT
+        );
+        return Math.max(0, configured);
+    }
+
+    /**
+     * Session cache TTL (seconds) for per-user trash summary lookups, clamped to [60, 3600].
+     */
+    public static long getTrashReminderCacheTtlSeconds() {
+        long configured = getEnvLong(
+            "STAREXEC_TRASH_REMINDER_CACHE_TTL_SECONDS",
+            DEFAULT_TRASH_REMINDER_CACHE_TTL_SECONDS
+        );
+        return Math.max(
+            MIN_TRASH_REMINDER_CACHE_TTL_SECONDS,
+            Math.min(MAX_TRASH_REMINDER_CACHE_TTL_SECONDS, configured)
+        );
     }
 }

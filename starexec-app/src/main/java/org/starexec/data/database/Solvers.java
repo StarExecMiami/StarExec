@@ -16,6 +16,7 @@ import org.starexec.util.DataTablesQuery;
 import org.starexec.util.DescriptorDirectory;
 import org.starexec.util.NamedParameterStatement;
 import org.starexec.util.PaginationQueryBuilder;
+import org.starexec.util.TrashReminderHelper;
 import org.starexec.util.Util;
 import org.starexec.util.Validator;
 
@@ -573,6 +574,9 @@ public class Solvers {
 		try {
 			List<SolverDeletion> requests = Common.inTransaction(connection ->
 					requestSolverDeletions(connection, "SELECT * FROM starexec.request_solver_storage_deletion(?)", id));
+			for (SolverDeletion request : requests) {
+				TrashReminderHelper.invalidateForUser(request.ownerId());
+			}
 			return finishSolverDeletions(requests);
 		} catch (Exception e) {
 			log.error("delete", "Solver deletion failed", e);
