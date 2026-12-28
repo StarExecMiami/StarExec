@@ -462,9 +462,34 @@ public class JobSecurity {
 		}
 		try {
 			DefaultSettings settings = Settings.getProfileById(statusId);
-			if (settings == null || settings.getBenchIds() == null || settings.getBenchIds().isEmpty()
-					|| Benchmarks.get(settings.getBenchIds().get(0)) == null) {
+			if (settings == null || settings.getType() == null) {
+				return new ValidatorStatusCode(false, "The selected settings profile could not be found");
+			}
+			if (settings.getType() == DefaultSettings.SettingType.COMMUNITY) {
+				DefaultSettings communityDefault = Communities.getDefaultSettings(sId);
+				if (communityDefault == null || communityDefault.getId() <= 0
+						|| communityDefault.getId() != settings.getId()) {
+					return new ValidatorStatusCode(false,
+							"You do not have permission to use the selected community settings profile");
+				}
+			} else if (settings.getType() == DefaultSettings.SettingType.USER) {
+				if (settings.getPrimId() == null || settings.getPrimId() != userId) {
+					return new ValidatorStatusCode(false,
+							"You do not have permission to use the selected settings profile");
+				}
+			} else {
+				return new ValidatorStatusCode(false, "Invalid settings profile type");
+			}
+			if (settings.getBenchIds() == null || settings.getBenchIds().isEmpty()) {
 				return new ValidatorStatusCode(false, "The selected community has no default benchmark selected");
+			}
+			Integer defaultBenchId = settings.getBenchIds().get(0);
+			if (defaultBenchId == null || Benchmarks.get(defaultBenchId) == null) {
+				return new ValidatorStatusCode(false, "The selected community has no default benchmark selected");
+			}
+			if (!Permissions.canUserSeeBench(defaultBenchId, userId)) {
+				return new ValidatorStatusCode(false,
+						"You do not have permission to run the selected default benchmark");
 			}
 		} catch (SQLException e) {
 			log.error(methodName, "Caught SQLException.", e);
