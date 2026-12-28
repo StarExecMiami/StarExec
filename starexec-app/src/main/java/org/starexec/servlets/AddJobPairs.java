@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.starexec.app.RESTServices;
 import org.starexec.data.database.Jobs;
-import org.starexec.data.database.Permissions;
 import org.starexec.data.database.Solvers;
 import org.starexec.data.database.Users;
 import org.starexec.data.security.JobSecurity;
@@ -139,7 +138,7 @@ public class AddJobPairs extends HttpServlet {
 				int solverId = config.getSolverId();
 				boolean adding = solverIdsToAddToAll.contains(solverId) || solverIdsToAddToPaired.contains(solverId);
 				if ((adding || !allConfigIdsInJob.contains(configId)) && !verifiedSolverIds.contains(solverId)) {
-					if (!Permissions.canUserSeeSolver(solverId, userId)) {
+					if (!org.starexec.data.database.Permissions.canUserSeeSolver(solverId, userId)) {
 						response.sendError(HttpServletResponse.SC_FORBIDDEN,
 								"You do not have permission to use the selected solver configuration");
 						return;
