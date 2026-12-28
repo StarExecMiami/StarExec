@@ -121,6 +121,20 @@ public class SessionFilter implements Filter {
 					logUserLogin(user, httpRequest);
 				} else {
 					log.error(method, "Could not find user in database for authenticated user: " + username);
+					if (session != null) {
+						try {
+							session.invalidate();
+						} catch (IllegalStateException ignored) {
+							// Session was already invalidated.
+						}
+					}
+					try {
+						httpRequest.logout();
+					} catch (ServletException e) {
+						log.debug(method, "Container logout failed for missing user: " + username, e);
+					}
+					rejectUnauthenticated(httpRequest, httpResponse);
+					return;
 				}
 			}
 

@@ -50,6 +50,16 @@ public class JobSpaceService {
                     .build();
         }
 
+        if (parentId > 0) {
+            JobSpace parentSpace = Spaces.getJobSpace(parentId);
+            if (parentSpace == null || parentSpace.getJobId() != jobId) {
+                return Response.status(Response.Status.NOT_FOUND)
+                        .entity(gson.toJson(new ValidatorStatusCode(false, "Job space not found")))
+                        .type("application/json")
+                        .build();
+            }
+        }
+
         List<JobSpace> subspaces = getSubspacesOrRootSpace(parentId, jobId);
 
         if (makeSpaceTree) {

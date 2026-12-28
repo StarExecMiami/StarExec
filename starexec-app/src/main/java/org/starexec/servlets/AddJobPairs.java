@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.starexec.app.RESTServices;
 import org.starexec.data.database.Jobs;
+import org.starexec.data.database.Permissions;
 import org.starexec.data.database.Solvers;
 import org.starexec.data.database.Users;
 import org.starexec.data.security.JobSecurity;
@@ -120,29 +121,43 @@ public class AddJobPairs extends HttpServlet {
 
 			Set<Integer> configIdsToDelete = new HashSet<>(allConfigIdsInJob);
 			configIdsToDelete.removeAll(selectedConfigIds);
-			log.debug(methodName, "Config ID's to be deleted: ");
-			for (Integer cid : configIdsToDelete) {
-				log.debug(methodName, "\t" + cid);
-			}
-			Jobs.deleteJobPairsWithConfigurationsFromJob(jobId, configIdsToDelete);
 
 			// Filter the selected config ids into two sets, one that contains config ids that we want to pair with
 			// every benchmark, and one
 			// that contains config ids that we want to pair with every benchmark already paired with the config's
 			// solver in the job.
+			// Authorize every requested solver configuration before mutating the job so an unauthorized
+			// request cannot add private solvers or delete existing pairs.
 			Set<Integer> configIdsToAddToAll = new HashSet<>();
 			Set<Integer> configIdsToAddToPaired = new HashSet<>();
+			Set<Integer> verifiedSolverIds = new HashSet<>();
 			for (Integer configId : selectedConfigIds) {
 				Configuration config = Solvers.getConfiguration(configId);
 				if (config == null) {
 					continue;
 				}
-				if (solverIdsToAddToAll.contains(config.getSolverId())) {
+				int solverId = config.getSolverId();
+				boolean adding = solverIdsToAddToAll.contains(solverId) || solverIdsToAddToPaired.contains(solverId);
+				if ((adding || !allConfigIdsInJob.contains(configId)) && !verifiedSolverIds.contains(solverId)) {
+					if (!Permissions.canUserSeeSolver(solverId, userId)) {
+						response.sendError(HttpServletResponse.SC_FORBIDDEN,
+								"You do not have permission to use the selected solver configuration");
+						return;
+					}
+					verifiedSolverIds.add(solverId);
+				}
+				if (solverIdsToAddToAll.contains(solverId)) {
 					configIdsToAddToAll.add(configId);
-				} else if (solverIdsToAddToPaired.contains(config.getSolverId())) {
+				} else if (solverIdsToAddToPaired.contains(solverId)) {
 					configIdsToAddToPaired.add(configId);
 				}
 			}
+
+			log.debug(methodName, "Config ID's to be deleted: ");
+			for (Integer cid : configIdsToDelete) {
+				log.debug(methodName, "\t" + cid);
+			}
+			Jobs.deleteJobPairsWithConfigurationsFromJob(jobId, configIdsToDelete);
 			log.debug(methodName, "Config Ids To Add To All: ");
 			for (Integer cid : configIdsToAddToAll) {
 				log.debug(methodName, "\t" + cid);
