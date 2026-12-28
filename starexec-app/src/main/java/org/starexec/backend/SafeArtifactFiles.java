@@ -17,14 +17,15 @@ import java.util.List;
 
 /**
  * Safely reads solver-writable backend artifact files (status.json, stats.json,
- * cpu-topology.json, var.out, watcher.out) while refusing symlinks, non-regular
- * files (FIFOs/devices/directories), and payloads exceeding an explicit byte cap.
+ * cpu-topology.json, var.out, watcher.out, attributes.txt) while refusing symlinks,
+ * non-regular files (FIFOs/devices/directories), and payloads exceeding an explicit byte cap.
  */
 public final class SafeArtifactFiles {
 
     public static final long MAX_STATUS_JSON_BYTES = 64L * 1024L;
     public static final long MAX_STATS_JSON_BYTES = 256L * 1024L;
     public static final long MAX_TOPOLOGY_JSON_BYTES = 512L * 1024L;
+    public static final long MAX_ATTRIBUTES_BYTES = 1024L * 1024L;
     public static final long MAX_VAR_OUT_BYTES = 1024L * 1024L;
     public static final long MAX_WATCHER_OUT_BYTES = 2L * 1024L * 1024L;
 
