@@ -71,7 +71,9 @@ public class RESTServicesUploadSessionTests {
 
 		try (MockedStatic<UploadSecurity> uploadSecurityMock = Mockito.mockStatic(UploadSecurity.class)) {
 			uploadSecurityMock.when(UploadSecurity::uploadsFrozen).thenReturn(false);
-			String response = services.createUploadSession(request);
+			Response httpResponse = services.createUploadSession(request);
+			String response = httpResponse.getEntity().toString();
+			assertEquals(400, httpResponse.getStatus());
 			assertTrue(response.contains("\"success\":false"));
 			assertTrue(response.contains("Invalid request body"));
 		}

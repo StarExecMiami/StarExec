@@ -607,9 +607,9 @@ public class RESTServices {
 	@POST
 	@Path("/uploads/sessions")
 	@Produces(MediaType.APPLICATION_JSON)
-	public String createUploadSession(@Context HttpServletRequest request) {
+	public Response createUploadSession(@Context HttpServletRequest request) {
 		if (UploadSecurity.uploadsFrozen()) {
-			return gson.toJson(new ValidatorStatusCode(false, "Uploads are temporarily frozen"));
+			return jsonOk(new ValidatorStatusCode(false, "Uploads are temporarily frozen"));
 		}
 
 		UploadSessionCreateRequest body;
@@ -618,21 +618,20 @@ public class RESTServices {
 			body = gson.fromJson(json, UploadSessionCreateRequest.class);
 		} catch (IOException | JsonSyntaxException e) {
 			log.error("createUploadSession", "Failed to parse upload session request", e);
-			return gson.toJson(new ValidatorStatusCode(false, "Invalid request body"));
+			return jsonBadRequest(new ValidatorStatusCode(false, "Invalid request body"));
 		}
 
 		ValidatorStatusCode validation = validateUploadSessionCreateRequest(body, request);
 		if (!validation.isSuccess()) {
-			return gson.toJson(validation);
+			return jsonBadRequest(validation);
 		}
-
 		int userId = SessionUtil.getUserId(request);
 		UploadSession session = UploadSessions.createSession(userId, body).orElse(null);
 		if (session == null) {
-			return gson.toJson(new ValidatorStatusCode(false, "Failed to create upload session"));
+			return jsonOk(new ValidatorStatusCode(false, "Failed to create upload session"));
 		}
 
-		return gson.toJson(buildUploadSessionPayload(session));
+		return jsonOk(buildUploadSessionPayload(session));
 	}
 
 	@GET
@@ -1138,8 +1137,9 @@ public class RESTServices {
 		if (!Validator.isValidArchiveType(cleanFileName)) {
 			return new ValidatorStatusCode(false, "Uploaded archives need to be either .zip, .tar, or .tgz");
 		}
-		if (body.getTotalBytes() <= 0) {
-			return new ValidatorStatusCode(false, "Archive size must be greater than zero");
+		ValidatorStatusCode sizing = UploadSessions.validateSessionSizing(body.getTotalBytes());
+		if (!sizing.isSuccess()) {
+			return sizing;
 		}
 		if (body.getSpaceId() <= 0) {
 			return new ValidatorStatusCode(false, "Space ID is required");
@@ -8412,5 +8412,12 @@ if (!Validator.isValidIntegerList(request.getParameterValues("selectedIds[]"))) 
 	@Produces("application/json")
 	public String getStatusMessage() {
 		return StatusMessage.getAsJson();
+	}
+
+	private Response jsonBadRequest(Object payload) {
+		return Response.status(Response.Status.BAD_REQUEST)
+			.entity(gson.toJson(payload))
+			.type(MediaType.APPLICATION_JSON)
+			.build();
 	}
 }
