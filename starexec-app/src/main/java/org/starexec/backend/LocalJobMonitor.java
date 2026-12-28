@@ -1116,10 +1116,10 @@ public class LocalJobMonitor {
         Properties props = new Properties();
         Path attrsFile = outputDir.resolve("attributes.txt");
 
-        if (Files.exists(attrsFile)) {
-            try (BufferedReader reader = Files.newBufferedReader(attrsFile)) {
-                String line;
-                while ((line = reader.readLine()) != null) {
+        if (Files.exists(attrsFile, LinkOption.NOFOLLOW_LINKS)) {
+            try {
+                for (String line : SafeArtifactFiles.readBoundedLines(
+                        attrsFile, SafeArtifactFiles.MAX_ATTRIBUTES_BYTES)) {
                     if (line.isEmpty())
                         continue;
                     int eq = line.indexOf('=');
@@ -1136,6 +1136,8 @@ public class LocalJobMonitor {
                 }
                 log.debug(
                         "Parsed " + props.size() + " attributes from attributes.txt");
+            } catch (SafeArtifactFiles.UnsafeArtifactException e) {
+                log.warn("Skipping unsafe attributes.txt: " + e.getMessage());
             } catch (IOException e) {
                 log.warn("Failed to parse attributes.txt", e);
             }

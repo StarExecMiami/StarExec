@@ -119,6 +119,7 @@ import io.fabric8.kubernetes.client.dsl.base.PatchType;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
@@ -7080,11 +7081,11 @@ public class KubernetesNativeBackend implements Backend {
         private Properties readLegacyAttributes(Path outputDir, int pairId) {
             Path attrsPath = outputDir.resolve("attributes.txt");
             Properties props = new Properties();
-            if (!Files.exists(attrsPath)) return props;
+            if (!Files.exists(attrsPath, LinkOption.NOFOLLOW_LINKS)) return props;
 
-            try (BufferedReader reader = Files.newBufferedReader(attrsPath)) {
-                String line;
-                while ((line = reader.readLine()) != null) {
+            try {
+                for (String line : SafeArtifactFiles.readBoundedLines(
+                        attrsPath, SafeArtifactFiles.MAX_ATTRIBUTES_BYTES)) {
                     if (line.isEmpty()) continue;
                     int eq = line.indexOf('=');
                     if (eq > 0) {
@@ -7098,6 +7099,9 @@ public class KubernetesNativeBackend implements Backend {
                         }
                     }
                 }
+            } catch (SafeArtifactFiles.UnsafeArtifactException e) {
+                log.warn("Skipping unsafe attributes.txt for pair " + pairId + ": " + e.getMessage());
+                return new Properties();
             } catch (IOException e) {
                 log.warn("Failed to parse attributes.txt for pair " + pairId, e);
                 return new Properties();
