@@ -1,6 +1,7 @@
 package org.starexec.data.database;
 
 import org.starexec.config.EnvironmentConfig;
+import org.starexec.data.security.ValidatorStatusCode;
 import org.starexec.data.to.UploadJob;
 import org.starexec.data.to.UploadSession;
 import org.starexec.data.to.UploadSessionCreateRequest;
@@ -73,7 +74,8 @@ public class UploadSessions {
         "    END, " +
         "    updated_at = CURRENT_TIMESTAMP " +
         "WHERE s.id = ? " +
-        "  AND s.status IN ('UPLOADING', 'READY')";
+        "  AND s.status IN ('UPLOADING', 'READY') " +
+        "  AND s.total_chunks BETWEEN 1 AND ?";
 
     private static final String UPDATE_STAGING_PATH_SQL =
         "UPDATE upload_sessions SET staging_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?";
@@ -115,15 +117,86 @@ public class UploadSessions {
 
     private UploadSessions() {}
 
+    /**
+     * Validates resumable upload session sizing against the active {@link EnvironmentConfig} bounds.
+     */
+    public static ValidatorStatusCode validateSessionSizing(long totalBytes) {
+        return validateSessionSizing(
+            totalBytes,
+            EnvironmentConfig.getUploadSessionChunkSizeBytes(),
+            EnvironmentConfig.getUploadSessionMaxTotalBytes(),
+            EnvironmentConfig.getUploadSessionMaxChunks()
+        );
+    }
+
+    /**
+     * Validates {@code totalBytes}, {@code chunkSize}, and the derived chunk count without
+     * floating-point precision loss or silent {@code long -> int} overflow.
+     */
+    public static ValidatorStatusCode validateSessionSizing(
+        long totalBytes,
+        int chunkSize,
+        long maxTotalBytes,
+        int maxChunks
+    ) {
+        if (totalBytes <= 0L) {
+            return new ValidatorStatusCode(false, "Archive size must be greater than zero");
+        }
+        if (chunkSize <= 0) {
+            return new ValidatorStatusCode(false, "Upload chunk size configuration is invalid");
+        }
+        if (maxTotalBytes > 0L && totalBytes > maxTotalBytes) {
+            return new ValidatorStatusCode(
+                false,
+                "Archive size exceeds maximum allowed upload size (" + maxTotalBytes + " bytes)"
+            );
+        }
+        int effectiveMaxChunks = Math.min(Math.max(1, maxChunks), EnvironmentConfig.HARD_MAX_UPLOAD_SESSION_CHUNKS);
+        long chunks = ((totalBytes - 1L) / chunkSize) + 1L;
+        if (chunks <= 0L || chunks > effectiveMaxChunks) {
+            return new ValidatorStatusCode(
+                false,
+                "Archive requires too many upload chunks (maximum " + effectiveMaxChunks + ")"
+            );
+        }
+        return new ValidatorStatusCode(true);
+    }
+
+    static int computeValidatedTotalChunks(
+        long totalBytes,
+        int chunkSize,
+        long maxTotalBytes,
+        int maxChunks
+    ) {
+        ValidatorStatusCode status = validateSessionSizing(totalBytes, chunkSize, maxTotalBytes, maxChunks);
+        if (!status.isSuccess()) {
+            throw new IllegalArgumentException(status.getMessage());
+        }
+        return (int) (((totalBytes - 1L) / chunkSize) + 1L);
+    }
+
     public static Optional<UploadSession> createSession(int userId, UploadSessionCreateRequest request) {
+        if (request == null) {
+            log.warn("createSession", "Rejected null upload session request for user " + userId);
+            return Optional.empty();
+        }
+        String cleanFileName = sanitizeFileName(request.getFileName());
+        long totalBytes = request.getTotalBytes();
+        int chunkSize = EnvironmentConfig.getUploadSessionChunkSizeBytes();
+        long maxTotalBytes = EnvironmentConfig.getUploadSessionMaxTotalBytes();
+        int maxChunks = EnvironmentConfig.getUploadSessionMaxChunks();
+        final int totalChunks;
+        try {
+            totalChunks = computeValidatedTotalChunks(totalBytes, chunkSize, maxTotalBytes, maxChunks);
+        } catch (IllegalArgumentException e) {
+            log.warn("createSession", "Rejected invalid upload session sizing for user " + userId
+                + " (totalBytes=" + totalBytes + ", chunkSize=" + chunkSize + "): " + e.getMessage());
+            return Optional.empty();
+        }
+
         Connection con = null;
         PreparedStatement ps = null;
         ResultSet keys = null;
-
-        String cleanFileName = sanitizeFileName(request.getFileName());
-        long totalBytes = request.getTotalBytes();
-        int chunkSize = Math.max(1, EnvironmentConfig.getUploadSessionChunkSizeBytes());
-        int totalChunks = (int)Math.ceil(totalBytes / (double)chunkSize);
 
         File sessionDir = null;
         boolean created = false;
@@ -250,6 +323,7 @@ public class UploadSessions {
                     insertPs.executeUpdate();
 
                     updatePs.setLong(1, sessionId);
+                    updatePs.setInt(2, EnvironmentConfig.HARD_MAX_UPLOAD_SESSION_CHUNKS);
                     return updatePs.executeUpdate() > 0;
                 }
             });

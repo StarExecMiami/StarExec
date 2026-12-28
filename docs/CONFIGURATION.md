@@ -89,6 +89,8 @@ export STAREXEC_DB_PASSWORD_FILE=/run/secrets/starexec-db-password
 | `STAREXEC_UPLOAD_EXTRACTION_TIMEOUT_SECONDS` | `1800` | No | `3600` | Inactivity timeout (seconds without progress) for async benchmark archive extraction, paired with a bounded `4x` total duration ceiling. |
 | `STAREXEC_UPLOAD_EXTRACTION_MAX_UNCOMPRESSED_BYTES` | `107374182400` | No | `214748364800` | Hard cap for total extracted bytes during async benchmark archive extraction. Effective limit is the smaller of this value and the uploader's remaining disk quota. |
 | `STAREXEC_UPLOAD_SESSION_CHUNK_SIZE_BYTES` | `8388608` | No | `8388608` | Chunk size in bytes (`8 MiB` default, clamped to `64 MiB`) for resumable browser benchmark uploads. |
+| `STAREXEC_UPLOAD_SESSION_MAX_CHUNKS` | `100000` | No | `100000` | Maximum chunks allowed per resumable upload session (clamped to `[1, 500000]`) to bound PostgreSQL chunk-progress scans. |
+| `STAREXEC_UPLOAD_SESSION_MAX_TOTAL_BYTES` | `107374182400` | No | `107374182400` | Maximum declared archive size in bytes for a resumable upload session (defaults to `STAREXEC_UPLOAD_EXTRACTION_MAX_UNCOMPRESSED_BYTES`, `100 GiB`). |
 | `STAREXEC_UPLOAD_CLEANUP_ENABLED` | `true` | No | `true` | Enables DB-driven cleanup of expired upload-owned artifacts. |
 | `STAREXEC_UPLOAD_CLEANUP_INTERVAL_SECONDS` | `900` | No | `300` | Interval between upload artifact cleanup sweeps. |
 | `STAREXEC_UPLOAD_CLEANUP_BATCH_SIZE` | `100` | No | `50` | Maximum upload artifacts claimed per cleanup sweep. |

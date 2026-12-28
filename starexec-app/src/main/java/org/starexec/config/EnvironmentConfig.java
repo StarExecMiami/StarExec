@@ -276,6 +276,12 @@ public class EnvironmentConfig {
     public static final int DEFAULT_UPLOAD_SESSION_CHUNK_SIZE_BYTES = 8 * 1024 * 1024;
     /** Upper safety bound (64 MiB) for a single resumable upload chunk request. */
     public static final int MAX_UPLOAD_SESSION_CHUNK_SIZE_BYTES = 64 * 1024 * 1024;
+    /** Default upper bound on chunks per resumable upload session (bounds PostgreSQL generate_series scans). */
+    public static final int DEFAULT_UPLOAD_SESSION_MAX_CHUNKS = 100_000;
+    /** Hard safety ceiling on chunks per resumable upload session regardless of env override. */
+    public static final int HARD_MAX_UPLOAD_SESSION_CHUNKS = 500_000;
+    /** Fallback cap (100 GiB) for total bytes declared by a resumable upload session. */
+    public static final long DEFAULT_UPLOAD_SESSION_MAX_TOTAL_BYTES = 100L * 1024 * 1024 * 1024;
 
     /**
      * Maximum size of a resumable upload chunk in bytes.
@@ -291,6 +297,35 @@ public class EnvironmentConfig {
             return DEFAULT_UPLOAD_SESSION_CHUNK_SIZE_BYTES;
         }
         return Math.min(configured, MAX_UPLOAD_SESSION_CHUNK_SIZE_BYTES);
+    }
+
+    /**
+     * Maximum number of chunks permitted for a single resumable upload session.
+     * Defaults to 100,000 and clamps custom values to [1, 500,000] so chunk-progress queries
+     * cannot trigger unbounded PostgreSQL {@code generate_series} scans.
+     */
+    public static int getUploadSessionMaxChunks() {
+        int configured = getEnvInt(
+            "STAREXEC_UPLOAD_SESSION_MAX_CHUNKS",
+            DEFAULT_UPLOAD_SESSION_MAX_CHUNKS
+        );
+        if (configured <= 0) {
+            return DEFAULT_UPLOAD_SESSION_MAX_CHUNKS;
+        }
+        return Math.min(configured, HARD_MAX_UPLOAD_SESSION_CHUNKS);
+    }
+
+    /**
+     * Maximum archive size in bytes permitted for a single resumable upload session.
+     * Defaults to {@link #getUploadExtractionMaxUncompressedBytes()} (100 GiB by default).
+     */
+    public static long getUploadSessionMaxTotalBytes() {
+        long fallback = getUploadExtractionMaxUncompressedBytes();
+        if (fallback <= 0L) {
+            fallback = DEFAULT_UPLOAD_SESSION_MAX_TOTAL_BYTES;
+        }
+        long configured = getEnvLong("STAREXEC_UPLOAD_SESSION_MAX_TOTAL_BYTES", fallback);
+        return configured > 0L ? configured : fallback;
     }
 
     /**
