@@ -1,6 +1,7 @@
 package org.starexec.util;
 
 import org.apache.commons.io.FileUtils;
+import org.starexec.constants.DB;
 import org.starexec.constants.R;
 import org.starexec.data.database.*;
 import org.starexec.data.security.ValidatorStatusCode;
@@ -18,6 +19,9 @@ import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
@@ -791,12 +795,17 @@ public class BatchUtil {
 			String name;
 			Benchmark b = Benchmarks.get(update.id);
 
-			if (update.name.isEmpty()) {
+			if (update.name == null || update.name.isEmpty()) {
 				name = b.getName();
 			} else {
 				name = update.name;
 			}
 			log.debug("name = " + name);
+			if (!isSafeUpdateFileName(name)) {
+				errorMessage = "Invalid benchmark update file name";
+				log.warn("Rejected unsafe benchmark update name for benchmark id " + update.id);
+				continue;
+			}
 			Processor up = Processors.get(update.pid);
 
 			// If a custom benchmark processor was provided, use it; otherwise fall back to the original benchmark's type
@@ -843,18 +852,25 @@ public class BatchUtil {
 
 				//Upload the new benchmark created by the command to the system.
 				File outputFile = new File(processFile, "output");
-				if (!outputFile.exists()) {
+				Path outputPath = outputFile.toPath();
+				if (Files.isSymbolicLink(outputPath)
+						|| !Files.isRegularFile(outputPath, LinkOption.NOFOLLOW_LINKS)) {
 					errorMessage = "Output file failed to create";
-					log.error("Update Processor failed to create an output");
+					log.error("Update Processor failed to create a regular non-symlink output file");
+					continue;
 				}
 
 				log.debug("outputFile contents: %n" + FileUtils.readFileToString(outputFile, StandardCharsets.UTF_8));
 
 
-				//Rename the the output file to correct name
-
+				//Rename the output file to the validated single-segment name inside newSb
 				newSb = Util.getRandomSandboxDirectory();
-				File renamedFile = new File(newSb, name);
+				File renamedFile = resolveSafeUpdateTarget(newSb, name);
+				if (renamedFile == null || Files.isSymbolicLink(renamedFile.toPath())) {
+					errorMessage = "Invalid benchmark update destination path";
+					log.error("Rejected unsafe update target path for benchmark id " + update.id);
+					continue;
+				}
 
 				log.debug("Renamed file: " + renamedFile.getAbsolutePath());
 				log.debug("Output file: " + outputFile.getAbsolutePath());
@@ -866,9 +882,12 @@ public class BatchUtil {
 
 				Util.executeSandboxCommand(renameCmd, null, newSb);
 
-				if (!renamedFile.exists()) {
-					errorMessage = "Renamed file failed to created";
-					log.error("Failed renaming output file");
+				Path renamedPath = renamedFile.toPath();
+				if (Files.isSymbolicLink(renamedPath)
+						|| !Files.isRegularFile(renamedPath, LinkOption.NOFOLLOW_LINKS)) {
+					errorMessage = "Renamed file failed to create";
+					log.error("Failed renaming output file into regular non-symlink target");
+					continue;
 				}
 
 
@@ -901,6 +920,43 @@ public class BatchUtil {
 		}
 
 		return updateIds;
+	}
+
+	/**
+	 * Checks that a benchmark update filename is a single non-empty, non-dot path segment
+	 * containing no path separators or control characters.
+	 */
+	private static boolean isSafeUpdateFileName(String rawName) {
+		if (rawName == null || rawName.isEmpty() || rawName.length() > DB.BENCH_NAME_LEN) {
+			return false;
+		}
+		boolean onlyDots = true;
+		for (int i = 0; i < rawName.length(); i++) {
+			char c = rawName.charAt(i);
+			if (c == '/' || c == '\\' || c < 0x20 || c == 0x7f) {
+				return false;
+			}
+			if (c != '.') {
+				onlyDots = false;
+			}
+		}
+		return !onlyDots;
+	}
+
+	/**
+	 * Resolves {@code rawName} strictly as a direct child of {@code baseDir} using canonical
+	 * path normalization, returning {@code null} if the name is unsafe or escapes {@code baseDir}.
+	 */
+	static File resolveSafeUpdateTarget(File baseDir, String rawName) {
+		if (baseDir == null || !isSafeUpdateFileName(rawName)) {
+			return null;
+		}
+		Path basePath = baseDir.toPath().toAbsolutePath().normalize();
+		Path candidate = basePath.resolve(rawName).normalize();
+		if (!candidate.startsWith(basePath) || !basePath.equals(candidate.getParent())) {
+			return null;
+		}
+		return candidate.toFile();
 	}
 
 	/**

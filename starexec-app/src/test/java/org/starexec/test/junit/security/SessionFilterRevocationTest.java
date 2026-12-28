@@ -362,4 +362,107 @@ public class SessionFilterRevocationTest {
 
 		assertEquals(1, chain.calls, "the container still owns anonymous authentication");
 	}
+
+	// ------------------------------------------------------------ path normalization & traversal hardening
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"/starexec/public/../services/spaces/1/users",
+		"/starexec/css/../services/spaces/1/users",
+		"/starexec/login/../services/spaces/1/users",
+		"/starexec/public;v=1/../services/spaces/1/users",
+		"/starexec/public/%2e%2e/services/spaces/1/users",
+		"/starexec/public\\..\\services/spaces/1/users"
+	})
+	public void suspendedUserCannotBypassRevalidationViaRawUriTraversal(String rawUri) throws Exception {
+		SessionDoubles.Session session = sessionHolding(user(7, R.DEFAULT_USER_ROLE_NAME));
+		HttpServletRequest req = SessionDoubles.request(
+				session, rawUri, CTX, "/services", "/spaces/1/users", "Mozilla/5.0");
+		HttpServletResponse res = mock(HttpServletResponse.class);
+		CountingChain chain = new CountingChain();
+
+		try (MockedStatic<Users> users = Mockito.mockStatic(Users.class)) {
+			users.when(() -> Users.loadAuthenticatedUserState(7))
+					.thenReturn(AuthenticatedUserState.denied(user(7, R.SUSPENDED_ROLE_NAME), R.SUSPENDED_ROLE_NAME));
+			new SessionFilter().doFilter(req, res, chain);
+		}
+
+		assertEquals(0, chain.calls, "traversal URI must not bypass SessionFilter revalidation: " + rawUri);
+		verify(res).sendError(Mockito.eq(HttpServletResponse.SC_FORBIDDEN), anyString());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"/starexec/public/../services/spaces/1/users",
+		"/starexec/images/../services/spaces/1/users"
+	})
+	public void deletedUserCannotBypassRevalidationViaRawUriTraversal(String rawUri) throws Exception {
+		SessionDoubles.Session session = sessionHolding(user(7, R.DEFAULT_USER_ROLE_NAME));
+		HttpServletRequest req = SessionDoubles.request(
+				session, rawUri, CTX, "/services", "/spaces/1/users", "Mozilla/5.0");
+		HttpServletResponse res = mock(HttpServletResponse.class);
+		CountingChain chain = new CountingChain();
+
+		try (MockedStatic<Users> users = Mockito.mockStatic(Users.class)) {
+			users.when(() -> Users.loadAuthenticatedUserState(7))
+					.thenReturn(AuthenticatedUserState.absent());
+			new SessionFilter().doFilter(req, res, chain);
+		}
+
+		assertEquals(0, chain.calls, "deleted user must not bypass revocation via traversal URI: " + rawUri);
+		assertTrue(session.invalidated, "deleted user session must be invalidated");
+		verify(res).sendError(Mockito.eq(HttpServletResponse.SC_UNAUTHORIZED), anyString());
+	}
+
+	@Test
+	public void debugModeAdminGateCannotBeBypassedViaPublicPrefixTraversal() throws Exception {
+		boolean prevDebug = R.DEBUG_MODE_ACTIVE;
+		R.DEBUG_MODE_ACTIVE = true;
+		try {
+			User regular = user(7, R.DEFAULT_USER_ROLE_NAME);
+			SessionDoubles.Session session = sessionHolding(regular);
+			HttpServletRequest req = SessionDoubles.request(
+					session,
+					CTX + "/public/../secure/edit/account.jsp",
+					CTX,
+					"/secure/edit/account.jsp",
+					null,
+					"Mozilla/5.0");
+			HttpServletResponse res = mock(HttpServletResponse.class);
+			CountingChain chain = new CountingChain();
+
+			try (MockedStatic<Users> users = Mockito.mockStatic(Users.class)) {
+				users.when(() -> Users.loadAuthenticatedUserState(7))
+						.thenReturn(AuthenticatedUserState.active(regular, R.DEFAULT_USER_ROLE_NAME));
+				new SessionFilter().doFilter(req, res, chain);
+			}
+
+			assertEquals(0, chain.calls, "non-admin must not bypass DEBUG_MODE gate via /public/.. traversal");
+			assertTrue(session.invalidated);
+		} finally {
+			R.DEBUG_MODE_ACTIVE = prevDebug;
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"/public/about.jsp",
+		"/public/about.jsp;jsessionid=ABC123",
+		"/css/global.css",
+		"/favicon.ico"
+	})
+	public void legitimatePublicAndStaticEndpointsStillPassWithoutRevalidation(String pathWithParams) throws Exception {
+		String cleanServletPath = pathWithParams.split(";", 2)[0];
+		SessionDoubles.Session session = sessionHolding(user(7, R.DEFAULT_USER_ROLE_NAME));
+		HttpServletRequest req = SessionDoubles.request(
+				session, CTX + pathWithParams, CTX, cleanServletPath, null, "Mozilla/5.0");
+		CountingChain chain = new CountingChain();
+
+		try (MockedStatic<Users> users = Mockito.mockStatic(Users.class)) {
+			new SessionFilter().doFilter(req, mock(HttpServletResponse.class), chain);
+			users.verify(() -> Users.loadAuthenticatedUserState(anyInt()), never());
+		}
+
+		assertEquals(1, chain.calls, "legitimate public/static path must continue cleanly: " + pathWithParams);
+	}
 }

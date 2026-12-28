@@ -87,18 +87,12 @@ public class SessionFilter implements Filter {
 			// Do NOT touch the session for j_security_check or login pages to avoid
 			// interfering with Tomcat's FormAuthenticator
 			String requestURI = httpRequest.getRequestURI();
-			String contextPath = httpRequest.getContextPath();
+			String appPath = normalizedAppPath(httpRequest);
+			boolean suspiciousRawUri = hasSuspiciousRawUri(requestURI);
 
-			// Use explicit paths for static resources instead of file extensions
-			// to prevent accidentally bypassing auth for protected resources
-			if (requestURI.startsWith(contextPath + "/public/") ||
-					requestURI.startsWith(contextPath + "/login") ||
-					requestURI.startsWith(contextPath + "/j_security_check") ||
-					requestURI.startsWith(contextPath + "/assets/") ||
-					requestURI.startsWith(contextPath + "/css/") ||
-					requestURI.startsWith(contextPath + "/js/") ||
-					requestURI.startsWith(contextPath + "/images/") ||
-					requestURI.equals(contextPath + "/favicon.ico")) {
+			// Use container-normalized paths and fail closed on traversal or path-parameter
+			// obfuscation so protected endpoints cannot bypass authentication or revalidation.
+			if (!suspiciousRawUri && isPublicOrStaticPath(appPath)) {
 				chain.doFilter(request, response);
 				return;
 			}
@@ -159,8 +153,9 @@ public class SessionFilter implements Filter {
 						if (live != null) {
 							live.setAttribute(SessionUtil.USER, account.getUser());
 						}
-						if ("POST".equals(httpRequest.getMethod())
-								&& requestURI.equals(contextPath + "/services/session/logout")) {
+						if (!suspiciousRawUri
+								&& "POST".equals(httpRequest.getMethod())
+								&& "/services/session/logout".equals(appPath)) {
 							// The CSRF filter has already checked this exact logout request.
 							chain.doFilter(request, response);
 							return;
@@ -168,7 +163,7 @@ public class SessionFilter implements Filter {
 						// Preserved product behaviour: a suspended or unauthorized
 						// user is returned to the index page rather than logged out,
 						// and is still allowed to view that page.
-						if (!isIndexPage(httpRequest)) {
+						if (!isIndexPage(httpRequest, appPath, suspiciousRawUri)) {
 							log.debug(method, "Denying " + account.getRole() + " account id=" + sessionUser.getId());
 							rejectDeniedAccount(httpRequest, httpResponse, account.getRole());
 							return;
@@ -245,14 +240,95 @@ public class SessionFilter implements Filter {
 		}
 	}
 
+	/**
+	 * Detects raw URI tokens that can cause prefix checks on {@code getRequestURI()} to
+	 * disagree with Tomcat's normalized servlet dispatch (dot-segments, percent-encoded
+	 * dots/separators, backslashes, NUL bytes, or path parameters on non-terminal segments).
+	 */
+	static boolean hasSuspiciousRawUri(String rawUri) {
+		if (rawUri == null) {
+			return true;
+		}
+		if (rawUri.contains("..") || rawUri.indexOf('\\') >= 0 || rawUri.indexOf('\0') >= 0) {
+			return true;
+		}
+		int semi = rawUri.indexOf(';');
+		if (semi >= 0 && rawUri.indexOf('/', semi) >= 0) {
+			return true;
+		}
+		String lower = rawUri.toLowerCase(java.util.Locale.ROOT);
+		return lower.contains("%2e") || lower.contains("%2f") || lower.contains("%5c") || lower.contains("%00");
+	}
+
+	/**
+	 * Resolves the application-relative path matching Tomcat's normalized servlet dispatch
+	 * ({@code servletPath + pathInfo}), falling back to context-stripped {@code requestURI}
+	 * only when servlet mapping attributes are absent in unit test doubles or partial mocks.
+	 */
+	static String normalizedAppPath(HttpServletRequest request) {
+		String rawUri = request.getRequestURI();
+		String contextPath = request.getContextPath();
+		String rawAppPath = extractRawAppPath(rawUri, contextPath);
+		String servletPath = request.getServletPath();
+		String pathInfo = request.getPathInfo();
+
+		if (servletPath != null && !servletPath.isEmpty()) {
+			if (pathInfo != null) {
+				return servletPath + pathInfo;
+			}
+			// Preserve prefix-mapped unit-test mocks that stub servletPath (e.g. "/services")
+			// without stubbing pathInfo, only when the raw URI has no traversal or obfuscation.
+			if (!hasSuspiciousRawUri(rawUri) && rawAppPath.startsWith(servletPath + "/")) {
+				return rawAppPath;
+			}
+			return servletPath;
+		}
+		if (pathInfo != null && !pathInfo.isEmpty()) {
+			return pathInfo;
+		}
+		return rawAppPath;
+	}
+
+	private static String extractRawAppPath(String requestURI, String contextPath) {
+		if (requestURI == null) {
+			return "";
+		}
+		String path = requestURI;
+		if (contextPath != null && !contextPath.isEmpty() && path.startsWith(contextPath)) {
+			path = path.substring(contextPath.length());
+		}
+		int semi = path.indexOf(';');
+		if (semi >= 0 && path.indexOf('/', semi) < 0) {
+			path = path.substring(0, semi);
+		}
+		return path;
+	}
+
+	private static boolean isPublicOrStaticPath(String appPath) {
+		if (appPath == null || appPath.isEmpty() || hasSuspiciousRawUri(appPath)) {
+			return false;
+		}
+		return appPath.startsWith("/public/") ||
+				appPath.startsWith("/login") ||
+				appPath.startsWith("/j_security_check") ||
+				appPath.startsWith("/assets/") ||
+				appPath.startsWith("/css/") ||
+				appPath.startsWith("/js/") ||
+				appPath.startsWith("/images/") ||
+				appPath.equals("/favicon.ico");
+	}
+
 	/** The index page, which a denied account is still permitted to view. */
-	private static boolean isIndexPage(HttpServletRequest request) {
-		return request.getRequestURI().equals("/" + R.STAREXEC_APPNAME + "/");
+	private static boolean isIndexPage(HttpServletRequest request, String appPath, boolean suspiciousRawUri) {
+		if (suspiciousRawUri) {
+			return false;
+		}
+		return "/".equals(appPath) || ("/" + R.STAREXEC_APPNAME + "/").equals(request.getRequestURI());
 	}
 
 	/** Requests under /services/ are API calls; a redirect would be parsed as data. */
 	private static boolean isServiceRequest(HttpServletRequest request) {
-		return request.getRequestURI().startsWith(request.getContextPath() + "/services/");
+		return normalizedAppPath(request).startsWith("/services/");
 	}
 
 	/** StarExecCommand and starexec.py cannot follow an HTML redirect meaningfully. */

@@ -51,6 +51,11 @@ final class SessionDoubles {
 	}
 
 	static HttpServletRequest request(Session session, String uri, String contextPath, String userAgent) {
+		return request(session, uri, contextPath, null, null, userAgent);
+	}
+
+	static HttpServletRequest request(
+			Session session, String uri, String contextPath, String servletPath, String pathInfo, String userAgent) {
 		HttpServletRequest r = mock(HttpServletRequest.class);
 		HttpSession s = session == null ? null : session.mock;
 		when(r.getSession(false)).thenReturn(s);
@@ -58,6 +63,8 @@ final class SessionDoubles {
 		when(r.getSession()).thenReturn(s);
 		when(r.getRequestURI()).thenReturn(uri);
 		when(r.getContextPath()).thenReturn(contextPath);
+		when(r.getServletPath()).thenReturn(servletPath);
+		when(r.getPathInfo()).thenReturn(pathInfo);
 		when(r.getRemoteUser()).thenReturn(null);
 		when(r.getHeader("User-Agent")).thenReturn(userAgent);
 		when(r.getHeader("user-agent")).thenReturn(userAgent);
