@@ -649,7 +649,7 @@ function fnBenchPaginationHandler(sSource, aoData, fnCallback) {
 		aoData,
 		function(nextDataTablePage) {
 
-			s = parseReturnCode(nextDataTablePage);
+			var s = parseReturnCode(nextDataTablePage);
 			if (s) {
 				fnCallback(nextDataTablePage);
 			}

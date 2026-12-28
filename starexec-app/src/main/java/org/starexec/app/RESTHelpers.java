@@ -2863,4 +2863,29 @@ static boolean applySortOverride(DataTablesQuery query, HttpServletRequest reque
 			this.role = role;
 		}
 	}
+
+	/**
+	 * Parses the DataTables draw/sync counter ({@code sEcho}, with fallback to {@code draw})
+	 * from query or form parameters. Returns any valid non-negative integer and falls back to
+	 * {@code fallback} (never negative) when absent, negative, or non-numeric.
+	 */
+	static int parseDataTablesSyncValue(HttpServletRequest request, int fallback) {
+		int safeFallback = Math.max(0, fallback);
+		if (request == null) {
+			return safeFallback;
+		}
+		String raw = request.getParameter(SYNC_VALUE);
+		if (Util.isNullOrEmpty(raw)) {
+			raw = request.getParameter("draw");
+		}
+		if (Util.isNullOrEmpty(raw)) {
+			return safeFallback;
+		}
+		try {
+			int parsed = Integer.parseInt(raw.trim());
+			return parsed >= 0 ? parsed : safeFallback;
+		} catch (NumberFormatException e) {
+			return safeFallback;
+		}
+	}
 }

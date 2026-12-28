@@ -3583,7 +3583,7 @@ if (communities == null) {
 			return gson.toJson(ERROR_DATABASE);
 		}
 		nextDataTablesPage = RESTHelpers.convertBenchmarksToJsonObject(benches,
-				new DataTablesQuery(benches.size(), benches.size(), -1));
+				new DataTablesQuery(benches.size(), benches.size(), RESTHelpers.parseDataTablesSyncValue(request, 1)));
 
 		return nextDataTablesPage == null ? gson.toJson(ERROR_DATABASE) : gson.toJson(nextDataTablesPage);
 	}
