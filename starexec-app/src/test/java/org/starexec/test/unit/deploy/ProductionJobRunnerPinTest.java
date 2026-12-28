@@ -34,7 +34,7 @@ public class ProductionJobRunnerPinTest {
 
     /** The linux/amd64 manifest inside the index that {@code :latest} resolves to. */
     private static final String PINNED_DIGEST =
-        "sha256:173bd9ffa9f01018621ae940dd949f3e4b1f2bdbe48d0167d5235b548b5421a7";
+        "sha256:d006ece84b1f42438fca057a4e2a2d8d3d3b7e7cbf1da50fe2677f473836aa5b";
 
     private List<String> settingLines(String key) throws IOException {
         assertTrue(

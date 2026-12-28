@@ -70,12 +70,12 @@ kubernetes:
   # ":latest", so an upgrade whose values omitted it silently reverted the reference.
   # Recording it here is what stops that from recurring.
   #
-  # sha256:173bd9ff... is the linux/amd64 manifest inside index sha256:fd01a4b0...,
-  # built from StarExec revision df978c44c (PR #570 OpenJDK 21 + libcurl/gmp/libgomp
-  # and PR #574 stderr job-entrypoint logging).
+  # sha256:d006ece8... is the linux/amd64 manifest inside index sha256:cf189848...,
+  # built from StarExec revision 7803411b2 (PR #581 Perl 5.42 + Python 3.14 +
+  # pinned SWI-Prolog 11.0.4 with /cluster/apps/swipl/bin/swipl).
   # Deliberately the platform manifest and not the index digest, because that is the form
   # the workers' side-load was validated against.
-  jobImage: ghcr.io/starexecmiami/starexec-job-runner@sha256:173bd9ffa9f01018621ae940dd949f3e4b1f2bdbe48d0167d5235b548b5421a7
+  jobImage: ghcr.io/starexecmiami/starexec-job-runner@sha256:d006ece84b1f42438fca057a4e2a2d8d3d3b7e7cbf1da50fe2677f473836aa5b
   jobImagePullPolicy: IfNotPresent
   jobServiceAccount: starexec-job
   # Dynamic concurrency for in-flight StarExec Kubernetes Jobs:
