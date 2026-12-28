@@ -6,6 +6,8 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.*;
 import org.starexec.data.database.JobPairs;
@@ -1171,10 +1173,14 @@ public class LocalBackend implements Backend {
     private boolean isJobReportedComplete(LocalJob job) {
         try {
             File logDir = new File(job.logPath).getParentFile();
-            File statusFile = new File(logDir, "status.json");
-            if (statusFile.exists()) {
-                // Bounded by the producer: one short JSON object, rewritten per stage.
-                String content = java.nio.file.Files.readString(statusFile.toPath());
+            if (logDir == null) {
+                return false;
+            }
+            Path statusPath = logDir.toPath().resolve("status.json");
+            if (Files.exists(statusPath, LinkOption.NOFOLLOW_LINKS)) {
+                // Bounded, NOFOLLOW_LINKS read: refuses symlinks, non-regular files, and oversized payloads.
+                String content = SafeArtifactFiles.readBoundedUtf8(
+                        statusPath, SafeArtifactFiles.MAX_STATUS_JSON_BYTES);
                 com.google.gson.JsonObject record =
                         com.google.gson.JsonParser.parseString(content).getAsJsonObject();
                 if (record.has("status") && !record.get("status").isJsonNull()) {
@@ -1182,6 +1188,11 @@ public class LocalBackend implements Backend {
                     return StatusCode.toStatusCode(status).isTerminalExecutionResult();
                 }
             }
+        } catch (SafeArtifactFiles.UnsafeArtifactException e) {
+            log.warn("Refused unsafe status.json for zombie detection (execId=" + job.execId
+                    + ", pairId=" + job.pairId + "): " + e.getMessage());
+        } catch (NoSuchFileException e) {
+            log.debug("Status file disappeared during zombie detection: " + e.getMessage());
         } catch (Exception e) {
             // Includes JsonSyntaxException and IllegalStateException from a document that is
             // still being written. Kept broad, and kept answering false: this method's only
