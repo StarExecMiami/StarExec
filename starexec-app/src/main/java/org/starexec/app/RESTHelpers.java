@@ -2415,10 +2415,7 @@ static boolean applySortOverride(DataTablesQuery query, HttpServletRequest reque
 	private static List<JobSpace> getSubspacesOrRootSpace(int parentId, int jobId) {
 		List<JobSpace> subspaces = new ArrayList<>();
 		if (parentId > 0) {
-			JobSpace parentSpace = Spaces.getJobSpace(parentId);
-			if (parentSpace != null && parentSpace.getJobId() == jobId) {
-				subspaces = Spaces.getSubSpacesForJob(parentId, false);
-			}
+			subspaces = getOwnedSubspacesForJob(parentId, jobId);
 		} else {
 			// if the id given is 0, we want to get the root space
 			Job j = Jobs.get(jobId);
@@ -2986,6 +2983,14 @@ static boolean applySortOverride(DataTablesQuery query, HttpServletRequest reque
 			this.websites = websites;
 			this.isMember = isMember;
 		}
+	}
+
+	private static List<JobSpace> getOwnedSubspacesForJob(int parentId, int jobId) {
+		JobSpace parentSpace = Spaces.getJobSpace(parentId);
+		if (parentSpace == null || parentSpace.getJobId() != jobId) {
+			return new ArrayList<>();
+		}
+		return Spaces.getSubSpacesForJob(parentId, false);
 	}
 
 	static BenchmarkOwnerSummary toBenchmarkOwnerSummary(User user) {
