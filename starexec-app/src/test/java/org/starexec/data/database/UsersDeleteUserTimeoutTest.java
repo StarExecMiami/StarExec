@@ -95,8 +95,8 @@ public class UsersDeleteUserTimeoutTest {
 			common.when(Common::getConnection).thenReturn(con);
 			spaces.when(() -> Spaces.getPersonalSpace(44)).thenReturn(null);
 			jobs.when(() -> Jobs.getByUserId(44)).thenReturn(Collections.<Job>emptyList());
-			solvers.when(() -> Solvers.getByUser(44)).thenReturn(Collections.<Solver>emptyList());
-			benchmarks.when(() -> Benchmarks.getByUser(44)).thenReturn(Collections.<Benchmark>emptyList());
+			solvers.when(() -> Solvers.getAllIdsByOwner(44)).thenReturn(Collections.<Integer>emptyList());
+			benchmarks.when(() -> Benchmarks.getAllIdsByOwner(44)).thenReturn(Collections.<Integer>emptyList());
 			constants.when(R::getSolverPath).thenReturn("/nonexistent/solvers");
 			constants.when(R::getBenchmarkPath).thenReturn("/nonexistent/benchmarks");
 			constants.when(R::getPicturePath).thenReturn("/nonexistent/pictures");
@@ -161,8 +161,8 @@ public class UsersDeleteUserTimeoutTest {
 			common.when(Common::getConnection).thenReturn(con);
 			spaces.when(() -> Spaces.getPersonalSpace(50)).thenReturn(null);
 			jobs.when(() -> Jobs.getByUserId(50)).thenReturn(Collections.<Job>emptyList());
-			solvers.when(() -> Solvers.getByUser(50)).thenReturn(Collections.<Solver>emptyList());
-			benchmarks.when(() -> Benchmarks.getByUser(50)).thenReturn(Collections.<Benchmark>emptyList());
+			solvers.when(() -> Solvers.getAllIdsByOwner(50)).thenReturn(Collections.<Integer>emptyList());
+			benchmarks.when(() -> Benchmarks.getAllIdsByOwner(50)).thenReturn(Collections.<Integer>emptyList());
 			constants.when(R::getSolverPath).thenReturn("/nonexistent/solvers");
 			constants.when(R::getBenchmarkPath).thenReturn("/nonexistent/benchmarks");
 			constants.when(R::getPicturePath).thenReturn("/nonexistent/pictures");

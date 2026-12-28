@@ -3280,4 +3280,36 @@ public class Benchmarks {
 		}
 		return null;
 	}
+
+	/**
+	 * Returns the IDs of all benchmarks strictly owned by {@code userId}, including recycled
+	 * and tombstoned rows whose records cascade-delete with the user. Never includes public
+	 * or shared benchmarks owned by other users.
+	 *
+	 * @param userId the owner's user ID
+	 * @return list of owned benchmark IDs, or {@code null} if the query fails
+	 */
+	public static List<Integer> getAllIdsByOwner(int userId) {
+		Connection con = null;
+		PreparedStatement ps = null;
+		ResultSet results = null;
+		try {
+			con = Common.getConnection();
+			ps = con.prepareStatement("SELECT id FROM starexec.benchmarks WHERE user_id = ?");
+			ps.setInt(1, userId);
+			results = ps.executeQuery();
+			List<Integer> ids = new ArrayList<>();
+			while (results.next()) {
+				ids.add(results.getInt(1));
+			}
+			return ids;
+		} catch (Exception e) {
+			log.error("getAllIdsByOwner", "Getting benchmark IDs owned by user " + userId + " failed.", e);
+			return null;
+		} finally {
+			Common.safeClose(results);
+			Common.safeClose(ps);
+			Common.safeClose(con);
+		}
+	}
 }

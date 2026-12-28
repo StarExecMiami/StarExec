@@ -1668,10 +1668,13 @@ public class Users {
 			// Gather filesystem targets BEFORE the DB cascade so we can clean
 			// up job directories, solver pictures, and benchmark pictures that
 			// would become unreachable through DB queries after the cascade.
+			// Use owner-only ID queries (including recycled rows) rather than
+			// Solvers.getByUser/Benchmarks.getByUser, which include public and
+			// shared primitives owned by other users.
 			List<Job> userJobs = Jobs.getByUserId(userToDeleteId);
-			List<Solver> userSolvers = Solvers.getByUser(userToDeleteId);
-			List<Benchmark> userBenchmarks = Benchmarks.getByUser(userToDeleteId);
-			if (userJobs == null || userSolvers == null || userBenchmarks == null) {
+			List<Integer> ownedSolverIds = Solvers.getAllIdsByOwner(userToDeleteId);
+			List<Integer> ownedBenchmarkIds = Benchmarks.getAllIdsByOwner(userToDeleteId);
+			if (userJobs == null || ownedSolverIds == null || ownedBenchmarkIds == null) {
 				throw new StarExecDatabaseException(
 						"Could not collect all filesystem targets before deleting user " + userToDeleteId);
 			}
@@ -1680,14 +1683,11 @@ public class Users {
 			for (Job j : userJobs) {
 				preGatheredJobDirectories.add(Jobs.getDirectory(j.getId()));
 			}
-			List<Integer> preGatheredSolverIds = new ArrayList<>();
-			for (Solver s : userSolvers) {
-				preGatheredSolverIds.add(s.getId());
-			}
-			List<Integer> preGatheredBenchmarkIds = new ArrayList<>();
-			for (Benchmark b : userBenchmarks) {
-				preGatheredBenchmarkIds.add(b.getId());
-			}
+			List<Integer> preGatheredSolverIds = new ArrayList<>(ownedSolverIds);
+			List<Integer> preGatheredBenchmarkIds = new ArrayList<>(ownedBenchmarkIds);
+
+			// Owned solver and benchmark IDs above cover active, recycled, and tombstoned
+			// rows that will cascade-delete with this user, while excluding other tenants.
 
 			// Processor file paths must be collected before the cascade removes the
 			// rows that point at them.
