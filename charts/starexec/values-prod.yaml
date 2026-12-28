@@ -78,6 +78,8 @@ kubernetes:
   jobImage: ghcr.io/starexecmiami/starexec-job-runner@sha256:d006ece84b1f42438fca057a4e2a2d8d3d3b7e7cbf1da50fe2677f473836aa5b
   jobImagePullPolicy: IfNotPresent
   jobServiceAccount: starexec-job
+  # Opt-in per-pair subPath isolation on starexec-data-rwx; keep false until validated on staging.
+  isolatedMounts: false
   # Dynamic concurrency for in-flight StarExec Kubernetes Jobs:
   # effective cap = activeSchedulableWorkerNodes * slotsPerNode + queueBuffer.
   # With 5 workers (n021..n025) this yields 5 * 2 + 4 = 14; scaling to

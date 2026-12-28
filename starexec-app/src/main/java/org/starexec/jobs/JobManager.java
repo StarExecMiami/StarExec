@@ -5,6 +5,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.starexec.backend.Backend;
 import org.starexec.backend.BuildExecutionContext;
+import org.starexec.backend.PairMountManifest;
 import org.starexec.backend.exception.SubmissionDeferredException;
 import org.starexec.config.EnvironmentConfig;
 import org.starexec.constants.DB;
@@ -766,7 +767,9 @@ public abstract class JobManager {
 							}
 							preparingBuild = false;
 							// Write the script that will run this individual pair
-							final String scriptPath = JobManager.writeJobScript(s.jobTemplate, s.job, pair, q);
+							final WrittenJobScript writtenScript = JobManager.writeJobScriptWithDetails(
+									s.jobTemplate, s.job, pair, q);
+							final String scriptPath = writtenScript.scriptPath();
 							log.trace("About to get the log path from the database...");
 							final String logPath = JobPairs.getLogFilePath(pair);
 							log.trace("Just got the log path from the database.");
@@ -787,10 +790,17 @@ public abstract class JobManager {
 							// is an inert comment to a backend that places work itself, so
 							// such a backend had no way to learn which queue a pair
 							// belonged to and could run it anywhere.
-							int execId = build == null ? R.BACKEND.submitScript(
-									pair.getId(), scriptPath, R.BACKEND_WORKING_DIR, logPath, q.getName())
-									: R.BACKEND.submitScript(pair.getId(),scriptPath,R.BACKEND_WORKING_DIR,
-											logPath,q.getName(),build);
+							final PairMountManifest mountManifest = R.BACKEND.supportsIsolatedJobMounts()
+									? buildPairMountManifest(pair, writtenScript, logPath, build)
+									: null;
+							int execId = mountManifest != null
+									? R.BACKEND.submitScript(pair.getId(), scriptPath, R.BACKEND_WORKING_DIR,
+											logPath, q.getName(), build, mountManifest)
+									: (build == null
+											? R.BACKEND.submitScript(pair.getId(), scriptPath, R.BACKEND_WORKING_DIR,
+													logPath, q.getName())
+											: R.BACKEND.submitScript(pair.getId(), scriptPath, R.BACKEND_WORKING_DIR,
+													logPath, q.getName(), build));
 
 							log.trace("Just submitted pair " + pair.getId());
 
@@ -1115,6 +1125,36 @@ public abstract class JobManager {
 		return schedule;
 	}
 
+	private record WrittenJobScript(
+			String scriptPath,
+			Path dependFilePath,
+			Path pairOutputDir,
+			List<Path> solverDirs,
+			List<Path> processorDirs,
+			List<Path> secondaryBenchPaths) {}
+
+	private static PairMountManifest buildPairMountManifest(
+			JobPair pair, WrittenJobScript written, String logPath, BuildExecutionContext build) {
+		Path monitorDir = (logPath == null || logPath.trim().isEmpty())
+				? Path.of(R.JOB_OUTPUT_DIRECTORY)
+				: Path.of(logPath).getParent();
+		if (monitorDir == null) {
+			monitorDir = Path.of(R.JOB_OUTPUT_DIRECTORY);
+		}
+		return new PairMountManifest(
+				pair.getId(),
+				Path.of(written.scriptPath()),
+				written.dependFilePath(),
+				Path.of(R.getScriptDir()),
+				written.solverDirs(),
+				Path.of(pair.getBench().getPath()),
+				written.secondaryBenchPaths(),
+				written.processorDirs(),
+				monitorDir,
+				written.pairOutputDir(),
+				build == null ? null : build.staging());
+	}
+
 	/**
 	 * Creates a new job script file based on the given job and job pair.
 	 *
@@ -1124,6 +1164,11 @@ public abstract class JobManager {
 	 * @return The absolute path to the newly written script
 	 */
 	private static String writeJobScript(String template, Job job, JobPair pair, Queue queue) throws Exception {
+		return writeJobScriptWithDetails(template, job, pair, queue).scriptPath();
+	}
+
+	private static WrittenJobScript writeJobScriptWithDetails(String template, Job job, JobPair pair, Queue queue)
+			throws Exception {
 		String jobScript = template;
 
 		// all of these arrays are for containing individual attributes ordered by state
@@ -1270,6 +1315,13 @@ public abstract class JobManager {
 		}
 
 		// Dependencies
+		Path dependFilePath = null;
+		List<Path> secondaryBenchPaths = new ArrayList<>();
+		for (String inputPath : benchInputPaths) {
+			if (inputPath != null && !inputPath.isEmpty()) {
+				secondaryBenchPaths.add(Path.of(inputPath));
+			}
+		}
 		if (pair.getBench().getUsesDependencies()) {
 			int pairBenchId = pair.getBench().getId();
 			/*
@@ -1281,7 +1333,17 @@ public abstract class JobManager {
 			 */
 			replacements.put("$$HAS_DEPENDS$$", "1");
 			log.trace("About to get bench dependencies and then write dependency file");
-			writeDependencyFile(pair.getId(), Benchmarks.getBenchDependencies(pairBenchId));
+			List<BenchmarkDependency> dependencies = Benchmarks.getBenchDependencies(pairBenchId);
+			writeDependencyFile(pair.getId(), dependencies);
+			dependFilePath = Path.of(String.format("%s/%s", R.getJobInboxDir(),
+					String.format(R.DEPENDFILE_FORMAT, pair.getId())));
+			if (dependencies != null) {
+				for (BenchmarkDependency bd : dependencies) {
+					if (bd != null && bd.getSecondaryBench() != null && bd.getSecondaryBench().getPath() != null) {
+						secondaryBenchPaths.add(Path.of(bd.getSecondaryBench().getPath()));
+					}
+				}
+			}
 		} else {
 			replacements.put("$$HAS_DEPENDS$$", "0");
 		}
@@ -1352,15 +1414,40 @@ public abstract class JobManager {
 			log.error(
 					"Can't change owner permissions on jobscript file. This will prevent the grid engine from being " +
 							"able to open the file. Script path: " + scriptPath);
-			return "";
+			return new WrittenJobScript("", null, outputFile.toPath(), List.of(), List.of(), List.of());
 		}
 
 	try (FileWriter out = new FileWriter(f)) {
 		out.write(jobScript);
 	}
 
+	List<Path> solverDirPaths = solverPaths.stream()
+			.filter(p -> p != null && !p.isEmpty())
+			.map(Path::of)
+			.toList();
+	List<Path> processorDirPaths = new ArrayList<>();
+	if (primaryPreprocessorPath != null && !primaryPreprocessorPath.isEmpty()) {
+		processorDirPaths.add(Path.of(primaryPreprocessorPath));
+	}
+	for (String p : preProcessorPaths) {
+		if (p != null && !p.isEmpty()) {
+			processorDirPaths.add(Path.of(p));
+		}
+	}
+	for (String p : postProcessorPaths) {
+		if (p != null && !p.isEmpty()) {
+			processorDirPaths.add(Path.of(p));
+		}
+	}
+
 	log.trace("writeJobScript finishes for pair " + pair.getId());
-		return scriptPath;
+		return new WrittenJobScript(
+				scriptPath,
+				dependFilePath,
+				outputFile.toPath(),
+				solverDirPaths,
+				processorDirPaths,
+				secondaryBenchPaths);
 	}
 
 	/**
