@@ -79,7 +79,9 @@
 	} catch (Exception e) {
 		log.error(e.getMessage(), e);
 		response.sendError(
-				HttpServletResponse.SC_INTERNAL_SERVER_ERROR, e.getMessage());
+				HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+				"An internal error occurred while loading this job pair"
+		);
 		return;
 	}
 %>
@@ -379,7 +381,7 @@
 					form.id = "form"
 					form.method = "POST"
 					form.enctype = "multipart/form-data"
-					form.action = "http://tptp.org/idv/idv"
+					form.action = "https://tptp.org/idv/idv"
 
 					let proofInput = document.createElement("textarea");
 					proofInput.value = proof
@@ -410,7 +412,7 @@
 					form.id = "form";
 					form.method = "POST";
 					form.enctype = "multipart/form-data";
-					form.action = "http://www.tptp.org/cgi-bin/SystemOnTPTPFormReply";
+					form.action = "https://www.tptp.org/cgi-bin/SystemOnTPTPFormReply";
 
 					let textContentInput = document.createElement("textarea");
 					textContentInput.name = "FORMULAEProblem";

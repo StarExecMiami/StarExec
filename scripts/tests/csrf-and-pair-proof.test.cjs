@@ -240,3 +240,9 @@ test('pair.jsp findProof works with both timestamped and tabless stdout and subm
   assert.equal(textarea.name, 'FORMULAEProblem');
   assert.ok(textarea.value.includes(xssProof));
 });
+
+test('pair.jsp submits IDV and GDV proofs over HTTPS', () => {
+  assert.ok(PAIR_JSP.includes('form.action = "https://tptp.org/idv/idv"'));
+  assert.ok(PAIR_JSP.includes('form.action = "https://www.tptp.org/cgi-bin/SystemOnTPTPFormReply"'));
+  assert.doesNotMatch(PAIR_JSP, /form\.action\s*=\s*["']http:\/\//);
+});

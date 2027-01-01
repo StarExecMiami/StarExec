@@ -5,6 +5,9 @@ var spaceId = null;         // id of the current space
 var spaceName;              // name of the current space
 var currentUserId;
 var lastSelectedUserId = null;
+var permissionSelectionState = null;
+var permissionDetailsUserId = null;
+var permissionDetailsSpaceId = null;
 
 // utility - space chain (spaces.js)
 
@@ -113,10 +116,34 @@ function initSpaceExplorer() {
 		select: function(node) {
 			getSpaceDetails(node.id);
 			setUpButtons();
-			$('#permCheckboxes').hide();
-			$('#currentPerms').hide();
+			lastSelectedUserId = null;
+			resetPermissionSelectionState();
 		}
 	});
+}
+
+function resetPermissionSelectionState() {
+	permissionSelectionState = "pending";
+	permissionDetailsUserId = null;
+	permissionDetailsSpaceId = null;
+	$('#permCheckboxes').hide();
+	$('#currentPerms').hide();
+	$('#leaderStatusRow').hide();
+	$('#communityLeaderStatusRow').hide();
+	clearPermissionCheckboxes();
+	$('#savePermChanges').prop('disabled', true);
+	if (typeof invalidatePermissionDetailsRequest === "function") {
+		invalidatePermissionDetailsRequest();
+	}
+}
+
+function clearPermissionCheckboxes() {
+	var names = ["addSolver", "addBench", "addUser", "addSpace", "addJob",
+		"removeSolver", "removeBench", "removeUser", "removeJob", "removeSpace"];
+	for (var i = 0; i < names.length; i++) {
+		checkBoxes(names[i], false);
+	}
+	$('#permCheckboxes input[type="checkbox"]').prop('checked', false);
 }
 
 /**
@@ -248,6 +275,7 @@ function initDataTables() {
 			return;
 		}
 		lastSelectedUserId = uid;
+		resetPermissionSelectionState();
 		getPermissionDetails(uid, sid);
 	});
 
@@ -296,10 +324,29 @@ function canChangePermissions(user_id) {
 	return spaceId != null && curIsLeader && !isRoot(spaceId) && (user_id != currentUserId);
 }
 
-function populatePermissionDetails(data, user_id) {
-	if (data.perm == null) {
+function populatePermissionDetails(data, user_id, space_id) {
+	if (space_id !== undefined && spaceId !== null &&
+			String(space_id) !== String(spaceId)) {
+		return;
+	}
+	if (lastSelectedUserId !== null && String(user_id) !== String(lastSelectedUserId)) {
+		return;
+	}
+	if (data == null || data.perm == null) {
+		permissionSelectionState = "missing";
+		permissionDetailsUserId = null;
+		permissionDetailsSpaceId = null;
+		$('#permCheckboxes').hide();
+		$('#currentPerms').hide();
+		$('#leaderStatusRow').hide();
+		$('#communityLeaderStatusRow').hide();
+		clearPermissionCheckboxes();
+		$('#savePermChanges').prop('disabled', true);
 		showMessage("error", "permissions seem to be null", 5000);
 	} else {
+		permissionSelectionState = "loaded";
+		permissionDetailsUserId = String(user_id);
+		permissionDetailsSpaceId = String(space_id !== undefined ? space_id : spaceId);
 		$('#permCheckboxes').hide();
 		$('#currentPerms').hide();
 
@@ -312,6 +359,7 @@ function populatePermissionDetails(data, user_id) {
 		if (isCommunity(spaceId)) {
 			if (canChangePermissions(user_id) && (leaderStatus != true || isAdmin())) {
 				$('#permCheckboxes').show();
+				$('#savePermChanges').prop('disabled', false);
 				if (isAdmin()) {
 					$('#leaderStatusRow').show();
 				} else {
@@ -322,6 +370,7 @@ function populatePermissionDetails(data, user_id) {
 			}
 		} else if (canChangePermissions(user_id)) {
 			$('#permCheckboxes').show();
+			$('#savePermChanges').prop('disabled', false);
 			$('#leaderStatusRow').show();
 		} else {
 			$("#currentPerms").show();
@@ -421,6 +470,15 @@ function changePermissions(hier, changingLeadership) {
 
 	if (!spaceId || !lastSelectedUserId) {
 		showMessage('error', !spaceId ? 'No space selected' : 'No user selected', 5000);
+		return;
+	}
+	if (permissionSelectionState !== null &&
+			(permissionSelectionState !== "loaded" ||
+			 String(permissionDetailsUserId) !== String(lastSelectedUserId) ||
+			 String(permissionDetailsSpaceId) !== String(spaceId))) {
+		showMessage('error',
+			'Permissions for the selected user are still loading. Please try again.',
+			5000);
 		return;
 	}
 

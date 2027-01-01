@@ -1,5 +1,5 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"
-        import="org.starexec.data.database.Analytics, org.starexec.util.JspHelpers" %>
+        import="org.starexec.data.database.Analytics, org.starexec.logger.StarLogger, org.starexec.util.JspHelpers" %>
 <%@taglib prefix="star" tagdir="/WEB-INF/tags" %>
 <%@taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
@@ -17,8 +17,11 @@
 		);
 		return;
 	} catch (Exception e) {
+		StarLogger.getLogger(getClass()).error("Exception", e);
 		response.sendError(
-				HttpServletResponse.SC_INTERNAL_SERVER_ERROR, e.getMessage());
+				HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+				"An internal error occurred while loading this job"
+		);
 		return;
 	}
 %>

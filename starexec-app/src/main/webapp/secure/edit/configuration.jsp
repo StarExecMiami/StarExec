@@ -14,11 +14,18 @@
 		int configId = Integer.parseInt((String) request.getParameter("id"));
 		int userId = SessionUtil.getUserId(request);
 		Configuration con = Solvers.getConfiguration(configId);
+		if (con == null) {
+			response.sendError(
+					HttpServletResponse.SC_NOT_FOUND,
+					"the configuration does not exist or is restricted"
+			);
+			return;
+		}
 		Solver solver = Solvers.get(con.getSolverId());
 
 		// Only permit the editing of the configuration file if the user
 		// attempting the edit owns the parent solver
-		if (solver.getUserId() != userId) {
+		if (solver == null || solver.getUserId() != userId) {
 			solver = null;
 		}
 

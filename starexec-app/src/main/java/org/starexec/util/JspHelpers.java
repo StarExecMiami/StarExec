@@ -220,6 +220,7 @@ public class JspHelpers {
 				request.setAttribute("queues", Queues.getUserQueues(userId));
 				request.setAttribute("queueExists", queueExists);
 				request.setAttribute("userId", userId);
+				request.setAttribute("isAdmin", GeneralSecurity.hasAdminWritePrivileges(SessionUtil.getUserId(request)));
 				request.setAttribute("cpu", cpu);
 				request.setAttribute("wallclock", wallclock);
 				request.setAttribute("maxMemory", Util.bytesToGigabytes(memory));

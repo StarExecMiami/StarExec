@@ -1,12 +1,20 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"
-        import="org.starexec.constants.DB, org.starexec.data.database.Queues, org.starexec.data.database.Spaces, org.starexec.data.to.Queue, org.starexec.data.to.Space, java.util.List" %>
+        import="org.starexec.constants.DB, org.starexec.data.database.Queues, org.starexec.data.database.Spaces, org.starexec.data.to.Queue, org.starexec.data.to.Space, org.starexec.logger.StarLogger, java.util.List" %>
 <%@taglib prefix="star" tagdir="/WEB-INF/tags" %>
 <%@taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%
+	final StarLogger log = StarLogger.getLogger(getClass());
 	try {
 		int id = Integer.parseInt(request.getParameter("id"));
 		Queue q = Queues.get(id);
+		if (q == null) {
+			response.sendError(
+					HttpServletResponse.SC_NOT_FOUND,
+					"queue does not exist"
+			);
+			return;
+		}
 
 		List<Space> communities = Spaces.getNonAttachedCommunities(id);
 		request.setAttribute("queueNameLen", DB.QUEUE_NAME_LEN);
@@ -19,8 +27,12 @@
 		);
 		return;
 	} catch (Exception e) {
+		String errorId = java.util.UUID.randomUUID().toString().substring(0, 8);
+		log.error("Error loading queue communities [errorId=" + errorId + "]", e);
 		response.sendError(
-				HttpServletResponse.SC_INTERNAL_SERVER_ERROR, e.getMessage());
+				HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+				"Unable to load queue information. Reference ID: " + errorId
+		);
 		return;
 	}
 %>

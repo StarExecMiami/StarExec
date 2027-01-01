@@ -1,10 +1,11 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"
-        import="org.starexec.data.database.Jobs,org.starexec.data.database.Solvers, org.starexec.data.database.Spaces, org.starexec.data.security.JobSecurity, org.starexec.data.to.Job, org.starexec.data.to.JobSpace, org.starexec.data.to.Solver, org.starexec.util.SessionUtil" %>
+        import="org.starexec.data.database.Jobs,org.starexec.data.database.Permissions, org.starexec.data.database.Solvers, org.starexec.data.database.Spaces, org.starexec.data.security.JobSecurity, org.starexec.data.to.Job, org.starexec.data.to.JobSpace, org.starexec.data.to.Solver, org.starexec.logger.StarLogger, org.starexec.util.SessionUtil, java.util.Set" %>
 <%@taglib prefix="star" tagdir="/WEB-INF/tags" %>
 <%@taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%@taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%
+	final StarLogger log = StarLogger.getLogger(getClass());
 	try {
 		int userId = SessionUtil.getUserId(request);
 		int configId = Integer.parseInt(request.getParameter("c1"));
@@ -24,13 +25,32 @@
 
 		if (j != null) {
 			JobSpace s = Spaces.getJobSpace(jobSpaceId);
+			Set<Integer> jobConfigIds = Solvers.getConfigIdSetByJob(space.getJobId());
+			if (!jobConfigIds.contains(configId) || !jobConfigIds.contains(configId2)) {
+				response.sendError(
+						HttpServletResponse.SC_NOT_FOUND,
+						"The requested solver configuration does not exist for this job"
+				);
+				return;
+			}
+
+			Solver solver = Solvers.getSolverByConfig(configId, true);
+			Solver solver2 = Solvers.getSolverByConfig(configId2, true);
+			if (solver == null || solver2 == null ||
+					!Permissions.canUserSeeSolver(solver.getId(), userId) ||
+					!Permissions.canUserSeeSolver(solver2.getId(), userId)) {
+				response.sendError(
+						HttpServletResponse.SC_NOT_FOUND,
+						"The requested solver configuration does not exist or is restricted"
+				);
+				return;
+			}
+
 			request.setAttribute("space", s);
 			request.setAttribute("configId1", configId);
 			request.setAttribute("configId2", configId2);
 
-			Solver solver = Solvers.getSolverByConfig(configId, true);
 			request.setAttribute("config1", solver.getConfigurations().get(0));
-			Solver solver2 = Solvers.getSolverByConfig(configId2, true);
 			request.setAttribute("config2", solver2.getConfigurations().get(0));
 
 			request.setAttribute("solver", solver);
@@ -59,8 +79,11 @@
 		);
 		return;
 	} catch (Exception e) {
+		log.error("Exception", e);
 		response.sendError(
-				HttpServletResponse.SC_INTERNAL_SERVER_ERROR, e.getMessage());
+				HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+				"An internal error occurred while loading the solver comparison"
+		);
 		return;
 	}
 %>
