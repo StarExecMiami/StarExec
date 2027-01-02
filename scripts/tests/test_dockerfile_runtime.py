@@ -42,6 +42,16 @@ class DockerfileRuntimeTests(unittest.TestCase):
         self.assertIn('AccessLogValve" directory="logs" maxDays="14"', content)
         self.assertIn('.maxDays = 30', content)
 
+    def test_job_runner_runtime_stage_upgrades_base_alpine_packages(self):
+        content = JOB_RUNNER_DOCKERFILE.read_text(encoding="utf-8")
+        stages = re.split(r"(?m)^FROM\s+", content)
+        self.assertGreaterEqual(len(stages), 4)
+        runtime_stage = stages[-1]
+        self.assertRegex(
+            runtime_stage,
+            r"(?s)RUN\s+apk\s+upgrade\s+--no-cache\s*&&\s*\\\s*apk\s+add\s+--no-cache",
+        )
+
     def test_job_runner_installs_and_verifies_headless_jre21(self):
         content = JOB_RUNNER_DOCKERFILE.read_text(encoding="utf-8")
         self.assertIn("openjdk21-jre-headless", content)
