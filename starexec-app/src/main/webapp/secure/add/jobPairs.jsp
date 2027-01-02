@@ -1,9 +1,10 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"
-        import="org.starexec.data.database.Jobs, org.starexec.data.database.Solvers, org.starexec.data.database.Spaces, org.starexec.data.security.JobSecurity, org.starexec.data.security.ValidatorStatusCode, org.starexec.data.to.Solver, org.starexec.util.SessionUtil, org.starexec.util.Util, java.util.HashSet, java.util.List, java.util.Set" %>
+        import="org.starexec.data.database.Jobs, org.starexec.data.database.Solvers, org.starexec.data.database.Spaces, org.starexec.data.security.JobSecurity, org.starexec.data.security.ValidatorStatusCode, org.starexec.data.to.Solver, org.starexec.logger.StarLogger, org.starexec.util.SessionUtil, java.util.HashSet, java.util.List, java.util.Set" %>
 <%@taglib prefix="star" tagdir="/WEB-INF/tags" %>
 <%@taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%
+	final StarLogger log = StarLogger.getLogger(getClass());
 	try {
 		int jobId = Integer.parseInt(request.getParameter("jobId"));
 		final int userId = SessionUtil.getUserId(request);
@@ -50,9 +51,16 @@
 		request.setAttribute("solvers", solvers);
 		request.setAttribute("configIdSet", configIdSet);
 		request.setAttribute("jobId", jobId);
+	} catch (NumberFormatException nfe) {
+		response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+		                   "The given job id was in an invalid format"
+		);
+		return;
 	} catch (Exception e) {
+		String errorId = java.util.UUID.randomUUID().toString().substring(0, 8);
+		log.error("Error loading job pairs data [errorId=" + errorId + "]", e);
 		response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-		                   Util.getStackTrace(e)
+		                   "Unable to load job pairs. Reference ID: " + errorId
 		);
 		return;
 	}

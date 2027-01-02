@@ -1,4 +1,8 @@
 var space_id;
+var selected_user_id = null;
+var permissionSelectionState = null;
+var permissionDetailsUserId = null;
+var permissionDetailsSpaceId = null;
 
 $(document).ready(function() {
 
@@ -26,6 +30,7 @@ $(document).ready(function() {
 	}
 
 	var user_id = getUrlVars()["id"];
+	selected_user_id = user_id;
 
 	star.mountTree($("#exploreList"), starexecRoot + "services/space/subspaces", {
 		rootId: -1,
@@ -33,6 +38,8 @@ $(document).ready(function() {
 		stateKey: "admin-user-permissions",
 		select: function(node) {
 			space_id = node.id;
+			selected_user_id = user_id;
+			resetPermissionSelectionState();
 			getPermissionDetails(user_id, space_id);
 			initUI(user_id, space_id);
 		}
@@ -40,14 +47,50 @@ $(document).ready(function() {
 
 });
 
-function populateDetails(data) {
-	if (data.perm == null) {
+function resetPermissionSelectionState() {
+	permissionSelectionState = "pending";
+	permissionDetailsUserId = null;
+	permissionDetailsSpaceId = null;
+	clearPermissionCheckboxes();
+	$('#permCheckboxes').hide();
+	$('#fieldStep1').hide();
+	$('#fieldStep2').hide();
+	$('#editPermissions').prop('disabled', true).hide();
+	if (typeof invalidatePermissionDetailsRequest === "function") {
+		invalidatePermissionDetailsRequest();
+	}
+}
+
+function clearPermissionCheckboxes() {
+	var names = ["addSolver", "addBench", "addUser", "addSpace", "addJob",
+		"removeSolver", "removeBench", "removeUser", "removeJob", "removeSpace", "isLeader"];
+	for (var i = 0; i < names.length; i++) {
+		checkBoxes(names[i], false);
+	}
+	$('#fieldStep1 input[type="checkbox"]').prop('checked', false);
+}
+
+function populatePermissionDetails(data, user_id, requestedSpaceId) {
+	if (requestedSpaceId !== undefined && space_id !== undefined && space_id !== null &&
+			String(requestedSpaceId) !== String(space_id)) {
+		return;
+	}
+	if (selected_user_id !== null && String(user_id) !== String(selected_user_id)) {
+		return;
+	}
+	if (data == null || data.perm == null) {
+		permissionSelectionState = "missing";
+		permissionDetailsUserId = null;
+		permissionDetailsSpaceId = null;
+		$('#editPermissions').prop('disabled', true).hide();
+		clearPermissionCheckboxes();
+		$('#permCheckboxes').hide();
 		$('#fieldStep1').hide();
 		$('#fieldStep2').show();
-	} else {
-		$('#fieldStep2').hide();
-		$('#fieldStep1').show();
+		return;
 	}
+	$('#fieldStep2').hide();
+	$('#fieldStep1').show();
 	var addSolver = data.perm.addSolver;
 	var addBench = data.perm.addBenchmark;
 	var addUser = data.perm.addUser;
@@ -71,6 +114,10 @@ function populateDetails(data) {
 	checkBoxes("removeJob", removeJob);
 	checkBoxes("removeSpace", removeSpace);
 	checkBoxes("isLeader", isLeader);
+	permissionSelectionState = "loaded";
+	permissionDetailsUserId = String(user_id);
+	permissionDetailsSpaceId = String(requestedSpaceId !== undefined ? requestedSpaceId : space_id);
+	$('#editPermissions').prop('disabled', false).show();
 
 }
 
@@ -80,9 +127,7 @@ function checkBoxes(name, value) {
 
 function initUI(userId, spaceId) {
 
-	$("#editPermissions").show();
-
-	$("#editPermissions").click(function() {
+	$("#editPermissions").off("click").on("click", function() {
 		$("#dialog-confirm-update-txt")
 		.text(
 			"are you sure you want to edit this user's permissions for this space?");
@@ -93,6 +138,17 @@ function initUI(userId, spaceId) {
 			buttons: {
 				'OK': function() {
 					$('#dialog-confirm-update').dialog('close');
+					var currentUserId = selected_user_id !== null ? selected_user_id : userId;
+					if (permissionSelectionState !== null &&
+							(permissionSelectionState !== "loaded" ||
+							 String(permissionDetailsUserId) !== String(currentUserId) ||
+							 String(permissionDetailsSpaceId) !== String(spaceId) ||
+							 String(space_id) !== String(spaceId))) {
+						showMessage("error",
+							"Permissions for the selected space are not loaded. Please try again.",
+							5000);
+						return;
+					}
 					var data =
 						{
 							addBench: $("#addBench").is(':checked'),
@@ -109,7 +165,7 @@ function initUI(userId, spaceId) {
 						};
 					// Pass data to server via AJAX
 					$.post(
-						starexecRoot + "services/space/" + spaceId + "/edit/perm/" + userId,
+						starexecRoot + "services/space/" + spaceId + "/edit/perm/" + currentUserId,
 						data,
 						function(returnCode) {
 							parseReturnCode(returnCode);
@@ -128,7 +184,7 @@ function initUI(userId, spaceId) {
 		});
 	});
 
-	$("#makeMember").click(function() {
+	$("#makeMember").off("click").on("click", function() {
 		$("#dialog-confirm-update-txt")
 		.text("are you sure you want to make the user a member of this space?");
 
@@ -138,9 +194,10 @@ function initUI(userId, spaceId) {
 			buttons: {
 				'OK': function() {
 					$('#dialog-confirm-update').dialog('close');
+					var currentUserId = selected_user_id !== null ? selected_user_id : userId;
 					$.post(
 						starexecRoot + "services/spaces/" + spaceId + "/add/user",
-						{selectedIds: [userId], copyToSubspaces: false},
+						{selectedIds: [currentUserId], copyToSubspaces: false},
 						function(returnCode) {
 							s = parseReturnCode(returnCode);
 							if (s) {
@@ -163,5 +220,3 @@ function initUI(userId, spaceId) {
 		});
 	});
 }
-
-

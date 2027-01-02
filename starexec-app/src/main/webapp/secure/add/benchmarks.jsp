@@ -207,9 +207,9 @@
 					</td>
 					<td><input id="linked" type="radio" name="linked"
 					           value="true"
-					           checked="checked"/><label>yes</label> <input
+					           checked="checked"/><label for="linked">yes</label> <input
 							id="notLinked" type="radio" name="linked"
-							value="false"/><label>no</label></td>
+							value="false"/><label for="notLinked">no</label></td>
 				</tr>
 				<tr>
 					<td colspan="1">

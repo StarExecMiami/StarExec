@@ -19,6 +19,7 @@
 		if (Users.isMemberOfSpace(userId, comId)) {
 			response.sendRedirect(Util.docRoot(
 					"secure/explore/communities.jsp?result=alreadyMember"));
+			return;
 		} else {
 			request.setAttribute("requestExists",
 					Requests.communityRequestExistsForUser(userId, comId));

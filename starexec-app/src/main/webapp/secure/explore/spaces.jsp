@@ -3,6 +3,7 @@
 <%@taglib prefix="star" tagdir="/WEB-INF/tags" %>
 <%@taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
+<%@taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%
 	// Response varies by cookie (Last-Space-Id); prevent caching stale HTML (see plan 1.3).
 	response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -97,7 +98,7 @@
 	request.setAttribute("canViewOtherUserPermissions", canViewPermissions && GeneralSecurity.hasAdminReadPrivileges(uid));
 	request.setAttribute("pageTitle", pageTitle);
 %>
-<star:template title="${pageTitle}"
+<star:template title="${fn:escapeXml(pageTitle)}"
                js="util/draggable, util/spaceTree, util/sortButtons, common/delaySpinner, lib/dataTables.min, lib/jstree.min, util/tree, explore/spaces, util/datatablesUtility, common/heatcolor, lib/jquery.ba-throttle-debounce.min, shared/sharedFunctions, util/selectInDatatable"
                css="jstree/default-dark/style.min, common/delaySpinner, common/table, explore/common, explore/spaces">
 	<span id="userId" value="${userId}"></span>

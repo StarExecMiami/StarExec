@@ -261,20 +261,34 @@ function getSpaceDetails(id) {
 
 /*-------------------------------BEGIN SHARED BETWEEN admin/permissions AND edit/spacePermissions------------------------*/
 
+var latestPermissionDetailsRequest = null;
+
 function getPermissionDetails(user_id, space_id) {
+  var request = {};
+  latestPermissionDetailsRequest = request;
   $.get(
     starexecRoot + "services/permissions/details/" + user_id + "/" + space_id,
     function (data) {
-      populatePermissionDetails(data, user_id);
+      if (latestPermissionDetailsRequest !== request) {
+        return;
+      }
+      populatePermissionDetails(data, user_id, space_id);
     },
     "json",
   ).fail(function () {
+    if (latestPermissionDetailsRequest !== request) {
+      return;
+    }
     showMessage(
       "error",
       "Internal error getting selectd user's permission details",
       5000,
     );
   });
+}
+
+function invalidatePermissionDetailsRequest() {
+  latestPermissionDetailsRequest = null;
 }
 
 /*-------------------------------END SHARED BETWEEN admin/permissions AND edit/spacePermissions-------------------------*/
