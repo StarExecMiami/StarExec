@@ -246,21 +246,28 @@ function abortUploadSessionRequest(sessionId) {
 	});
 }
 
-function resumeOrCreateUploadSession() {
-	var stored = readStoredSession(resumableUploadState.storageKey);
+function resumeOrCreateUploadSession(state) {
+	state = state || resumableUploadState;
+	var stored = readStoredSession(state.storageKey);
 	if (!stored || !stored.sessionId) {
-		return createUploadSession(resumableUploadState.payload);
+		return createUploadSession(state.payload);
 	}
 
 	return fetchUploadSession(stored.sessionId).then(function(session) {
-		if (!session.success || session.totalBytes !== resumableUploadState.file.size) {
-			clearStoredSession(resumableUploadState);
-			return createUploadSession(resumableUploadState.payload);
+		if (resumableUploadState !== state || state.isStopped) {
+			return session;
+		}
+		if (!session.success || session.totalBytes !== state.file.size) {
+			clearStoredSession(state);
+			return createUploadSession(state.payload);
 		}
 		return session;
 	}, function() {
-		clearStoredSession(resumableUploadState);
-		return createUploadSession(resumableUploadState.payload);
+		if (resumableUploadState !== state || state.isStopped) {
+			return;
+		}
+		clearStoredSession(state);
+		return createUploadSession(state.payload);
 	});
 }
 
@@ -389,7 +396,7 @@ function cancelUploadWork(state) {
 	state.finalizeTimer = null;
 	var request = state.xhr;
 	state.xhr = null;
-	if (request) {
+	if (request && typeof request.abort === 'function') {
 		request.abort();
 	}
 }
@@ -724,7 +731,7 @@ function handleUploadClick(event) {
 
 	var payload = buildResumableUploadPayload();
 	var fingerprint = buildUploadFingerprint(file, payload);
-	resumableUploadState = {
+	var state = {
 		file: file,
 		payload: payload,
 		fingerprint: fingerprint,
@@ -743,11 +750,17 @@ function handleUploadClick(event) {
 		isStopped: false,
 		isFinalizing: false
 	};
+	resumableUploadState = state;
 
 	updateUploadProgressUi('Preparing resumable upload...', file.name + ' (' + formatBytes(file.size) + ')', 0);
 	updateUploadControlState();
-	resumeOrCreateUploadSession()
+	var request = resumeOrCreateUploadSession(state);
+	state.xhr = request;
+	request
 		.done(function(session) {
+			if (!finishUploadRequest(state, request) || state.isStopped || resumableUploadState !== state) {
+				return;
+			}
 			if (!session.success) {
 				destroyDialog();
 				alert(session.message || 'Failed to create upload session');
@@ -772,7 +785,10 @@ function handleUploadClick(event) {
 			}
 			uploadNextChunk();
 		})
-		.fail(function(xhr) {
+		.fail(function(xhr, status) {
+			if (!finishUploadRequest(state, request) || status === 'abort' || state.isStopped || resumableUploadState !== state) {
+				return;
+			}
 			destroyDialog();
 			alert(getErrorMessage(xhr, 'Failed to start upload session'));
 		});

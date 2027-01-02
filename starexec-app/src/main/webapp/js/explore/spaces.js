@@ -70,6 +70,9 @@ function isFieldsetOpen(fieldset) {
  * Sets up the 'space details' that consumes the right-hand side of the page
  */
 function initSpaceDetails() {
+	// Bind the recycle bin drop target once during page initialization.
+	initTrashcan();
+
 	// builds the DataTable objects and enables multi-select on them
 	initDataTables();
 
@@ -92,13 +95,16 @@ function initButtonUI() {
 	log('jQuery UI buttons initialized');
 }
 
+var trashcanInitialized = false;
+
 /**
- * Initializes a table so that elements can be dragged out of it and onto a space name
- * @param table The table to make draggable
- * @author Tyler Jensen & Todd Elvers
+ * Makes the trash can in the explorer list a droppable target and binds its click handler once.
  */
-function initDraggable(table) {
-	makeTableDraggable(table, onDragStart, getDragClone);
+function initTrashcan() {
+	if (trashcanInitialized) {
+		return;
+	}
+	trashcanInitialized = true;
 	// Make the trash can in the explorer list be a droppable target
 	$('#trashcan').droppable({
 		drop: onTrashDrop,
@@ -106,9 +112,19 @@ function initDraggable(table) {
 		hoverClass: 'hover',  // Class applied to the space element when something is being dragged over it
 		activeClass: 'active'  // Class applied to the space element when something is being dragged
 	});
-	$("#trashcan").click(function() {
+	$('#trashcan').off('click').on('click', function() {
 		window.location.href = starexecRoot + "secure/details/recycleBin.jsp";
 	});
+}
+
+/**
+ * Initializes a table so that elements can be dragged out of it and onto a space name
+ * @param table The table to make draggable
+ * @author Tyler Jensen & Todd Elvers
+ */
+function initDraggable(table) {
+	makeTableDraggable(table, onDragStart, getDragClone);
+	initTrashcan();
 	//log($(table).attr('id') + ' table initialized as draggable');
 }
 
@@ -1045,6 +1061,7 @@ function makeRemoveSubspacesPost(selectedSubspaces, recyclePrims) {
 		"json"
 	).fail(function() {
 		log('remove subspace error');
+		showMessage('error', 'Internal error removing subspace', 5000);
 	});
 }
 

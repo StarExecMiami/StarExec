@@ -3,6 +3,7 @@ var qid = 0; // ID of the selected queue, or the queue that owns the selected no
 var selectedId = 0;  // ID of the selected primitive
 var selectedNodeType = ""; // Node rel type of the selected primitive
 var qIdForQueueGraph = null; // queue id used to select which queuegraph image is displayed; resolved dynamically
+var detailRequestToken = 0; // monotonically increasing token identifying the latest details request
 
 /**
  * StarExec QueueGraph Module
@@ -25,23 +26,31 @@ star.QueueGraph = (function($) {
         currentInterval: config.initialInterval,
         consecutiveEmpty: 0,
         timer: null,
-        isUpdating: false
+        isUpdating: false,
+        needsRefresh: false
     };
 
-    function fetchData() {
+    function fetchData(queueId) {
         return $.ajax({
-            url: starexecRoot + "services/cluster/queues/" + state.queueId + "/metrics/history",
+            url: starexecRoot + "services/cluster/queues/" + (queueId || state.queueId) + "/metrics/history",
             data: { windowHours: config.dataPoints }, // Pass the selected time window to the backend
             dataType: "json"
         });
     }
 
     function updateChart() {
-        if (!state.queueId || state.isUpdating) return;
+        if (!state.queueId) return;
+        if (state.isUpdating) {
+            state.needsRefresh = true;
+            return;
+        }
+        var requestedQueueId = state.queueId;
         state.isUpdating = true;
+        state.needsRefresh = false;
 
-        fetchData()
+        fetchData(requestedQueueId)
             .done(function(response) {
+                if (requestedQueueId !== state.queueId) return;
                 var hasData = response.data && response.data.length > 0;
 
                 if (hasData) {
@@ -61,6 +70,11 @@ star.QueueGraph = (function($) {
             })
             .always(function() {
                 state.isUpdating = false;
+                if (state.needsRefresh || requestedQueueId !== state.queueId) {
+                    state.needsRefresh = false;
+                    updateChart();
+                    return;
+                }
                 scheduleNext();
             });
     }
@@ -507,11 +521,15 @@ function getDetails(id, type, parentId) {
 	var url = '';
 	selectedId = id;
 	selectedNodeType = type || '';
+	var requestToken = ++detailRequestToken;
 	jobPairTable.fnClearTable();	//immediately get rid of the current data, which makes it look more responsive
 	//get the queue, not that the global is set later so we can't use it
 	if (!(id === undefined)) {
 		$.get(starexecRoot + "services/queue/" + id + "/getDesc").done(
 			function(data) {
+				if (requestToken !== detailRequestToken) {
+					return;
+				}
 				if (data === undefined) {
 					$("#queueDescriptionText").text("")
 				}
@@ -521,6 +539,9 @@ function getDetails(id, type, parentId) {
 
 			}
 		).fail(function () {
+			if (requestToken !== detailRequestToken) {
+				return;
+			}
 			$("#queueDescriptionText").text("There was an error fetching the description")
 		});
 	} 
@@ -562,16 +583,22 @@ function getDetails(id, type, parentId) {
 		showMessage('error', "Invalid node type", 5000);
 		return;
 	}
-	loadQueueLoads();
+	loadQueueLoads(qid, requestToken);
 
 	$('#loader').show();	
 
 	jobPairTable.fnDraw();
 	$.get(
 		url,
-		populateAttributes,
+		function(data) {
+			populateAttributes(data, requestToken);
+		},
 		"json"
 	).fail(function() {
+		if (requestToken !== detailRequestToken) {
+			return;
+		}
+		$('#loader').hide();
 		showMessage('error', "Internal error getting node details", 5000);
 	});
 }
@@ -589,8 +616,15 @@ function loadQstatOutput() {
 	});
 }
 
-function loadQueueLoads() {
-	if (!qid) {
+function loadQueueLoads(queueId, requestToken) {
+	var requestedQid = (typeof queueId === 'number' || typeof queueId === 'string') ? queueId : qid;
+	if (!requestedQid) {
+		return;
+	}
+	if (typeof requestToken === 'undefined') {
+		requestToken = detailRequestToken;
+	}
+	if (requestToken !== detailRequestToken || String(requestedQid) !== String(qid)) {
 		return;
 	}
 	if (selectedNodeType === "inactive_queue") {
@@ -598,13 +632,19 @@ function loadQueueLoads() {
 		return;
 	}
 	$.get(
-		starexecRoot + "services/cluster/loads/" + qid,
+		starexecRoot + "services/cluster/loads/" + requestedQid,
 		{},
 		function(data) {
+			if (requestToken !== detailRequestToken || String(requestedQid) !== String(qid)) {
+				return;
+			}
 			$("#loadOutput").val(data);
 		},
 		"text"
 	).fail(function(jqXHR) {
+		if (requestToken !== detailRequestToken || String(requestedQid) !== String(qid)) {
+			return;
+		}
 		if (jqXHR && jqXHR.status === 404) {
 			$("#loadOutput").val("Queue load data is not available for this queue.");
 			return;
@@ -617,7 +657,10 @@ function loadQueueLoads() {
  * Takes in a json  response and populates the details panel with information
  * @param jsonData the json data to populate the details page with
  */
-function populateAttributes(jsonData) {
+function populateAttributes(jsonData, requestToken) {
+	if (typeof requestToken !== 'undefined' && requestToken !== detailRequestToken) {
+		return;
+	}
 	// Populate node details
 	$('#workerName').text(jsonData.name.split('.')[0]);
 	$('#queueID').text("id = " + selectedId);

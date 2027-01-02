@@ -79,7 +79,7 @@ jQuery(function($) {
 			title: "Confirm Pause",
 			buttons: {
 				"OK": function() {
-					$("#dialog-confirm-pause").dialog("close");
+					$(this).dialog("close");
 					$.post(
 						starexecRoot + "services/admin/pauseAll/",
 						function(returnCode) {
@@ -113,7 +113,7 @@ jQuery(function($) {
 			title: "Confirm Resume",
 			buttons: {
 				"OK": function() {
-					$("#dialog-confirm-pause").dialog("close");
+					$(this).dialog("close");
 					$.post(
 						starexecRoot + "services/admin/resumeAll/",
 						function(returnCode) {

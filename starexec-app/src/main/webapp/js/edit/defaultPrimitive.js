@@ -25,8 +25,6 @@ function initUI() {
 		}
 	});
 
-	attachRowSelectionHandlers();
-
 	// Attach icons
 	$('#cancel').button({
 		icons: {
@@ -50,7 +48,7 @@ function initUI() {
  * This is called both on initial page load and after DataTables pagination.
  */
 function attachRowSelectionHandlers() {
-	$("#prims").on("mousedown", "tr", function() {
+	$("#prims").off("mousedown.primsRow", "tr").on("mousedown.primsRow", "tr", function() {
 		if ($(this).hasClass("row_selected")) {
 			$(this).removeClass("row_selected");
 		} else {
@@ -145,23 +143,43 @@ function unselectAll() {
  */
 function fnPaginationHandler(sSource, aoData, fnCallback) {
 	// Extract the id of the currently selected space from the DOM
-	if (isSpaceSetting()) {
-		var idOfSelectedSpace = $("#primId").attr("value");
-		// Request the next page of primitives from the server via AJAX
-		$.post(
-			sSource + idOfSelectedSpace + "/" + primType + "s" + "/pagination",
-			aoData,
-			function(nextDataTablePage) {
-				s = parseReturnCode(nextDataTablePage);
-				if (s) {
-					// Replace the current page with the newly received page
-					fnCallback(nextDataTablePage);
-				}
-			},
-			"json"
-		).fail(function(_jqXHR, textStatus) {
-			handleAjaxError(textStatus);
-		});
+	var idOfSelectedSpace = $("#primId").attr("value");
+	var sEcho = 0;
+	if (Array.isArray(aoData)) {
+		for (var i = 0; i < aoData.length; i++) {
+			if (aoData[i] && aoData[i].name === "sEcho") {
+				sEcho = aoData[i].value;
+				break;
+			}
+		}
 	}
-
+	function returnEmptyPage() {
+		if (typeof fnCallback === "function") {
+			fnCallback({sEcho: sEcho, iTotalRecords: 0, iTotalDisplayRecords: 0, aaData: []});
+		}
+	}
+	var url;
+	if (isSpaceSetting()) {
+		url = sSource + idOfSelectedSpace + "/" + primType + "s" + "/pagination";
+	} else {
+		url = starexecRoot + "services/users/" + primType + "s/pagination";
+	}
+	// Request the next page of primitives from the server via AJAX
+	$.post(
+		url,
+		aoData,
+		function(nextDataTablePage) {
+			s = parseReturnCode(nextDataTablePage);
+			if (s) {
+				// Replace the current page with the newly received page
+				fnCallback(nextDataTablePage);
+			} else {
+				returnEmptyPage();
+			}
+		},
+		"json"
+	).fail(function(_jqXHR, textStatus) {
+		handleAjaxError(textStatus);
+		returnEmptyPage();
+	});
 }

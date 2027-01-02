@@ -536,8 +536,8 @@ function attachWebsiteMonitor() {
     if (name.trim().length == 0) {
       showMessage("error", "please enter a website name", 6000);
       return;
-    } else if (url.indexOf("http://") != 0) {
-      showMessage("error", "url must start with http://", 6000);
+    } else if (!/^https?:\/\//i.test(url)) {
+      showMessage("error", "url must start with http:// or https://", 6000);
       return;
     } else if (url.trim().length <= 12) {
       showMessage("error", "the given url is not long enough", 6000);
