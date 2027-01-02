@@ -253,7 +253,6 @@ public class BatchUtil {
 	private Boolean validateAgainstSchema(File file) throws ParserConfigurationException, IOException {
 		ValidatorStatusCode code =
 				XMLUtil.validateAgainstSchema(file, R.STAREXEC_ROOT + R.SPACE_XML_SCHEMA_RELATIVE_LOC);
-		this.spaceCreationSuccess = code.isSuccess();
 		errorMessage = code.getMessage();
 		return code.isSuccess();
 	}
@@ -273,6 +272,9 @@ public class BatchUtil {
 	public List<Integer> createSpacesFromFile(File file, int userId, int parentSpaceId, Integer statusId) throws
 			org.xml.sax.SAXException, ParserConfigurationException, IOException {
 		List<Integer> spaceIds = new ArrayList<>();
+		List<Integer> createdSpaceIds = new ArrayList<>();
+		List<Integer> createdUpdateIds = new ArrayList<>();
+		this.spaceCreationSuccess = false;
 		if (!validateAgainstSchema(file)) {
 			log.debug("File from User " + userId + " is not Schema valid.");
 			return null;
@@ -367,35 +369,72 @@ public class BatchUtil {
 		}
 
 		//Create Space Hierarchies as children of parent space
-		this.spaceCreationSuccess = true;
 		int spaceCounter = 0;
 		Timer timer = new Timer();
-		for (int i = 0; i < listOfRootSpaceElements.getLength(); i++) {
-			Node spaceNode = listOfRootSpaceElements.item(i);
-			if (spaceNode.getNodeType() == Node.ELEMENT_NODE) {
-				Element spaceElement = (Element) spaceNode;
+		boolean creationSucceeded = false;
+		try {
+			for (int i = 0; i < listOfRootSpaceElements.getLength(); i++) {
+				Node spaceNode = listOfRootSpaceElements.item(i);
+				if (spaceNode.getNodeType() == Node.ELEMENT_NODE) {
+					Element spaceElement = (Element) spaceNode;
 
-				int spaceId = createSpaceFromElement(spaceElement, parentSpaceId, userId, statusId);
+					int spaceId = createSpaceFromElement(spaceElement, parentSpaceId, userId, statusId,
+							createdSpaceIds, createdUpdateIds);
 
-				// Check if an error occurred in createSpaceFromElement
-				if (spaceId == -1) {
-					return null;
+					// Check if an error occurred in createSpaceFromElement
+					if (spaceId == -1) {
+						return null;
+					}
+
+					spaceIds.add(spaceId);
+					spaceCounter++;
+					if (timer.getTime() > R.UPLOAD_STATUS_TIME_BETWEEN_UPDATES) {
+						Uploads.incrementXMLCompletedSpaces(statusId, 1);
+						spaceCounter = 0;
+						timer.reset();
+					}
 				}
-
-				spaceIds.add(spaceId);
-				spaceCounter++;
-				if (timer.getTime() > R.UPLOAD_STATUS_TIME_BETWEEN_UPDATES) {
-					Uploads.incrementXMLCompletedSpaces(statusId, 1);
-					spaceCounter = 0;
-					timer.reset();
-				}
-				spaceCreationSuccess = spaceCreationSuccess && (spaceId != -1);
+			}
+			if (spaceCounter > 0) {
+				Uploads.incrementXMLCompletedSpaces(statusId, spaceCounter);
+			}
+			this.spaceCreationSuccess = true;
+			creationSucceeded = true;
+			return spaceIds;
+		} finally {
+			if (!creationSucceeded) {
+				rollbackCreatedSpaces(createdSpaceIds);
+				rollbackCreatedUpdateBenchmarks(createdUpdateIds);
+				this.spaceCreationSuccess = false;
 			}
 		}
-		if (spaceCounter > 0) {
-			Uploads.incrementXMLCompletedSpaces(statusId, spaceCounter);
+	}
+
+	private void rollbackCreatedSpaces(List<Integer> createdSpaceIds) {
+		for (int i = createdSpaceIds.size() - 1; i >= 0; i--) {
+			int spaceId = createdSpaceIds.get(i);
+			try {
+				if (!Spaces.removeSubspace(spaceId)) {
+					log.error("Failed to remove partially created space " + spaceId);
+				}
+			} catch (Exception e) {
+				log.error("Failed to remove partially created space " + spaceId, e);
+			}
 		}
-		return spaceIds;
+		createdSpaceIds.clear();
+	}
+
+	private void rollbackCreatedUpdateBenchmarks(List<Integer> createdUpdateIds) {
+		for (int updateId : createdUpdateIds) {
+			try {
+				if (!Benchmarks.deleteAndRemoveBenchmark(updateId)) {
+					log.error("Failed to remove partially created update benchmark " + updateId);
+				}
+			} catch (Exception e) {
+				log.error("Failed to remove partially created update benchmark " + updateId, e);
+			}
+		}
+		createdUpdateIds.clear();
 	}
 
 	/**
@@ -457,7 +496,8 @@ public class BatchUtil {
 	 * @return Integer the id of the new space or -1 on error
 	 * @author Benton McCune
 	 */
-	private Integer createSpaceFromElement(Element spaceElement, int parentId, int userId, Integer statusId) {
+	private Integer createSpaceFromElement(Element spaceElement, int parentId, int userId, Integer statusId,
+	                                       List<Integer> createdSpaceIds, List<Integer> createdUpdateIds) {
 		Space space = new Space();
 		space.setName(spaceElement.getAttribute("name"));
 		Permission permission = new Permission(true);//default permissions
@@ -715,6 +755,11 @@ public class BatchUtil {
 
 		space.setParentSpace(parentId);
 		Integer spaceId = Spaces.add(space, userId);
+		if (spaceId == null || spaceId < 0) {
+			log.error("Failed to add space " + space.getName());
+			return -1;
+		}
+		createdSpaceIds.add(spaceId);
 
 		if (spaceAttributes != null) {
 			// Check for inherit users attribute. If it is true, make the users the same as the parent
@@ -734,7 +779,8 @@ public class BatchUtil {
 		}
 
 		for (Element childSpaceElement : childSpaces) {
-			int errorCode = createSpaceFromElement(childSpaceElement, spaceId, userId, statusId);
+			int errorCode = createSpaceFromElement(childSpaceElement, spaceId, userId, statusId, createdSpaceIds,
+					createdUpdateIds);
 			// If the recursive call returns an error code pass the error on.
 			if (errorCode == -1) {
 				return -1;
@@ -757,7 +803,7 @@ public class BatchUtil {
 		// Set error message for failed updates here
 		if (!updates.isEmpty()) {
 			//Add the updates to the database and system.
-			updateIds = addUpdates(updates);
+			updateIds = addUpdates(updates, userId, createdUpdateIds);
 			Uploads.incrementXMLCompletedUpdates(statusId, updates.size());
 			log.debug("updateIds: " + updateIds);
 			//associate new updates with the space given.
@@ -767,6 +813,7 @@ public class BatchUtil {
 			int failed = updates.size() - (updateIds == null ? 0 : updateIds.size());
 			if (failed > 0) {
 				errorMessage = "Failed to create " + failed + " update benchmark(s).";
+				return -1;
 			}
 		}
 		return spaceId;
@@ -780,7 +827,11 @@ public class BatchUtil {
 	 * @return List of new benchmark ID's corresponding to the updates.
 	 * @author Ryan McCleeary
 	 */
-	private List<Integer> addUpdates(List<Update> updates) {
+	private List<Integer> addUpdates(List<Update> updates, int userId) {
+		return addUpdates(updates, userId, null);
+	}
+
+	private List<Integer> addUpdates(List<Update> updates, int userId, List<Integer> createdUpdateIds) {
 		//For each update.
 		List<Integer> updateIds = new ArrayList<>();
 		for (Update update : updates) {
@@ -896,12 +947,15 @@ public class BatchUtil {
 				int benchmarkProcessorId = (bp != null) ? bp.getId() : origProcessorId;
 				log.debug("addUpdates - Benchmark processor ID of original benchmark: " + origProcessorId);
 				log.debug("addUpdates - Benchmark processor ID of updated benchmark: " + benchmarkProcessorId);
-				int newBenchID = UploadBenchmark
-						.addBenchmarkFromFile(renamedFile, b.getUserId(), benchmarkProcessorId, b.isDownloadable());
+				Integer newBenchID = UploadBenchmark
+						.addBenchmarkFromFile(renamedFile, userId, benchmarkProcessorId, b.isDownloadable());
 
-				if (newBenchID != -1) {
+				if (newBenchID != null && newBenchID > 0) {
 					// Success: collect the new benchmark ID
 					updateIds.add(newBenchID);
+					if (createdUpdateIds != null) {
+						createdUpdateIds.add(newBenchID);
+					}
 				} else {
 					// Failure case
 					log.warn("Failed to create updated benchmark for original benchmark id " + b.getId());

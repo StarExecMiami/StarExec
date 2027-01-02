@@ -1194,6 +1194,9 @@ public class SpaceSecurity {
 			return true;
 		}
 		SpaceXMLUploadStatus status = Uploads.getSpaceXMLStatus(statusId);
+		if (status == null) {
+			return false;
+		}
 		return status.getUserId() == userId;
 	}
 }

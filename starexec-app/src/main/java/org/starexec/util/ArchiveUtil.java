@@ -260,11 +260,18 @@ public class ArchiveUtil {
     }
 
     private static void extractZipSafely(File archiveFile, File destDir, long maxTotalBytes) throws IOException {
+        extractZipSafely(archiveFile, destDir, maxTotalBytes, ArchiveExtractor.MAX_ENTRIES);
+    }
+
+    static void extractZipSafely(File archiveFile, File destDir, long maxTotalBytes, int maxEntries) throws IOException {
         long totalWritten = 0L;
+        int entryCount = 0;
         try (ZipFile zipFile = new ZipFile(archiveFile)) {
             Enumeration<ZipArchiveEntry> entries = zipFile.getEntries();
             while (entries.hasMoreElements()) {
                 ZipArchiveEntry entry = entries.nextElement();
+                entryCount++;
+                validateEntryCount(entryCount, maxEntries);
                 String entryName = entry.getName();
                 if (entry.isUnixSymlink()) {
                     log.warn("Symbolic link detected in archive: " + entryName);
@@ -293,7 +300,13 @@ public class ArchiveUtil {
 
     private static void extractTarSafely(File archiveFile, File destDir, boolean gzip, long maxTotalBytes)
         throws IOException {
+        extractTarSafely(archiveFile, destDir, gzip, maxTotalBytes, ArchiveExtractor.MAX_ENTRIES);
+    }
+
+    static void extractTarSafely(File archiveFile, File destDir, boolean gzip, long maxTotalBytes, int maxEntries)
+        throws IOException {
         long totalWritten = 0L;
+        int entryCount = 0;
         try (
             InputStream fis = new BufferedInputStream(Files.newInputStream(archiveFile.toPath()));
             InputStream decompressed = gzip ? new GzipCompressorInputStream(fis) : fis;
@@ -301,6 +314,8 @@ public class ArchiveUtil {
         ) {
             TarArchiveEntry entry;
             while ((entry = tis.getNextTarEntry()) != null) {
+                entryCount++;
+                validateEntryCount(entryCount, maxEntries);
                 String entryName = entry.getName();
                 if (entry.isSymbolicLink() || entry.isLink()) {
                     log.warn("Link entry detected in archive: " + entryName);
@@ -325,6 +340,13 @@ public class ArchiveUtil {
                 totalWritten += copyBounded(tis, targetPath.toFile(), totalWritten, maxTotalBytes, entryName);
                 applyPosixPermissions(targetPath, entry.getMode());
             }
+        }
+    }
+
+    private static void validateEntryCount(int entryCount, int maxEntries) {
+        int limit = maxEntries > 0 ? maxEntries : ArchiveExtractor.MAX_ENTRIES;
+        if (entryCount > limit) {
+            throw new SecurityException("Archive contains more than " + limit + " entries");
         }
     }
 

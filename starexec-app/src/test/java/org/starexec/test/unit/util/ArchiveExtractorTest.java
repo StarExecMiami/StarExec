@@ -458,6 +458,154 @@ public class ArchiveExtractorTest {
         throw new AssertionError("Expected max duration timeout");
     }
 
+    @Test
+    public void extractZipRejectsArchivesExceedingConfiguredEntryCountIncludingDirectories() throws Exception {
+        Path archive = tempDir.resolve("too-many-entries.zip");
+        try (OutputStream fileOutput = Files.newOutputStream(archive);
+             ZipOutputStream zipOutput = new ZipOutputStream(fileOutput)) {
+            zipOutput.putNextEntry(new ZipEntry("dir/"));
+            zipOutput.closeEntry();
+            zipOutput.putNextEntry(new ZipEntry("dir/empty.p"));
+            zipOutput.closeEntry();
+            zipOutput.putNextEntry(new ZipEntry("dir/file.p"));
+            zipOutput.write("content".getBytes(StandardCharsets.UTF_8));
+            zipOutput.closeEntry();
+        }
+        Path extractDir = tempDir.resolve("too-many-entries-zip-out");
+
+        try {
+            ArchiveExtractor.extractWithCleanup(
+                archive.toString(),
+                extractDir,
+                null,
+                ArchiveExtractor.ExtractionSettings.defaults().withMaxEntries(2)
+            );
+        } catch (IOException e) {
+            assertTrue(e.getMessage().contains("entries"), "was: " + e.getMessage());
+            assertFalse(Files.exists(extractDir));
+            return;
+        }
+
+        throw new AssertionError("Expected zip extraction to reject the entry count limit");
+    }
+
+    @Test
+    public void extractTarGzRejectsArchivesExceedingConfiguredEntryCountIncludingDirectories() throws Exception {
+        Path archive = tempDir.resolve("too-many-entries.tgz");
+        try (OutputStream fileOutput = Files.newOutputStream(archive);
+             GzipCompressorOutputStream gzipOutput = new GzipCompressorOutputStream(fileOutput);
+             TarArchiveOutputStream tarOutput = new TarArchiveOutputStream(gzipOutput)) {
+            TarArchiveEntry directory = new TarArchiveEntry("dir/");
+            tarOutput.putArchiveEntry(directory);
+            tarOutput.closeArchiveEntry();
+            TarArchiveEntry emptyFile = new TarArchiveEntry("dir/empty.p");
+            tarOutput.putArchiveEntry(emptyFile);
+            tarOutput.closeArchiveEntry();
+            writeTarEntry(tarOutput, "dir/file.p", "content");
+            tarOutput.finish();
+        }
+        Path extractDir = tempDir.resolve("too-many-entries-tar-out");
+
+        try {
+            ArchiveExtractor.extractWithCleanup(
+                archive.toString(),
+                extractDir,
+                null,
+                ArchiveExtractor.ExtractionSettings.defaults().withMaxEntries(2)
+            );
+        } catch (IOException e) {
+            assertTrue(e.getMessage().contains("entries"), "was: " + e.getMessage());
+            assertFalse(Files.exists(extractDir));
+            return;
+        }
+
+        throw new AssertionError("Expected tar extraction to reject the entry count limit");
+    }
+
+    @Test
+    public void emptyZipEntriesCountTowardSafetySizeLimit() throws Exception {
+        Path archive = tempDir.resolve("empty-entries.zip");
+        try (OutputStream fileOutput = Files.newOutputStream(archive);
+             ZipOutputStream zipOutput = new ZipOutputStream(fileOutput)) {
+            zipOutput.putNextEntry(new ZipEntry("empty-dir/"));
+            zipOutput.closeEntry();
+            zipOutput.putNextEntry(new ZipEntry("empty-dir/empty.p"));
+            zipOutput.closeEntry();
+        }
+        Path extractDir = tempDir.resolve("empty-entries-zip-quota-out");
+
+        try {
+            ArchiveExtractor.extractWithCleanup(
+                archive.toString(),
+                extractDir,
+                null,
+                ArchiveExtractor.ExtractionSettings.defaults().withMaxUncompressedSizeBytes(1)
+            );
+        } catch (IOException e) {
+            assertTrue(e.getMessage().contains("Total uncompressed size exceeds"), "was: " + e.getMessage());
+            assertFalse(Files.exists(extractDir));
+            return;
+        }
+
+        throw new AssertionError("Expected empty zip entries to consume safety size accounting");
+    }
+
+    @Test
+    public void emptyTarEntriesCountTowardSafetySizeLimit() throws Exception {
+        Path archive = tempDir.resolve("empty-entries.tgz");
+        try (OutputStream fileOutput = Files.newOutputStream(archive);
+             GzipCompressorOutputStream gzipOutput = new GzipCompressorOutputStream(fileOutput);
+             TarArchiveOutputStream tarOutput = new TarArchiveOutputStream(gzipOutput)) {
+            TarArchiveEntry directory = new TarArchiveEntry("empty-dir/");
+            tarOutput.putArchiveEntry(directory);
+            tarOutput.closeArchiveEntry();
+            TarArchiveEntry emptyFile = new TarArchiveEntry("empty-dir/empty.p");
+            tarOutput.putArchiveEntry(emptyFile);
+            tarOutput.closeArchiveEntry();
+            tarOutput.finish();
+        }
+        Path extractDir = tempDir.resolve("empty-entries-tar-quota-out");
+
+        try {
+            ArchiveExtractor.extractWithCleanup(
+                archive.toString(),
+                extractDir,
+                null,
+                ArchiveExtractor.ExtractionSettings.defaults().withMaxUncompressedSizeBytes(1)
+            );
+        } catch (IOException e) {
+            assertTrue(e.getMessage().contains("Total uncompressed size exceeds"), "was: " + e.getMessage());
+            assertFalse(Files.exists(extractDir));
+            return;
+        }
+
+        throw new AssertionError("Expected empty tar entries to consume safety size accounting");
+    }
+
+    @Test
+    public void quotaChargesPayloadBytesOnlySoItMatchesPreflightEstimates() throws Exception {
+        Path archive = tempDir.resolve("payload-only-quota.zip");
+        try (OutputStream fileOutput = Files.newOutputStream(archive);
+             ZipOutputStream zipOutput = new ZipOutputStream(fileOutput)) {
+            zipOutput.putNextEntry(new ZipEntry("dir/"));
+            zipOutput.closeEntry();
+            zipOutput.putNextEntry(new ZipEntry("dir/file.p"));
+            zipOutput.write("content".getBytes(StandardCharsets.UTF_8));
+            zipOutput.closeEntry();
+        }
+        Path extractDir = tempDir.resolve("payload-only-quota-out");
+
+        ArchiveExtractor.extractWithCleanup(
+            archive.toString(),
+            extractDir,
+            null,
+            ArchiveExtractor.ExtractionSettings.defaults()
+                .withRemainingQuotaBytes("content".length())
+        );
+
+        assertEquals("content", Files.readString(extractDir.resolve("dir/file.p")));
+    }
+
     private Path createTarGzArchive(String firstEntryName, String firstContent, String secondEntryName, String secondContent)
         throws IOException {
         Path archive = tempDir.resolve("archive.tgz");
