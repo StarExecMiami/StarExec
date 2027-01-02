@@ -26,6 +26,7 @@ import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.starexec.test.TemporaryFolders.newFolder;
 
@@ -160,6 +161,43 @@ public class ArchiveUtilExtractArchiveTest {
 		Files.write(symZip.toPath(), zipBytes.toByteArray());
 		assertFalse(ArchiveUtil.extractArchive(symZip.getAbsolutePath(), dest1.getAbsolutePath()));
 		assertFalse(ArchiveUtil.extractArchiveAsSandbox(symZip.getAbsolutePath(), dest2.getAbsolutePath()));
+	}
+
+	@Test
+	public void zipAndTarExtractorsRejectArchivesExceedingEntryLimit(@TempDir Path tempDir) throws IOException {
+		Path zipFile = tempDir.resolve("entries.zip");
+		try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(zipFile))) {
+			zip.putNextEntry(new ZipEntry("dir/"));
+			zip.closeEntry();
+			zip.putNextEntry(new ZipEntry("dir/empty.p"));
+			zip.closeEntry();
+			zip.putNextEntry(new ZipEntry("dir/file.p"));
+			zip.write("content".getBytes(StandardCharsets.UTF_8));
+			zip.closeEntry();
+		}
+		Path zipDest = Files.createDirectory(tempDir.resolve("zip-out"));
+		assertThrows(SecurityException.class, () ->
+			ArchiveUtil.extractZipSafely(zipFile.toFile(), zipDest.toFile(), 1024L * 1024L, 2));
+
+		Path tarFile = tempDir.resolve("entries.tar");
+		try (TarArchiveOutputStream tar = new TarArchiveOutputStream(Files.newOutputStream(tarFile))) {
+			TarArchiveEntry directory = new TarArchiveEntry("dir/");
+			tar.putArchiveEntry(directory);
+			tar.closeArchiveEntry();
+			TarArchiveEntry emptyFile = new TarArchiveEntry("dir/empty.p");
+			tar.putArchiveEntry(emptyFile);
+			tar.closeArchiveEntry();
+			TarArchiveEntry file = new TarArchiveEntry("dir/file.p");
+			byte[] content = "content".getBytes(StandardCharsets.UTF_8);
+			file.setSize(content.length);
+			tar.putArchiveEntry(file);
+			tar.write(content);
+			tar.closeArchiveEntry();
+			tar.finish();
+		}
+		Path tarDest = Files.createDirectory(tempDir.resolve("tar-out"));
+		assertThrows(SecurityException.class, () ->
+			ArchiveUtil.extractTarSafely(tarFile.toFile(), tarDest.toFile(), false, 1024L * 1024L, 2));
 	}
 
 	@Test

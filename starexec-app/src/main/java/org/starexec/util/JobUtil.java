@@ -28,6 +28,8 @@ import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
 import java.io.IOException;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
 
@@ -200,6 +202,7 @@ public class JobUtil {
 		// so they stay outside and do not hold a transaction open while they run.
 		try {
 			jobIds = Common.inTransaction(con -> {
+				lockAndRecheckPairQuota(con, userId, pairCount);
 				List<Integer> createdIds = new ArrayList<>();
 
 				//data structure to ensure all pipeline names in this upload are unique
@@ -534,8 +537,16 @@ public class JobUtil {
 		}
 
 		//validate this new set of parameters
+		if (stageCpu <= 0) {
+			errorMessage = "Stage cpu-timeout must be greater than 0";
+			return null;
+		}
+		if (stageWallclock <= 0) {
+			errorMessage = "Stage wallclock-timeout must be greater than 0";
+			return null;
+		}
 		ValidatorStatusCode stageStatus =
-				CreateJob.isValid(userId, queueId, cpuTimeout, wallclock, stagePreProcId, stagePostProcId);
+				CreateJob.isValid(userId, queueId, stageCpu, stageWallclock, stagePreProcId, stagePostProcId);
 		if (!stageStatus.isSuccess()) {
 			errorMessage = stageStatus.getMessage();
 			return null;
@@ -631,6 +642,15 @@ public class JobUtil {
 			job.setCpuTimeout(cpuTimeout);
 			stageOneAttributes.setCpuTimeout(cpuTimeout);
 
+			if (cpuTimeout <= 0) {
+				errorMessage = "Job cpu-timeout must be greater than 0";
+				return -1;
+			}
+			if (wallclock <= 0) {
+				errorMessage = "Job wallclock-timeout must be greater than 0";
+				return -1;
+			}
+
 			if (DOMHelper.hasElement(jobAttributes, "seed")) {
 				final Element seedElement = DOMHelper.getElementByName(jobAttributes, "seed");
 				final long seed = Long.parseLong(seedElement.getAttribute("value"));
@@ -686,7 +706,7 @@ public class JobUtil {
 			}
 
 			//validate memory limits
-			ValidatorStatusCode status = CreateJob.isValid(userId, queueId, cpuTimeout, wallclock, null, null);
+			ValidatorStatusCode status = CreateJob.isValid(userId, queueId, cpuTimeout, wallclock, preProcId, postProcId);
 			if (!status.isSuccess()) {
 				errorMessage = "CreateJob.isValid: " + status.getMessage();
 				return -1;
@@ -1001,6 +1021,85 @@ public class JobUtil {
 
 	public void setJobCreationSuccess(Boolean jobCreationSuccess) {
 		this.jobCreationSuccess = jobCreationSuccess;
+	}
+
+	private void lockAndRecheckPairQuota(Connection con, int userId, int pairCount) throws Exception {
+		int pairsAvailable;
+		if (con == null) {
+			User user = Users.get(userId);
+			if (user == null) {
+				errorMessage = "Internal error while verifying your job pair quota. No jobs were created.";
+				failureKind = FailureKind.INTERNAL;
+				throw new StarExecDatabaseException(errorMessage);
+			}
+			pairsAvailable = Math.max(0, user.getPairQuota() - Jobs.countPairsByUser(userId));
+		} else {
+			lockUserJobLifecycle(con, userId);
+			int pairQuota = readUserPairQuota(con, userId);
+			long totalPairs = readUserPairCount(con, userId);
+			if (pairQuota < 0 || totalPairs < 0L) {
+				errorMessage = "Internal error while verifying your job pair quota. No jobs were created.";
+				failureKind = FailureKind.INTERNAL;
+				throw new StarExecDatabaseException(errorMessage);
+			}
+			long available = Math.max(0L, (long) pairQuota - totalPairs);
+			pairsAvailable = available > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) available;
+		}
+		if (pairsAvailable < pairCount) {
+			errorMessage = "Error: You are trying to create " + pairCount + " pairs, but you have " + pairsAvailable +
+			               " remaining in your quota. Please delete some old jobs before continuing.";
+			failureKind = FailureKind.VALIDATION;
+			throw new StarExecDatabaseException(errorMessage);
+		}
+	}
+
+	private static void lockUserJobLifecycle(Connection con, int userId) throws SQLException {
+		try (PreparedStatement ps = con.prepareStatement("SELECT starexec.LockUserJobLifecycle(?)")) {
+			if (ps == null) {
+				throw new SQLException("Could not prepare the job lifecycle lock statement");
+			}
+			ps.setInt(1, userId);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs == null) {
+					throw new SQLException("Could not acquire the job lifecycle lock");
+				}
+				while (rs.next()) {
+					// The function returns void; only the transaction-scoped lock matters.
+				}
+			}
+		}
+	}
+
+	private static int readUserPairQuota(Connection con, int userId) throws SQLException {
+		try (PreparedStatement ps = con.prepareStatement(
+				"SELECT job_pair_quota FROM starexec.users WHERE id = ?")) {
+			if (ps == null) {
+				throw new SQLException("Could not prepare the job pair quota query");
+			}
+			ps.setInt(1, userId);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs != null && rs.next()) {
+					return rs.getInt(1);
+				}
+			}
+		}
+		return -1;
+	}
+
+	private static long readUserPairCount(Connection con, int userId) throws SQLException {
+		try (PreparedStatement ps = con.prepareStatement(
+				"SELECT total_pairs FROM starexec.CountPairsByUser(?)")) {
+			if (ps == null) {
+				throw new SQLException("Could not prepare the job pair count query");
+			}
+			ps.setInt(1, userId);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs != null && rs.next()) {
+					return rs.getLong(1);
+				}
+			}
+		}
+		return -1L;
 	}
 
 }
