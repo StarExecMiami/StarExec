@@ -175,7 +175,7 @@ jobs:
       # ---- 7. Helm ---------------------------------------------------------
       - name: Chart lints and every CI profile renders
         run: |
-          helm lint charts/starexec
+          helm lint charts/starexec -f charts/starexec/values-local-dev.yaml
           for v in values.yaml values-kubernetes.yaml values-microk8s.yaml values-auto-detected.yaml; do
             echo "--- rendering charts/starexec/$v ---"
             helm template starexec charts/starexec -n starexec \

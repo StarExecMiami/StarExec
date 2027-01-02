@@ -187,9 +187,12 @@ LABEL org.opencontainers.image.description="Minimal base image for executing Sta
 LABEL org.opencontainers.image.version="2.1.0"
 LABEL org.opencontainers.image.source="https://github.com/StarExecMiami/StarExec"
 
-# Install ONLY essential runtime dependencies
+# Upgrade base Alpine packages before installing runtime dependencies so security
+# fixes published after the base image tag was cut (e.g., busybox, openssl) are
+# picked up instead of shipping stale layers that fail the Trivy gate.
 # Every package is justified - see docs/JOB_RUNNER_IMAGE_OPTIMIZATION.md
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache && \
+    apk add --no-cache \
     # Core execution requirements
     bash \
     coreutils \

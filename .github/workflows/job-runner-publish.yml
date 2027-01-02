@@ -81,7 +81,7 @@ jobs:
       github.event_name != 'release' ||
       startsWith(github.event.release.tag_name, 'job-runner-v')
     env:
-      LOCAL_IMAGE_TAG: starexec-job-runner:pr-${{ github.event.pull_request.number }}
+      LOCAL_IMAGE_TAG: starexec-job-runner:scan-${{ github.sha }}
     
     outputs:
       image-tag: ${{ steps.meta.outputs.version }}
@@ -141,30 +141,6 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Tag format is valid job-runner semantic version: ${major}.${minor}.${patch}"
         
-      - name: Extract metadata for Docker
-        id: meta
-        if: github.event_name != 'pull_request'
-        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            # Set latest tag for default branch
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/containerised' || github.ref == 'refs/heads/UMprod' }}
-            # Immutable full-SHA tag for reproducible deployments
-            type=sha,prefix=sha-,format=long,enable=${{ github.event_name == 'push' }}
-            # Branch + short SHA (push events)
-            type=sha,prefix={{branch}}-,format=short,enable=${{ github.event_name == 'push' }}
-            # Semantic version tags parsed from validated job-runner-vX.Y.Z release tag
-            type=raw,value=${{ steps.release_tag.outputs.version }},enable=${{ github.event_name == 'release' }}
-            type=raw,value=${{ steps.release_tag.outputs.major_minor }},enable=${{ github.event_name == 'release' }}
-            type=raw,value=${{ steps.release_tag.outputs.major }},enable=${{ github.event_name == 'release' }}
-            # Manual version input (workflow_dispatch)
-            type=raw,value=${{ github.event.inputs.version }},enable=${{ github.event.inputs.version != '' }}
-          labels: |
-            org.opencontainers.image.title=StarExec Job Runner
-            org.opencontainers.image.description=Minimal Alpine-based container for executing StarExec solver jobs
-            org.opencontainers.image.vendor=StarExec Miami
-      
       - name: Build pull request image
         if: github.event_name == 'pull_request'
         run: docker build --file docker/job-runner.Dockerfile --tag "${LOCAL_IMAGE_TAG}" .
@@ -177,6 +153,81 @@ jobs:
           format: 'sarif'
           output: 'trivy-job-runner.sarif'
           severity: 'CRITICAL,HIGH'
+
+      - name: Build image locally
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: .
+          file: docker/job-runner.Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ${{ env.LOCAL_IMAGE_TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      
+      - name: Scan image for vulnerabilities
+        if: github.event_name != 'pull_request'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          # Scan the locally built image before any tags are pushed.
+          image-ref: ${{ env.LOCAL_IMAGE_TAG }}
+          format: 'sarif'
+          output: 'trivy-job-runner.sarif'
+          severity: 'CRITICAL,HIGH'
+      
+      - name: Upload Trivy scan results
+        id: sarif
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: github/codeql-action/upload-sarif@7188fc363630916deb702c7fdcf4e481b751f97a # v4
+        continue-on-error: ${{ github.event_name != 'pull_request' }}
+        with:
+          sarif_file: 'trivy-job-runner.sarif'
+          category: 'trivy-job-runner'
+
+      # Keep the SARIF scans non-gating for report upload; these passes fail the job on findings before publication.
+      - name: Gate pull request image on vulnerabilities
+        if: github.event_name == 'pull_request'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.LOCAL_IMAGE_TAG }}
+          format: 'table'
+          scanners: 'vuln'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+
+      - name: Gate image publication on vulnerabilities
+        if: github.event_name != 'pull_request'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.LOCAL_IMAGE_TAG }}
+          format: 'table'
+          scanners: 'vuln'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+
+      - name: Extract metadata for Docker
+        id: meta
+        if: github.event_name != 'pull_request'
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            # Immutable full-SHA tag for reproducible deployments
+            type=sha,prefix=sha-,format=long,enable=${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+            # Branch + short SHA (push events)
+            type=sha,prefix={{branch}}-,format=short,enable=${{ github.event_name == 'push' }}
+            # Semantic version tags parsed from validated job-runner-vX.Y.Z release tag
+            type=raw,value=${{ steps.release_tag.outputs.version }},enable=${{ github.event_name == 'release' }}
+            type=raw,value=${{ steps.release_tag.outputs.major_minor }},enable=${{ github.event_name == 'release' }}
+            type=raw,value=${{ steps.release_tag.outputs.major }},enable=${{ github.event_name == 'release' }}
+            # Manual version input (workflow_dispatch)
+            type=raw,value=${{ github.event.inputs.version }},enable=${{ github.event.inputs.version != '' }}
+          labels: |
+            org.opencontainers.image.title=StarExec Job Runner
+            org.opencontainers.image.description=Minimal Alpine-based container for executing StarExec solver jobs
+            org.opencontainers.image.vendor=StarExec Miami
 
       - name: Build and push image
         id: build
@@ -193,25 +244,33 @@ jobs:
           cache-to: type=gha,mode=max
           provenance: true
           sbom: true
-      
-      - name: Scan image for vulnerabilities
-        if: github.event_name != 'pull_request'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          # Use the first tag from metadata (most specific one)
-          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
-          format: 'sarif'
-          output: 'trivy-job-runner.sarif'
-          severity: 'CRITICAL,HIGH'
-      
-      - name: Upload Trivy scan results
-        id: sarif
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: github/codeql-action/upload-sarif@7188fc363630916deb702c7fdcf4e481b751f97a # v4
-        continue-on-error: ${{ github.event_name != 'pull_request' }}
-        with:
-          sarif_file: 'trivy-job-runner.sarif'
-          category: 'trivy-job-runner'
+
+      - name: Publish latest tag from the branch head
+        if: (github.ref == 'refs/heads/containerised' || github.ref == 'refs/heads/UMprod') && github.event.inputs.push != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          head=""
+          for attempt in 1 2 3; do
+            if head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH_NAME" --jq .object.sha); then
+              break
+            fi
+            head=""
+            echo "Branch head lookup failed (attempt $attempt of 3)" >&2
+            sleep 5
+          done
+          if [ "$head" != "$COMMIT_SHA" ]; then
+            note="Not moving latest: $BRANCH_NAME is at ${head:-an unknown commit}, not $COMMIT_SHA."
+            echo "::warning::$note"
+            echo "$note" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          docker buildx imagetools create \
+            --tag "${REGISTRY}/${IMAGE_NAME}:latest" \
+            "${REGISTRY}/${IMAGE_NAME}:sha-${COMMIT_SHA}"
       
       - name: Generate build summary
         if: always()
@@ -267,7 +326,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Create issue on failure
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const title = `🚨 Job Runner Build Failed - ${context.sha.substring(0, 7)}`;
