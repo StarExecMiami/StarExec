@@ -1,4 +1,5 @@
-{{- if and (eq (include "starexec.isKubernetesBackend" .) "true") .Values.kubernetes.dataPvc.existingClaim }}
+{{- if not .Values.persistence.enabled }}
+{{- else if and (eq (include "starexec.isKubernetesBackend" .) "true") .Values.kubernetes.dataPvc.existingClaim }}
 {{- else if and (ne (include "starexec.isKubernetesBackend" .) "true") .Values.persistence.existingClaims.data }}
 {{- else }}
 apiVersion: v1

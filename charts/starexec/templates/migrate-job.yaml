@@ -1,4 +1,22 @@
 {{- if and .Values.migrations.enabled (ne (include "starexec.usesEmbeddedPostgres" .) "true") }}
+{{- if not .Values.postgres.existingSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "chart.fullname" . }}-migrate-postgres-credentials
+  labels:
+{{ include "chart.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+type: Opaque
+stringData:
+  {{ .Values.postgres.existingSecretKeys.user }}: {{ .Values.postgres.user | quote }}
+  {{ .Values.postgres.existingSecretKeys.password }}: {{ .Values.postgres.password | quote }}
+  {{ .Values.postgres.existingSecretKeys.database }}: {{ .Values.postgres.database | quote }}
+{{- end }}
+---
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -15,7 +33,6 @@ spec:
       labels:
 {{ include "chart.labels" . | nindent 8 }}
     spec:
-      serviceAccountName: {{ include "chart.fullname" . }}
       restartPolicy: Never
       containers:
         - name: migrate
@@ -30,17 +47,17 @@ spec:
             - name: STAREXEC_DB_USER
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.postgres.existingSecret | default (printf "%s-postgres-credentials" (include "chart.fullname" .)) }}
+                  name: {{ .Values.postgres.existingSecret | default (printf "%s-migrate-postgres-credentials" (include "chart.fullname" .)) }}
                   key: {{ .Values.postgres.existingSecretKeys.user }}
             - name: STAREXEC_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.postgres.existingSecret | default (printf "%s-postgres-credentials" (include "chart.fullname" .)) }}
+                  name: {{ .Values.postgres.existingSecret | default (printf "%s-migrate-postgres-credentials" (include "chart.fullname" .)) }}
                   key: {{ .Values.postgres.existingSecretKeys.password }}
             - name: STAREXEC_DB_NAME
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.postgres.existingSecret | default (printf "%s-postgres-credentials" (include "chart.fullname" .)) }}
+                  name: {{ .Values.postgres.existingSecret | default (printf "%s-migrate-postgres-credentials" (include "chart.fullname" .)) }}
                   key: {{ .Values.postgres.existingSecretKeys.database }}
           resources:
 {{ toYaml .Values.resources.migrations | indent 12 }}

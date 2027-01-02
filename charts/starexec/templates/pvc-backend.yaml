@@ -1,4 +1,4 @@
-{{- if .Values.persistence.existingClaims.backend }}
+{{- if or (not .Values.persistence.enabled) .Values.persistence.existingClaims.backend }}
 {{- else }}
 apiVersion: v1
 kind: PersistentVolumeClaim

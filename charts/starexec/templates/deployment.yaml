@@ -28,6 +28,9 @@
 {{- if and (eq (include "starexec.isKubernetesBackend" .) "true") (or (eq .Values.kubernetes.workerSelectorKey "") (eq .Values.kubernetes.workerSelectorValue "")) -}}
 {{- fail "kubernetes.workerSelectorKey and kubernetes.workerSelectorValue must be non-empty for Kubernetes-native backend" -}}
 {{- end }}
+{{- if and (eq (include "starexec.isKubernetesBackend" .) "true") (not .Values.persistence.enabled) (not .Values.kubernetes.dataPvc.existingClaim) -}}
+{{- fail "persistence.enabled must be true for the kubernetes-native backend unless kubernetes.dataPvc.existingClaim is set" -}}
+{{- end }}
 {{- $k8sDataPvcAccessMode := "ReadWriteMany" -}}
 {{- if and (eq (include "starexec.isKubernetesBackend" .) "true") .Values.kubernetes.dataPvc.accessModes -}}
 {{- $k8sDataPvcAccessMode = first .Values.kubernetes.dataPvc.accessModes -}}
@@ -167,21 +170,36 @@ spec:
 {{- end }}
       volumes:
         - name: data
-          persistentVolumeClaim:
 {{- if eq (include "starexec.isKubernetesBackend" .) "true" }}
-            claimName: {{ default (include "starexec.k8sDataPvcName" .) .Values.kubernetes.dataPvc.existingClaim }}
-{{- else }}
+          persistentVolumeClaim:
+            claimName: {{ include "starexec.k8sDataPvcName" . }}
+{{- else if or .Values.persistence.enabled .Values.persistence.existingClaims.data }}
+          persistentVolumeClaim:
             claimName: {{ default (include "starexec.volumeName" (list . "data")) .Values.persistence.existingClaims.data }}
+{{- else }}
+          emptyDir: {}
 {{- end }}
         - name: sandbox
+{{- if or .Values.persistence.enabled .Values.persistence.existingClaims.sandbox }}
           persistentVolumeClaim:
             claimName: {{ default (include "starexec.volumeName" (list . "sandbox")) .Values.persistence.existingClaims.sandbox }}
+{{- else }}
+          emptyDir: {}
+{{- end }}
         - name: backend
+{{- if or .Values.persistence.enabled .Values.persistence.existingClaims.backend }}
           persistentVolumeClaim:
             claimName: {{ default (include "starexec.volumeName" (list . "backend")) .Values.persistence.existingClaims.backend }}
+{{- else }}
+          emptyDir: {}
+{{- end }}
         - name: work
+{{- if or .Values.persistence.enabled .Values.persistence.existingClaims.work }}
           persistentVolumeClaim:
             claimName: {{ default (include "starexec.volumeName" (list . "work")) .Values.persistence.existingClaims.work }}
+{{- else }}
+          emptyDir: {}
+{{- end }}
 {{- if $embeddedPostgres }}
         - name: postgres-data
 {{- if .Values.postgres.persistence.enabled }}

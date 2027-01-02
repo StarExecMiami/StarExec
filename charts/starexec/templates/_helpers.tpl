@@ -73,5 +73,5 @@ false
 {{- end -}}
 
 {{- define "starexec.k8sDataPvcName" -}}
-{{- default (include "starexec.volumeName" (list . "data")) .Values.kubernetes.dataPvc.name -}}
+{{- default (default (include "starexec.volumeName" (list . "data")) .Values.kubernetes.dataPvc.name) .Values.kubernetes.dataPvc.existingClaim -}}
 {{- end -}}
